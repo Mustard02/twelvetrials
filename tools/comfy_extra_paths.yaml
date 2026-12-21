@@ -1,0 +1,13 @@
+comfy_shared:
+  base_path: E:\Comfy-Desktop\ComfyUI-Shared
+  checkpoints: models/checkpoints
+  loras: models/loras
+  vae: models/vae
+  controlnet: models/controlnet
+  embeddings: models/embeddings
+  upscale_models: models/upscale_models
+  clip: models/clip
+  clip_vision: models/clip_vision
+  diffusion_models: models/diffusion_models
+  text_encoders: models/text_encoders
+  unet: models/unet

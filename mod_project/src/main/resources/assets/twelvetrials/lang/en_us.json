@@ -1,0 +1,13 @@
+{
+  "entity.twelvetrials.nether_sovereign": "Nether Sovereign",
+  "entity.twelvetrials.illager_king": "Illager King",
+  "entity.twelvetrials.trial_sentinel": "Trial Sentinel",
+  "item.twelvetrials.nether_star_remnant": "Nether Star Remnant",
+  "item.twelvetrials.nether_star_remnant.tooltip": "Stage 1 Trial Relic - Dropped by the Nether Sovereign",
+  "item.twelvetrials.war_god_belt": "Girdle of Hippolyta",
+  "item.twelvetrials.war_god_belt.tooltip": "Stage 1 Trial Relic - Bestowed by the surviving Trial Sentinel",
+  "item.twelvetrials.nether_sovereign_spawn_egg": "Nether Sovereign Spawn Egg",
+  "item.twelvetrials.illager_king_spawn_egg": "Illager King Spawn Egg",
+  "item.twelvetrials.trial_sentinel_spawn_egg": "Trial Sentinel Spawn Egg",
+  "itemGroup.twelvetrials": "Twelve Trials Bosses"
+}

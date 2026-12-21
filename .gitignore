@@ -1,0 +1,18 @@
+# Gradle & Build caches
+mod_project/.gradle/
+mod_project/build/
+mod_project/run/
+*.class
+*.log
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml

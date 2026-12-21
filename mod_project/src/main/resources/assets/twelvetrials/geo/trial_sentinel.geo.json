@@ -1,0 +1,356 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.trial_sentinel",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 3,
+        "visible_bounds_height": 3.5,
+        "visible_bounds_offset": [
+          0,
+          1.5,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "body",
+          "pivot": [
+            0,
+            12,
+            0
+          ],
+          "cubes": [],
+          "parent": "root"
+        },
+        {
+          "name": "leg_left",
+          "pivot": [
+            -2,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                1,
+                1
+              ]
+            }
+          ],
+          "parent": "body"
+        },
+        {
+          "name": "leg_right",
+          "pivot": [
+            2,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                0,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                18,
+                1
+              ]
+            }
+          ],
+          "parent": "body"
+        },
+        {
+          "name": "torso",
+          "pivot": [
+            0,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                12,
+                -2
+              ],
+              "size": [
+                8,
+                12,
+                4
+              ],
+              "uv": [
+                35,
+                1
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                12,
+                -3
+              ],
+              "size": [
+                8,
+                3,
+                6
+              ],
+              "uv": [
+                60,
+                1
+              ]
+            }
+          ],
+          "parent": "body"
+        },
+        {
+          "name": "cape",
+          "pivot": [
+            0,
+            23,
+            2
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -5,
+                4,
+                2
+              ],
+              "size": [
+                10,
+                19,
+                1
+              ],
+              "uv": [
+                89,
+                1
+              ]
+            }
+          ],
+          "parent": "torso",
+          "rotation": [
+            10,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "head",
+          "pivot": [
+            0,
+            24,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                24,
+                -4
+              ],
+              "size": [
+                8,
+                8,
+                8
+              ],
+              "uv": [
+                1,
+                22
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                30,
+                -4
+              ],
+              "size": [
+                8,
+                3,
+                9
+              ],
+              "uv": [
+                34,
+                22
+              ]
+            },
+            {
+              "origin": [
+                -4,
+                22,
+                3
+              ],
+              "size": [
+                8,
+                9,
+                2
+              ],
+              "uv": [
+                69,
+                22
+              ]
+            },
+            {
+              "origin": [
+                -5,
+                31,
+                -5
+              ],
+              "size": [
+                10,
+                2,
+                10
+              ],
+              "uv": [
+                1,
+                39
+              ]
+            }
+          ],
+          "parent": "torso"
+        },
+        {
+          "name": "arm_right",
+          "pivot": [
+            -5,
+            22,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -8,
+                12,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                42,
+                39
+              ]
+            },
+            {
+              "origin": [
+                -7,
+                2,
+                -3
+              ],
+              "size": [
+                2,
+                32,
+                2
+              ],
+              "uv": [
+                59,
+                39
+              ]
+            },
+            {
+              "origin": [
+                -8,
+                34,
+                -3
+              ],
+              "size": [
+                4,
+                5,
+                2
+              ],
+              "uv": [
+                68,
+                39
+              ]
+            }
+          ],
+          "parent": "torso",
+          "rotation": [
+            -12,
+            0,
+            8
+          ]
+        },
+        {
+          "name": "arm_left",
+          "pivot": [
+            5,
+            22,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4,
+                12,
+                -2
+              ],
+              "size": [
+                4,
+                12,
+                4
+              ],
+              "uv": [
+                81,
+                39
+              ]
+            },
+            {
+              "origin": [
+                5,
+                11,
+                -5
+              ],
+              "size": [
+                7,
+                10,
+                2
+              ],
+              "uv": [
+                98,
+                39
+              ]
+            }
+          ],
+          "parent": "torso",
+          "rotation": [
+            -18,
+            0,
+            -10
+          ]
+        }
+      ]
+    }
+  ]
+}
