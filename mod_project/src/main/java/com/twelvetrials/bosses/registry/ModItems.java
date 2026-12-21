@@ -66,4 +66,35 @@ public class ModItems {
             "trial_sentinel_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.TRIAL_SENTINEL, 0xECE4D0, 0x2E9B70, new Item.Properties())
     );
+
+    public static final RegistryObject<Item> CRAZY_BIRD_FEATHER = ITEMS.register(
+            "crazy_bird_feather",
+            () -> new Item(new Item.Properties().stacksTo(16).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.crazy_bird_feather.tooltip")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> BIRD_DROPPINGS = ITEMS.register(
+            "bird_droppings",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+    public static final RegistryObject<Item> CRAZY_BIRD_SPAWN_EGG = ITEMS.register(
+            "crazy_bird_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.CRAZY_BIRD, 0xD4AF37, 0xDA7D18, new Item.Properties())
+    );
+
+    public static final RegistryObject<Item> CRAZY_CHICK_SPAWN_EGG = ITEMS.register(
+            "crazy_chick_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.CRAZY_CHICK, 0xEFE07A, 0xC4731E, new Item.Properties())
+    );
 }

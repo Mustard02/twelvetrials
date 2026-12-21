@@ -1,6 +1,10 @@
 package com.twelvetrials.bosses.registry;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.entity.BirdDroppingsEntity;
+import com.twelvetrials.bosses.entity.CrazyBirdEntity;
+import com.twelvetrials.bosses.entity.CrazyChickEntity;
+import com.twelvetrials.bosses.entity.CrazyEggEntity;
 import com.twelvetrials.bosses.entity.GiantDoomSkullEntity;
 import com.twelvetrials.bosses.entity.IllagerKingEntity;
 import com.twelvetrials.bosses.entity.NetherSovereignEntity;
@@ -50,9 +54,44 @@ public class ModEntities {
                     .updateInterval(2)
                     .build("trial_sentinel"));
 
+    public static final RegistryObject<EntityType<CrazyBirdEntity>> CRAZY_BIRD =
+            ENTITIES.register("crazy_bird", () -> EntityType.Builder
+                    .of(CrazyBirdEntity::new, MobCategory.MONSTER)
+                    .sized(1.8F, 3.8F)
+                    .clientTrackingRange(96)
+                    .updateInterval(2)
+                    .build("crazy_bird"));
+
+    public static final RegistryObject<EntityType<CrazyChickEntity>> CRAZY_CHICK =
+            ENTITIES.register("crazy_chick", () -> EntityType.Builder
+                    .of(CrazyChickEntity::new, MobCategory.MONSTER)
+                    .sized(0.6F, 0.85F)
+                    .clientTrackingRange(48)
+                    .updateInterval(2)
+                    .build("crazy_chick"));
+
+    public static final RegistryObject<EntityType<CrazyEggEntity>> CRAZY_EGG =
+            ENTITIES.register("crazy_egg", () -> EntityType.Builder
+                    .of(CrazyEggEntity::new, MobCategory.MISC)
+                    .sized(0.65F, 0.8F)
+                    .clientTrackingRange(64)
+                    .updateInterval(2)
+                    .build("crazy_egg"));
+
+    public static final RegistryObject<EntityType<BirdDroppingsEntity>> BIRD_DROPPINGS =
+            ENTITIES.register("bird_droppings", () -> EntityType.Builder
+                    .<BirdDroppingsEntity>of(BirdDroppingsEntity::new, MobCategory.MISC)
+                    .sized(0.45F, 0.45F)
+                    .clientTrackingRange(64)
+                    .updateInterval(2)
+                    .build("bird_droppings"));
+
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(NETHER_SOVEREIGN.get(), NetherSovereignEntity.createAttributes().build());
         event.put(ILLAGER_KING.get(), IllagerKingEntity.createAttributes().build());
         event.put(TRIAL_SENTINEL.get(), TrialSentinelEntity.createAttributes().build());
+        event.put(CRAZY_BIRD.get(), CrazyBirdEntity.createAttributes().build());
+        event.put(CRAZY_CHICK.get(), CrazyChickEntity.createAttributes().build());
+        event.put(CRAZY_EGG.get(), CrazyEggEntity.createAttributes().build());
     }
 }
