@@ -2,6 +2,7 @@ package com.twelvetrials.bosses.entity;
 
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -35,6 +36,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -44,8 +46,11 @@ import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -67,6 +72,11 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     public static final int STATE_WING_FLAP = 4;
     public static final int STATE_RAMPAGE_CHARGE = 5;
     public static final int STATE_STUNNED = 6;
+    public static final int STATE_WHIRLWIND_SPIN = 7;
+    public static final int STATE_SKY_SLAM = 8;
+    public static final int STATE_COURTSHIP = 9;
+    public static final int STATE_COURTSHIP_GRAB = 10;
+    public static final int STATE_PECK_HEAL = 11;
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.crazy_bird.idle");
     private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("animation.crazy_bird.walk");
@@ -76,6 +86,11 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     private static final RawAnimation ANIM_WING_FLAP = RawAnimation.begin().thenPlay("animation.crazy_bird.wing_flap");
     private static final RawAnimation ANIM_CHARGE = RawAnimation.begin().thenLoop("animation.crazy_bird.rampage_charge");
     private static final RawAnimation ANIM_STUNNED = RawAnimation.begin().thenLoop("animation.crazy_bird.stunned");
+    private static final RawAnimation ANIM_WHIRLWIND = RawAnimation.begin().thenLoop("animation.crazy_bird.whirlwind_spin");
+    private static final RawAnimation ANIM_SKY_SLAM = RawAnimation.begin().thenPlay("animation.crazy_bird.sky_slam");
+    private static final RawAnimation ANIM_COURTSHIP = RawAnimation.begin().thenLoop("animation.crazy_bird.courtship_chase");
+    private static final RawAnimation ANIM_COURTSHIP_GRAB = RawAnimation.begin().thenLoop("animation.crazy_bird.courtship_grab");
+    private static final RawAnimation ANIM_PECK_HEAL = RawAnimation.begin().thenLoop("animation.crazy_bird.peck_heal");
 
     private static final EntityDataAccessor<Integer> DATA_ACTION_STATE =
             SynchedEntityData.defineId(CrazyBirdEntity.class, EntityDataSerializers.INT);
@@ -86,16 +101,26 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
 
     private int actionTimer = 0;
     private int actionCooldown = 30;
-    private int eggCooldown = 80;
+    private int eggCooldown = 45;
     private int sprayCooldown = 65;
     private int screechCooldown = 110;
     private int wingCooldown = 70;
     private int chargeCooldown = 95;
+    private int whirlwindCooldown = 50;
+    private int skySlamCooldown = 75;
+    private int courtshipCooldown = 40;
+    private int peckHealCooldown = 100;
+    private int ticksSinceMeleeHit = 0;
 
     private float sprayAimYaw = 0.0F;
     private Vec3 chargeDir = new Vec3(0, 0, 1);
     private int chargeRemainingChains = 0;
     private final Set<UUID> chargeHitIds = new HashSet<>();
+    private final Map<UUID, Integer> spinHitCooldowns = new HashMap<>();
+    private Vec3 skyTargetPos = Vec3.ZERO;
+    private boolean skySlamImpacted = false;
+    private UUID courtshipTargetUuid = null;
+    private boolean courtshipLaunched = false;
     private boolean phase2Announced = false;
 
     public CrazyBirdEntity(EntityType<? extends Monster> type, Level level) {
@@ -172,7 +197,26 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         if (this.getActionState() == STATE_STUNNED) {
             amount *= 1.25F;
         }
-        return super.hurt(source, amount);
+        boolean hit = super.hurt(source, amount);
+        if (hit && !this.level().isClientSide && !source.isIndirect() && source.getEntity() instanceof LivingEntity) {
+            // 受到直接近战伤害：重置未受近战计时，并立刻打断「小鸡啄米」回血！
+            this.ticksSinceMeleeHit = 0;
+            if (this.getActionState() == STATE_PECK_HEAL) {
+                this.setActionState(STATE_IDLE);
+                this.actionTimer = 0;
+                this.actionCooldown = 25;
+                this.peckHealCooldown = 180;
+                this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.4F);
+                broadcastSkillShout("咳咳咳！呛着了！！！", "谁在打扰本王干饭！（小鸡啄米回血已被近战打断！）", ChatFormatting.RED);
+            }
+        }
+        return hit;
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        this.setNoGravity(false);
+        super.die(source);
     }
 
     @Override
@@ -193,6 +237,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             phase2Announced = true;
             this.bossEvent.setColor(BossEvent.BossBarColor.RED);
             this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.4F, 1.55F);
+            broadcastSkillShout("皇冠觉醒·彻底发疯模式！！！", "你们彻底激怒本王了！技能全面加速、冲锋二连折返，颤抖吧两脚兽！", ChatFormatting.RED);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 3.2, this.getZ(), 18, 1.2, 0.8, 1.2, 0.05);
             }
@@ -204,9 +249,17 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         if (screechCooldown > 0) screechCooldown--;
         if (wingCooldown > 0) wingCooldown--;
         if (chargeCooldown > 0) chargeCooldown--;
+        if (whirlwindCooldown > 0) whirlwindCooldown--;
+        if (skySlamCooldown > 0) skySlamCooldown--;
+        if (courtshipCooldown > 0) courtshipCooldown--;
+        if (peckHealCooldown > 0) peckHealCooldown--;
 
         int state = this.getActionState();
         LivingEntity target = this.getTarget();
+
+        if (target != null && target.isAlive() && state != STATE_PECK_HEAL) {
+            ticksSinceMeleeHit++;
+        }
 
         if (state != STATE_IDLE) {
             tickCurrentAction(state, target);
@@ -234,36 +287,73 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     }
 
     private void chooseNextSkill(LivingEntity target, double dist) {
-        // 近身优先考虑拍翅吹飞或尖啸
-        if (dist <= 6.0 && wingCooldown <= 0) {
-            startAction(STATE_WING_FLAP, 32);
-            wingCooldown = isPhase2() ? 85 : 115;
+        // 长时间（12 秒）未受到近战伤害且血量不满：触发「小鸡啄米」原地干饭回血！
+        if (ticksSinceMeleeHit >= 240 && peckHealCooldown <= 0 && this.getHealth() < this.getMaxHealth() * 0.95F) {
+            startPeckHeal();
             return;
         }
-        if (dist <= 11.0 && screechCooldown <= 0) {
-            startAction(STATE_MAD_SCREECH, 36);
-            screechCooldown = isPhase2() ? 140 : 185;
-            return;
-        }
-        // 中远距离优先转身喷射排泄物或横冲直撞
-        if (dist >= 5.0 && dist <= 22.0 && sprayCooldown <= 0) {
-            startSprayAttack(target);
-            return;
-        }
-        if (dist >= 5.5 && dist <= 24.0 && chargeCooldown <= 0) {
-            startRampageCharge(target, isPhase2() ? 1 : 0);
-            return;
-        }
-        // 场上蛋与小鸟不多时生蛋
+        // 收集当前全部满足距离与冷却的可用技能，随机轮换，避免后排技能（如下蛋）被永远饿死！
+        List<Integer> candidates = new ArrayList<>();
+
         if (eggCooldown <= 0) {
             int existing = this.level().getEntitiesOfClass(CrazyEggEntity.class, this.getBoundingBox().inflate(28.0)).size()
                     + this.level().getEntitiesOfClass(CrazyChickEntity.class, this.getBoundingBox().inflate(28.0)).size();
             if (existing < 5) {
-                startAction(STATE_EGG_LAY, 32);
-                eggCooldown = isPhase2() ? 160 : 210;
-                return;
+                candidates.add(STATE_EGG_LAY);
+                candidates.add(STATE_EGG_LAY); // 适当提高生蛋权重，保证战斗中稳定下蛋
             }
         }
+        if (dist <= 10.5 && whirlwindCooldown <= 0) {
+            candidates.add(STATE_WHIRLWIND_SPIN);
+        }
+        if (dist >= 4.0 && dist <= 26.0 && skySlamCooldown <= 0) {
+            candidates.add(STATE_SKY_SLAM);
+        }
+        if (dist <= 6.0 && wingCooldown <= 0) {
+            candidates.add(STATE_WING_FLAP);
+        }
+        if (dist <= 11.0 && screechCooldown <= 0) {
+            candidates.add(STATE_MAD_SCREECH);
+        }
+        if (dist >= 5.0 && dist <= 22.0 && sprayCooldown <= 0) {
+            candidates.add(STATE_SPRAY_ATTACK);
+        }
+        if (dist >= 5.5 && dist <= 24.0 && chargeCooldown <= 0) {
+            candidates.add(STATE_RAMPAGE_CHARGE);
+        }
+        if (courtshipCooldown <= 0 && !this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(24.0),
+                p -> p.isAlive() && !p.isSpectator()).isEmpty()) {
+            candidates.add(STATE_COURTSHIP);
+            candidates.add(STATE_COURTSHIP); // 提高求偶权重便于体验
+        }
+
+        if (!candidates.isEmpty()) {
+            int chosen = candidates.get(this.random.nextInt(candidates.size()));
+            switch (chosen) {
+                case STATE_EGG_LAY -> {
+                    startAction(STATE_EGG_LAY, 32);
+                    eggCooldown = isPhase2() ? 150 : 190;
+                    broadcastSkillShout("究极母爱·狂蛋连发！", "给我生！10秒内不敲碎这些蛋，我的狂躁崽子就把你们啄成筛子！", ChatFormatting.YELLOW);
+                }
+                case STATE_WHIRLWIND_SPIN -> startWhirlwindSpin();
+                case STATE_SKY_SLAM -> startSkySlam(target);
+                case STATE_WING_FLAP -> {
+                    startAction(STATE_WING_FLAP, 32);
+                    wingCooldown = isPhase2() ? 85 : 115;
+                    broadcastSkillShout("双翼风暴·神鸡三连扇！", "离本王远点！狂风羽暴把你们连人带箭统统吹上天！", ChatFormatting.AQUA);
+                }
+                case STATE_MAD_SCREECH -> {
+                    startAction(STATE_MAD_SCREECH, 36);
+                    screechCooldown = isPhase2() ? 140 : 185;
+                    broadcastSkillShout("灵魂破音·咕咕灭世大尖啸！", "啊————！！震碎耳膜吧！（12格内反胃+虚弱+缓慢）", ChatFormatting.LIGHT_PURPLE);
+                }
+                case STATE_SPRAY_ATTACK -> startSprayAttack(target);
+                case STATE_RAMPAGE_CHARGE -> startRampageCharge(target, isPhase2() ? 1 : 0);
+                case STATE_COURTSHIP -> startCourtship();
+            }
+            return;
+        }
+
         // 近战基础啄击兜底
         if (dist <= 4.2) {
             this.doHurtTarget(target);
@@ -288,6 +378,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_SPRAY_ATTACK, 60);
         this.sprayCooldown = isPhase2() ? 110 : 145;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 0.55F);
+        broadcastSkillShout("背身奥义·黄金泄洪喷射！", "吃我 180° 华丽转身！横向狂奔躲开这波排泄物洗礼吧！（命中减速+反胃）", ChatFormatting.WHITE);
     }
 
     private void startRampageCharge(LivingEntity target, int extraChains) {
@@ -299,14 +390,111 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_RAMPAGE_CHARGE, 52); // 20 tick 刨地蓄力 + 32 tick 冲锋
         this.chargeCooldown = isPhase2() ? 120 : 160;
         this.playSound(SoundEvents.RAVAGER_ROAR, 1.1F, 1.45F);
+        broadcastSkillShout("无脑直线·癫狂泥头鸟冲锋！", "闪开闪开！本王刹车坏了，挡路的全都撞飞！（撞墙或举盾可撞晕）", ChatFormatting.RED);
     }
 
     private void enterStunned() {
         this.chargeRemainingChains = 0;
+        this.setNoGravity(false);
         this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
         startAction(STATE_STUNNED, 40); // 2.0 秒晕眩硬直
         this.playSound(SoundEvents.ANVIL_LAND, 0.9F, 1.35F);
         this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 0.65F);
+        broadcastSkillShout("咕……咕咕晕了……", "哎哟我的王冠！头晕眼花！（2秒硬直，承伤+25%）", ChatFormatting.YELLOW);
+    }
+
+    private void startWhirlwindSpin() {
+        this.spinHitCooldowns.clear();
+        startAction(STATE_WHIRLWIND_SPIN, 56); // 2.8 秒高速旋转
+        this.whirlwindCooldown = isPhase2() ? 85 : 120;
+        this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 1.55F);
+        this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 1.5F);
+        broadcastSkillShout("大鸟转转转·无敌咕咕大风车！", "芜湖起飞！！高速陀螺清场，碰到本王的统统飞出去！", ChatFormatting.GREEN);
+    }
+
+    private void startSkySlam(LivingEntity target) {
+        this.skyTargetPos = findDensestPlayerCluster(target);
+        this.skySlamImpacted = false;
+        startAction(STATE_SKY_SLAM, 88); // 4.4 秒：起跳 -> 空中拍翼锁定 -> 空中蓄力停顿1秒 -> 猛然砸地
+        this.skySlamCooldown = isPhase2() ? 110 : 150;
+        this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.3F);
+        broadcastSkillShout("飞天入地·升龙霸鸡泰山压顶！", "收翅起跳→空中猛扑→停顿蓄力锁定人最多的地方，接好这记天降正义范围震飞！", ChatFormatting.GOLD);
+    }
+
+    private void startCourtship() {
+        List<ServerPlayer> players = this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(24.0),
+                p -> p.isAlive() && !p.isSpectator());
+        if (players.isEmpty()) return;
+        ServerPlayer chosen = players.get(this.random.nextInt(players.size()));
+        this.courtshipTargetUuid = chosen.getUUID();
+        this.courtshipLaunched = false;
+        startAction(STATE_COURTSHIP, 90); // 4.5 秒求偶追击，玩家需不停奔跑躲避！
+        this.courtshipCooldown = isPhase2() ? 130 : 175;
+        this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.7F, 1.35F);
+        broadcastSkillShout(
+                "致命求偶·本王看上你了，" + chosen.getName().getString() + "！！！",
+                "快跑快跑！本王正疯狂鞠躬冲向你！被抓到就会被举高高一起上天摔个够！",
+                ChatFormatting.LIGHT_PURPLE
+        );
+    }
+
+    private void startPeckHeal() {
+        startAction(STATE_PECK_HEAL, 100); // 最多持续 5 秒回血，受到近战攻击立刻打断！
+        this.peckHealCooldown = 200;
+        this.ticksSinceMeleeHit = 0;
+        this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.15F);
+        broadcastSkillShout(
+                "小鸡啄米·干饭回血大法！",
+                "这么久没人敢近身打本王？那本王先原地啄两口米回回血咯！（快冲上来近战打断！）",
+                ChatFormatting.GREEN
+        );
+    }
+
+    private ServerPlayer findCourtshipTarget() {
+        if (this.courtshipTargetUuid == null || !(this.level() instanceof ServerLevel sl)) return null;
+        Entity e = sl.getEntity(this.courtshipTargetUuid);
+        return (e instanceof ServerPlayer sp && sp.isAlive() && !sp.isSpectator()) ? sp : null;
+    }
+
+    private void broadcastSkillShout(String skillTitle, String effectLine, ChatFormatting color) {
+        if (this.level().isClientSide) return;
+        Component msg = Component.literal("[疯狂大鸟] ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.literal("「" + skillTitle + "」").withStyle(color, ChatFormatting.BOLD))
+                .append(Component.literal(" —— " + effectLine).withStyle(ChatFormatting.GRAY));
+        List<ServerPlayer> nearby = this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(48.0));
+        for (ServerPlayer player : nearby) {
+            player.sendSystemMessage(msg);
+        }
+    }
+
+    private Vec3 findDensestPlayerCluster(LivingEntity fallbackTarget) {
+        List<Player> players = this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(32.0),
+                p -> p.isAlive() && !p.isSpectator());
+        if (players.isEmpty()) {
+            return fallbackTarget != null ? fallbackTarget.position() : this.position();
+        }
+        if (players.size() == 1) {
+            return players.get(0).position();
+        }
+        int bestCount = -1;
+        Vec3 bestCenter = players.get(0).position();
+        for (Player anchor : players) {
+            int count = 0;
+            double sx = 0, sy = 0, sz = 0;
+            for (Player other : players) {
+                if (anchor.distanceToSqr(other) <= 64.0) { // 8 格半径内算聚集
+                    count++;
+                    sx += other.getX();
+                    sy += other.getY();
+                    sz += other.getZ();
+                }
+            }
+            if (count > bestCount) {
+                bestCount = count;
+                bestCenter = new Vec3(sx / count, sy / count, sz / count);
+            }
+        }
+        return bestCenter;
     }
 
     private void tickCurrentAction(int state, LivingEntity target) {
@@ -432,9 +620,278 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                             2, 0.05, 0.05, 0.05, 0.01);
                 }
             }
+            case STATE_WHIRLWIND_SPIN -> {
+                int elapsed = 56 - actionTimer;
+                // 朝目标方向高速陀螺追击（移速适中，玩家疾跑可拉扯躲避）
+                if (target != null && target.isAlive()) {
+                    Vec3 diff = target.position().subtract(this.position());
+                    Vec3 horiz = new Vec3(diff.x, 0, diff.z);
+                    if (horiz.lengthSqr() > 0.25) {
+                        Vec3 dir = horiz.normalize();
+                        double spinSpeed = isPhase2() ? 0.33 : 0.26;
+                        this.setDeltaMovement(dir.x * spinSpeed, this.getDeltaMovement().y, dir.z * spinSpeed);
+                    }
+                }
+                if (elapsed % 6 == 0) {
+                    this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.3F, 1.25F);
+                    this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.9F, 1.7F);
+                }
+                if (sl != null && elapsed % 2 == 0) {
+                    for (int i = 0; i < 6; i++) {
+                        double a = (elapsed * 0.9) + (i * Math.PI / 3.0);
+                        sl.sendParticles(ParticleTypes.CLOUD,
+                                this.getX() + Math.cos(a) * 2.4,
+                                this.getY() + 1.0 + (i % 3) * 0.55,
+                                this.getZ() + Math.sin(a) * 2.4,
+                                1, 0.08, 0.05, 0.08, 0.04);
+                    }
+                    sl.sendParticles(
+                            new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.FEATHER)),
+                            this.getX(), this.getY() + 1.8, this.getZ(),
+                            4, 1.8, 0.7, 1.8, 0.16
+                    );
+                }
+                // 旋转碰撞击飞（每 10 tick 可再次命中同一目标）
+                spinHitCooldowns.replaceAll((id, cd) -> cd - 1);
+                spinHitCooldowns.entrySet().removeIf(e -> e.getValue() <= 0);
+                AABB spinBox = this.getBoundingBox().inflate(1.35, 0.25, 1.35);
+                List<LivingEntity> hitList = this.level().getEntitiesOfClass(LivingEntity.class, spinBox,
+                        e -> e != this && !(e instanceof CrazyChickEntity) && !(e instanceof CrazyEggEntity) && !spinHitCooldowns.containsKey(e.getUUID()));
+                for (LivingEntity victim : hitList) {
+                    spinHitCooldowns.put(victim.getUUID(), 10);
+                    Vec3 away = victim.position().subtract(this.position());
+                    Vec3 out = new Vec3(away.x, 0, away.z);
+                    out = out.lengthSqr() > 1e-4 ? out.normalize() : new Vec3(1, 0, 0);
+                    victim.hurt(this.damageSources().mobAttack(this), 8.0F);
+                    victim.push(out.x * 1.65, 0.72, out.z * 1.65);
+                    victim.hurtMarked = true;
+                }
+            }
+            case STATE_SKY_SLAM -> {
+                int elapsed = 88 - actionTimer;
+                if (elapsed < 8) {
+                    // 0~7 tick: 蹲身收缩翅膀蓄力
+                    this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+                    if (sl != null && elapsed % 3 == 0) {
+                        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2, this.getZ(), 6, 0.6, 0.1, 0.6, 0.05);
+                    }
+                } else if (elapsed == 8) {
+                    // 8 tick: 收缩翅膀猛然高高跃向空中！
+                    this.setDeltaMovement(0, 1.45, 0);
+                    this.hasImpulse = true;
+                    this.playSound(SoundEvents.HORSE_JUMP, 1.5F, 0.85F);
+                    this.playSound(SoundEvents.CHICKEN_HURT, 1.5F, 1.45F);
+                    if (sl != null) {
+                        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.3, this.getZ(), 18, 1.0, 0.2, 1.0, 0.12);
+                    }
+                } else if (elapsed >= 14 && elapsed <= 51) {
+                    // 14~51 tick: 在空中张开翅膀努力挥动几下，朝着玩家密集处飞去
+                    this.setNoGravity(true);
+                    if (elapsed % 8 == 0) {
+                        this.skyTargetPos = findDensestPlayerCluster(target);
+                    }
+                    Vec3 toTarget = new Vec3(this.skyTargetPos.x - this.getX(), 0, this.skyTargetPos.z - this.getZ());
+                    double hDist = toTarget.length();
+                    double flySpd = Math.min(isPhase2() ? 0.68 : 0.55, hDist * 0.22);
+                    Vec3 moveXZ = hDist > 0.35 ? toTarget.normalize().scale(flySpd) : Vec3.ZERO;
+
+                    // 目标悬停高度：目标地面上方约 8.5 格，随拍翅轻微上下起伏
+                    double desiredY = this.skyTargetPos.y + 8.5 + Math.sin(elapsed * 0.65) * 0.6;
+                    double vy = Mth.clamp((desiredY - this.getY()) * 0.22, -0.35, 0.45);
+                    this.setDeltaMovement(moveXZ.x, vy, moveXZ.z);
+
+                    if (hDist > 0.35) {
+                        float yaw = (float) (Mth.atan2(toTarget.z, toTarget.x) * (180.0 / Math.PI)) - 90.0F;
+                        this.setYRot(yaw);
+                        this.yBodyRot = yaw;
+                        this.yHeadRot = yaw;
+                    }
+
+                    // 4 次努力挥翅音效与羽毛粒子
+                    if (elapsed == 18 || elapsed == 26 || elapsed == 35 || elapsed == 44) {
+                        this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 1.35F);
+                        if (sl != null) {
+                            sl.sendParticles(
+                                    new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.FEATHER)),
+                                    this.getX(), this.getY() + 1.4, this.getZ(),
+                                    16, 1.8, 0.6, 1.8, 0.14
+                            );
+                            sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.6, this.getZ(), 10, 1.4, 0.3, 1.4, 0.08);
+                        }
+                    }
+
+                    // 地面目标落点预警圆环
+                    if (sl != null && elapsed % 3 == 0) {
+                        int groundY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                Mth.floor(this.skyTargetPos.x), Mth.floor(this.skyTargetPos.z));
+                        for (int i = 0; i < 16; i++) {
+                            double a = (i / 16.0) * Math.PI * 2.0;
+                            sl.sendParticles(ParticleTypes.CRIT,
+                                    this.skyTargetPos.x + Math.cos(a) * 5.0,
+                                    groundY + 0.15,
+                                    this.skyTargetPos.z + Math.sin(a) * 5.0,
+                                    1, 0, 0, 0, 0);
+                        }
+                    }
+                } else if (elapsed >= 52 && elapsed <= 71) {
+                    // 52~71 tick (整整 1.0 秒): 空中悬停蓄力停顿！锁死当前落点，表现力量感并给足玩家躲避时间！
+                    this.setNoGravity(true);
+                    this.setDeltaMovement(0, 0.02, 0);
+                    if (elapsed == 52) {
+                        this.skyTargetPos = new Vec3(this.getX(), this.skyTargetPos.y, this.getZ());
+                        this.playSound(SoundEvents.WARDEN_SONIC_CHARGE, 1.1F, 1.35F);
+                    }
+                    if (sl != null) {
+                        // 身体四周爆发蓄力力量感粒子（火焰+暴击星+气浪）
+                        if (elapsed % 2 == 0) {
+                            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 1.6, this.getZ(), 6, 1.0, 0.8, 1.0, 0.03);
+                            sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 1.5, this.getZ(), 5, 1.2, 0.8, 1.2, 0.08);
+                        }
+                        // 地面落点双圈醒目红色/火焰预警（随蓄力进度略微收缩，清晰提示马上砸下！）
+                        int groundY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                Mth.floor(this.getX()), Mth.floor(this.getZ()));
+                        double progress = (elapsed - 52) / 20.0;
+                        double innerR = 6.0 * (1.0 - progress * 0.75);
+                        if (elapsed % 2 == 0) {
+                            for (int i = 0; i < 20; i++) {
+                                double a = (i / 20.0) * Math.PI * 2.0;
+                                sl.sendParticles(ParticleTypes.FLAME,
+                                        this.getX() + Math.cos(a) * 6.0, groundY + 0.18, this.getZ() + Math.sin(a) * 6.0,
+                                        1, 0, 0, 0, 0);
+                                sl.sendParticles(ParticleTypes.CRIT,
+                                        this.getX() + Math.cos(a) * innerR, groundY + 0.22, this.getZ() + Math.sin(a) * innerR,
+                                        1, 0, 0, 0, 0);
+                            }
+                        }
+                    }
+                } else if (elapsed >= 72) {
+                    // 72~87 tick: 蓄力完毕，带着千钧之力垂直猛然砸地！
+                    this.setNoGravity(false);
+                    if (elapsed == 72) {
+                        this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.5F, 1.45F);
+                    }
+                    if (!this.skySlamImpacted) {
+                        this.setDeltaMovement(0, -2.35, 0);
+                        if (this.onGround() || elapsed >= 82) {
+                            performSkySlamImpact();
+                        }
+                    } else {
+                        this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+                    }
+                }
+            }
+            case STATE_COURTSHIP -> {
+                int elapsed = 90 - actionTimer;
+                ServerPlayer prey = findCourtshipTarget();
+                if (prey == null) {
+                    actionTimer = 0;
+                    break;
+                }
+                Vec3 diff = prey.position().subtract(this.position());
+                Vec3 horiz = new Vec3(diff.x, 0, diff.z);
+                if (horiz.lengthSqr() > 0.04) {
+                    Vec3 dir = horiz.normalize();
+                    double chaseSpd = isPhase2() ? 0.34 : 0.29; // 比步行快、略慢于疾跑，必须不停跑！
+                    this.setDeltaMovement(dir.x * chaseSpd, this.getDeltaMovement().y, dir.z * chaseSpd);
+                    float yaw = (float) (Mth.atan2(dir.z, dir.x) * (180.0 / Math.PI)) - 90.0F;
+                    this.setYRot(yaw);
+                    this.yBodyRot = yaw;
+                    this.yHeadRot = yaw;
+                }
+                if (elapsed % 8 == 0) {
+                    this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.3F, 1.35F + this.random.nextFloat() * 0.25F);
+                    if (sl != null) {
+                        sl.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 3.2, this.getZ(), 4, 0.8, 0.5, 0.8, 0.05);
+                    }
+                }
+                // 接触到被求偶玩家：立刻举起定住，进入抽搐 -> 一起飞天！
+                if (this.getBoundingBox().inflate(0.85, 0.4, 0.85).intersects(prey.getBoundingBox())) {
+                    this.courtshipLaunched = false;
+                    startAction(STATE_COURTSHIP_GRAB, 42); // 30 tick 举起抽搐 + 12 tick 一起飞天
+                    this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.55F);
+                    broadcastSkillShout(
+                            "爱的抱抱·抓到 " + prey.getName().getString() + " 啦！！！",
+                            "跑不掉了吧！举高高抽搐蓄力——准备和本王一起飞向爱情的蓝天吧！",
+                            ChatFormatting.LIGHT_PURPLE
+                    );
+                    return;
+                }
+                if (actionTimer <= 0) {
+                    broadcastSkillShout(
+                            "失恋大鸟·被拒绝了……",
+                            "呜呜呜 " + prey.getName().getString() + " 竟然无情地跑掉了！",
+                            ChatFormatting.GRAY
+                    );
+                }
+            }
+            case STATE_COURTSHIP_GRAB -> {
+                int elapsed = 42 - actionTimer;
+                ServerPlayer prey = findCourtshipTarget();
+                if (elapsed < 30) {
+                    // 0~29 tick (1.5秒): 举起定住玩家并一阵剧烈抽搐！
+                    this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+                    if (prey != null) {
+                        // 把玩家举起定在大鸟头顶上方并微微抖动
+                        double shakeX = (this.random.nextDouble() - 0.5) * 0.25;
+                        double shakeZ = (this.random.nextDouble() - 0.5) * 0.25;
+                        prey.teleportTo(this.getX() + shakeX, this.getY() + 3.6, this.getZ() + shakeZ);
+                        prey.setDeltaMovement(0, 0, 0);
+                        prey.fallDistance = 0.0F;
+                        prey.hurtMarked = true;
+                    }
+                    if (elapsed % 4 == 0) {
+                        this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.4F, 1.5F + this.random.nextFloat() * 0.4F);
+                        if (sl != null) {
+                            sl.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 3.8, this.getZ(), 6, 0.9, 0.6, 0.9, 0.06);
+                        }
+                    }
+                } else if (elapsed == 30 && !this.courtshipLaunched) {
+                    // 第 30 tick: 抽搐结束，两人一起猛然飞向高空！（玩家自由落体承受掉落伤害！）
+                    this.courtshipLaunched = true;
+                    this.setDeltaMovement(0, 1.65, 0);
+                    this.hasImpulse = true;
+                    this.playSound(SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.6F, 1.0F);
+                    this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 1.45F);
+                    if (prey != null) {
+                        prey.fallDistance = 0.0F;
+                        prey.setDeltaMovement(0, 1.65, 0);
+                        prey.hurtMarked = true;
+                    }
+                    if (sl != null) {
+                        sl.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 2.5, this.getZ(), 24, 1.2, 1.0, 1.2, 0.15);
+                        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.5, this.getZ(), 22, 1.0, 0.4, 1.0, 0.18);
+                    }
+                }
+            }
+            case STATE_PECK_HEAL -> {
+                int elapsed = 100 - actionTimer;
+                this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+                // 每 0.5 秒啄一口米回 10 HP，冒绿星和种子碎屑粒子
+                if (elapsed > 0 && elapsed % 10 == 0) {
+                    this.heal(10.0F);
+                    this.playSound(SoundEvents.GENERIC_EAT, 1.4F, 1.1F + this.random.nextFloat() * 0.25F);
+                    if (sl != null) {
+                        Vec3 look = this.getLookAngle().multiply(1, 0, 1);
+                        Vec3 beakPos = this.position().add(look.lengthSqr() > 1e-4 ? look.normalize().scale(1.3) : Vec3.ZERO);
+                        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                                this.getX(), this.getY() + 2.2, this.getZ(),
+                                8, 1.0, 0.8, 1.0, 0.04);
+                        sl.sendParticles(
+                                new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.WHEAT_SEEDS)),
+                                beakPos.x, this.getY() + 0.25, beakPos.z,
+                                10, 0.35, 0.15, 0.35, 0.08
+                        );
+                    }
+                    // 血回满则提前心满意足收工
+                    if (this.getHealth() >= this.getMaxHealth()) {
+                        actionTimer = 0;
+                    }
+                }
+            }
         }
 
         if (actionTimer <= 0) {
+            this.setNoGravity(false);
             // 二阶段冲撞结束可衔接第 2 段折返冲锋
             if (state == STATE_RAMPAGE_CHARGE && chargeRemainingChains > 0 && target != null && target.isAlive()) {
                 startRampageCharge(target, chargeRemainingChains - 1);
@@ -442,6 +899,44 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             }
             this.setActionState(STATE_IDLE);
             this.actionCooldown = isPhase2() ? 24 : 34;
+        }
+    }
+
+    private void performSkySlamImpact() {
+        this.skySlamImpacted = true;
+        this.playSound(SoundEvents.GENERIC_EXPLODE, 1.5F, 0.85F);
+        this.playSound(SoundEvents.ANVIL_LAND, 1.1F, 0.75F);
+
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 0.5, this.getZ(), 1, 0, 0, 0, 0);
+            for (int r = 2; r <= 6; r += 2) {
+                for (int i = 0; i < 24; i++) {
+                    double a = (i / 24.0) * Math.PI * 2.0;
+                    sl.sendParticles(ParticleTypes.CLOUD,
+                            this.getX() + Math.cos(a) * r, this.getY() + 0.3, this.getZ() + Math.sin(a) * r,
+                            2, 0.15, 0.1, 0.15, 0.08);
+                }
+            }
+            sl.sendParticles(
+                    new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.FEATHER)),
+                    this.getX(), this.getY() + 1.0, this.getZ(),
+                    40, 2.5, 0.8, 2.5, 0.28
+            );
+        }
+
+        // 范围 6.5 格高额砸地伤害 + 强力震飞
+        List<LivingEntity> victims = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(6.5, 2.5, 6.5),
+                e -> e != this && !(e instanceof CrazyChickEntity) && !(e instanceof CrazyEggEntity));
+        for (LivingEntity v : victims) {
+            double d = this.distanceTo(v);
+            if (d > 7.0) continue;
+            float dmg = d <= 3.5 ? 15.0F : 10.0F;
+            Vec3 away = v.position().subtract(this.position());
+            Vec3 out = new Vec3(away.x, 0, away.z);
+            out = out.lengthSqr() > 1e-4 ? out.normalize() : new Vec3(1, 0, 0);
+            v.hurt(this.damageSources().mobAttack(this), dmg);
+            v.push(out.x * 1.8, 0.88, out.z * 1.8);
+            v.hurtMarked = true;
         }
     }
 
@@ -603,6 +1098,11 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 case STATE_WING_FLAP -> state.setAndContinue(ANIM_WING_FLAP);
                 case STATE_RAMPAGE_CHARGE -> state.setAndContinue(ANIM_CHARGE);
                 case STATE_STUNNED -> state.setAndContinue(ANIM_STUNNED);
+                case STATE_WHIRLWIND_SPIN -> state.setAndContinue(ANIM_WHIRLWIND);
+                case STATE_SKY_SLAM -> state.setAndContinue(ANIM_SKY_SLAM);
+                case STATE_COURTSHIP -> state.setAndContinue(ANIM_COURTSHIP);
+                case STATE_COURTSHIP_GRAB -> state.setAndContinue(ANIM_COURTSHIP_GRAB);
+                case STATE_PECK_HEAL -> state.setAndContinue(ANIM_PECK_HEAL);
                 default -> state.isMoving()
                         ? state.setAndContinue(ANIM_WALK)
                         : state.setAndContinue(ANIM_IDLE);
