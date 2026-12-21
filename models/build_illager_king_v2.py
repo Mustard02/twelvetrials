@@ -21,9 +21,15 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+from vivid_materials import get_tile, sample, blend_rgba, scale_rgb
 
 RES = Path(r"d:\antigravity\Work\mod_project\src\main\resources\assets\twelvetrials")
-PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cee581e2-62ec-4c2e-a9b1-f3d4ffa2727a\scratch\illager_king_v2_preview.png")
+PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cd00db5d-1303-484e-88da-cc76a9bd36cc\scratch\previews\illager_king_v2_preview.png")
+
+MAT_IRON = get_tile("forged_cobalt_iron", (64, 64), sat=1.18, bright=1.08, contrast=1.12)
+MAT_GOLD = get_tile("gold_plate_clean", (64, 64), sat=1.12, bright=1.08, contrast=1.06)
+MAT_CRIMSON = get_tile("crimson_velvet", (64, 64), sat=1.16, bright=1.16, contrast=1.08)
+MAT_EMERALD = get_tile("emerald_crystal", (64, 64), sat=1.15, bright=1.12, contrast=1.08)
 TEX_W, TEX_H = 512, 512
 UV_W, UV_H = 256, 256  # Standard Bedrock box_uv space; PNG is 2x HD (512x512)!
 UV_SCALE = 2
@@ -85,69 +91,67 @@ def noise(c, amt: int = 2):
     return (max(0, min(255, c[0] + d)), max(0, min(255, c[1] + d)), max(0, min(255, c[2] + d)), c[3])
 
 
-IRON_DK = rgb("#202229")
-IRON_SH = rgb("#2F323C")
-IRON_MD = rgb("#464A57")
-IRON_HI = rgb("#646978")
-IRON_SP = rgb("#858B9C")
+IRON_DK = rgb("#1A2234")
+IRON_SH = rgb("#2A364E")
+IRON_MD = rgb("#425474")
+IRON_HI = rgb("#6C82A6")
+IRON_SP = rgb("#A2B8DC")
 
-GOLD_DK = rgb("#5B3C12")
-GOLD_SH = rgb("#8D611D")
-GOLD_MD = rgb("#C6932E")
-GOLD_HI = rgb("#E9BF52")
-GOLD_SP = rgb("#FAE38A")
+GOLD_DK = rgb("#7C4E0E")
+GOLD_SH = rgb("#B47A18")
+GOLD_MD = rgb("#E2AB2C")
+GOLD_HI = rgb("#FAD454")
+GOLD_SP = rgb("#FFF5A6")
 
-EM_DK = rgb("#0C4C30")
-EM_MD = rgb("#1B8D56")
-EM_HI = rgb("#3CE088")
-EM_SP = rgb("#B4FFD4")
+EM_DK = rgb("#0C6640")
+EM_MD = rgb("#1CB06E")
+EM_HI = rgb("#46F49C")
+EM_SP = rgb("#CEFFE4")
 
-PURP_DK = rgb("#341B3B")
-PURP_MD = rgb("#582E63")
-PURP_HI = rgb("#7C448B")
+PURP_DK = rgb("#461E5C")
+PURP_MD = rgb("#723492")
+PURP_HI = rgb("#A052C8")
 
-TEAL_DK = rgb("#12362D")
-TEAL_MD = rgb("#1F5A4B")
-TEAL_HI = rgb("#2F846D")
+TEAL_DK = rgb("#125042")
+TEAL_MD = rgb("#20846C")
+TEAL_HI = rgb("#42C8A6")
 
-CAPE_DK = rgb("#350B11")
-CAPE_SH = rgb("#53121B")
-CAPE_MD = rgb("#741A26")
-CAPE_HI = rgb("#942432")
+CAPE_DK = rgb("#5C0C18")
+CAPE_SH = rgb("#881424")
+CAPE_MD = rgb("#BA1E32")
+CAPE_HI = rgb("#E43446")
 
-SKIN_DK = rgb("#5A6368")
-SKIN_MD = rgb("#828D92")
-SKIN_HI = rgb("#A0ACB0")
-SKIN_SP = rgb("#B7C2C6")
+SKIN_DK = rgb("#6A7884")
+SKIN_MD = rgb("#8FA0AC")
+SKIN_HI = rgb("#B2C2CE")
+SKIN_SP = rgb("#CEDAE2")
 
-BROW_DK = rgb("#2E231C")
-BROW_MD = rgb("#4A382B")
-BROW_HI = rgb("#664E3C")
+BROW_DK = rgb("#3A281E")
+BROW_MD = rgb("#5A3E2C")
+BROW_HI = rgb("#7A563E")
 
-WOOD_DK = rgb("#342014")
-WOOD_MD = rgb("#5A3923")
-WOOD_HI = rgb("#7A5236")
+WOOD_DK = rgb("#442816")
+WOOD_MD = rgb("#6E4426")
+WOOD_HI = rgb("#925E38")
 
-LEATH_DK = rgb("#2B1C12")
-LEATH_MD = rgb("#4A301F")
-LEATH_HI = rgb("#66442D")
+LEATH_DK = rgb("#3A2416")
+LEATH_MD = rgb("#5E3B24")
+LEATH_HI = rgb("#845434")
 
 CLEAR = (0, 0, 0, 0)
 
 
-def paint_plate(px, u, v, w, h, base_dk, base_sh, base_md, base_hi, rivets=False, seam_y=None):
-    """Metallic beveled plate with subtle diagonal sheen and optional rivets/seam."""
+def paint_plate(px, u, v, w, h, base_dk, base_sh, base_md, base_hi, rivets=False, seam_y=None, mat_tile=None, mat_blend=0.58):
+    """Luminous ComfyUI-infused metallic beveled plate with crisp cool/warm highlights."""
     for dy in range(h):
         ty = dy / max(1, h - 1)
         for dx in range(w):
             tx = dx / max(1, w - 1)
-            # Outer chamfer
             if dy == h - 1 or dx == w - 1:
                 c = base_dk
             elif dy == 0 or dx == 0:
                 c = base_hi if (dy == 0 and tx < 0.8) else base_md
             else:
-                # Diagonal metallic sheen
                 sheen = 1.0 - abs((tx * 0.65 + ty * 0.55) - 0.35) * 1.4
                 if sheen > 0.68:
                     c = base_hi
@@ -155,9 +159,12 @@ def paint_plate(px, u, v, w, h, base_dk, base_sh, base_md, base_hi, rivets=False
                     c = base_md
                 else:
                     c = base_sh
+                if mat_tile is not None:
+                    mc = sample(mat_tile, dx, dy, u, v)
+                    c = blend_rgba(c, mc, mat_blend)
             if seam_y is not None and dy in seam_y:
                 c = base_dk
-            px[u + dx, v + dy] = noise(c, 4)
+            px[u + dx, v + dy] = noise(c, 2)
     if rivets and w >= 6 and h >= 6:
         for rx, ry in [(2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)]:
             px[u + rx, v + ry] = base_hi
@@ -166,7 +173,7 @@ def paint_plate(px, u, v, w, h, base_dk, base_sh, base_md, base_hi, rivets=False
 
 def paint_chest_front(px, gpx, u, v, w, h):
     """Sculpted dark-iron royal breastplate with pectoral sheen, center ridge & subtle teal inlay."""
-    paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, rivets=True)
+    paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, rivets=True, mat_tile=MAT_IRON, mat_blend=0.60)
     cx = w // 2
     # Deep sculpted pectoral & abs shadows
     for dx in range(2, w - 2):
@@ -283,7 +290,7 @@ def paint_crown_cutout(px, gpx, u, v, w, h, has_center_gem=False):
 
 def paint_ravager_face(px, gpx, u, v, w, h):
     """Sculpted golden Ravager skull pauldron face facing outward!"""
-    paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI)
+    paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI, mat_tile=MAT_GOLD, mat_blend=0.68)
     # Dark carved eye sockets with glowing emerald glint!
     ey = int(h * 0.40)
     for ex in (int(w * 0.18), int(w * 0.64)):
@@ -326,10 +333,12 @@ def paint_banner_cutout(px, gpx, u, v, w, h):
             elif dx == 3 or dx == w - 4 or dy == 2:
                 px[u + dx, v + dy] = EM_DK
             else:
-                # Shaded emerald cloth with gentle vertical folds
+                # Luminous ComfyUI emerald crystal sheen on royal banner cloth!
                 fold = math.sin(dx * 0.75) * 0.14
-                c = mix(EM_HI, EM_DK, max(0.0, min(1.0, 0.35 + ty * 0.35 + fold)))
-                px[u + dx, v + dy] = noise(c, 4)
+                ec = sample(MAT_EMERALD, dx, dy, u, v)
+                base_em = mix(EM_HI, EM_DK, max(0.0, min(1.0, 0.28 + ty * 0.32 + fold)))
+                c = blend_rgba(base_em, ec, 0.42)
+                px[u + dx, v + dy] = noise(c, 2)
     # Iconic golden royal crest (stylized crown/horns matching concept art!)
     cx = w // 2
     crest_pts = []
@@ -374,12 +383,13 @@ def paint_cape_cutout(px, u, v, w, h):
                 px[u + dx, v + dy] = CLEAR
                 continue
             fold = 0.5 + 0.5 * math.sin(dx * 0.55)
-            c = mix(CAPE_DK, CAPE_HI, fold * (1.0 - ty * 0.45))
+            vc = sample(MAT_CRIMSON, dx, dy, u, v)
+            c = scale_rgb(blend_rgba(vc, CAPE_HI, 0.22), 0.72 + 0.36 * fold * (1.0 - ty * 0.35))
             if dx <= 1 or dx >= w - 2:
-                c = mix(c, CAPE_DK, 0.5)
+                c = mix(c, GOLD_HI, 0.45)
             if ty > tear[dx] - 0.06:
                 c = CAPE_DK
-            px[u + dx, v + dy] = noise(c, 4)
+            px[u + dx, v + dy] = noise(c, 2)
 
 
 def paint_tabard_cutout(px, gpx, u, v, w, h):
@@ -406,7 +416,7 @@ def paint_tabard_cutout(px, gpx, u, v, w, h):
 
 def paint_tasset_face(px, gpx, u, v, w, h):
     """Armored hip plate (tasset) matching concept art: dark iron + vertical purple/teal/gold trim!"""
-    paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, seam_y=[h // 3, (2 * h) // 3])
+    paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, seam_y=[h // 3, (2 * h) // 3], mat_tile=MAT_IRON, mat_blend=0.58)
     for dy in range(h):
         if dy == h - 1:
             continue
@@ -468,8 +478,9 @@ def paint_halberd_blade_cutout(px, gpx, u, v, w, h, mirror_x=False):
                 c = EM_HI
                 gpx[u + px_x, v + dy] = EM_HI
             elif dist_edge < 0.40:
-                # Rich jade blade body with subtle top-lit sheen
-                c = mix(EM_HI, EM_MD, 0.45 + 0.25 * max(0.0, ny))
+                # Sparkling ComfyUI faceted emerald crystal blade body!
+                ec = sample(MAT_EMERALD, dx, dy, u, v)
+                c = blend_rgba(mix(EM_HI, EM_MD, 0.38 + 0.22 * max(0.0, ny)), ec, 0.55)
                 gpx[u + px_x, v + dy] = EM_MD
             elif abs(ny) < 0.08 and 0.20 < tx < 0.74:
                 # Glowing center rune vein connecting collar to blade belly!
@@ -508,25 +519,25 @@ def paint_back_spike_cutout(px, gpx, u, v, w, h, mirror_x=False):
 
 def paint_solid(px, gpx, u, v, w, h, style, face_name):
     if style == "iron":
-        paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI)
+        paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, mat_tile=MAT_IRON, mat_blend=0.58)
     elif style == "iron_rivet":
-        paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, rivets=True)
+        paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, rivets=True, mat_tile=MAT_IRON, mat_blend=0.58)
     elif style == "chest":
         if face_name == "north":
             paint_chest_front(px, gpx, u, v, w, h)
         else:
-            paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, seam_y=[h // 2])
+            paint_plate(px, u, v, w, h, IRON_DK, IRON_SH, IRON_MD, IRON_HI, seam_y=[h // 2], mat_tile=MAT_IRON, mat_blend=0.58)
     elif style == "gold":
-        paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI)
+        paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI, mat_tile=MAT_GOLD, mat_blend=0.68)
     elif style == "gold_trim":
-        paint_plate(px, u, v, w, h, GOLD_DK, GOLD_MD, GOLD_HI, GOLD_SP)
+        paint_plate(px, u, v, w, h, GOLD_DK, GOLD_MD, GOLD_HI, GOLD_SP, mat_tile=MAT_GOLD, mat_blend=0.68)
     elif style == "ravager":
         if face_name in ("west", "east"):
             paint_ravager_face(px, gpx, u, v, w, h)
         else:
-            paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI)
+            paint_plate(px, u, v, w, h, GOLD_DK, GOLD_SH, GOLD_MD, GOLD_HI, mat_tile=MAT_GOLD, mat_blend=0.68)
     elif style == "emerald":
-        paint_plate(px, u, v, w, h, EM_DK, EM_MD, EM_HI, EM_SP)
+        paint_plate(px, u, v, w, h, EM_DK, EM_MD, EM_HI, EM_SP, mat_tile=MAT_EMERALD, mat_blend=0.55)
         for dy in range(h):
             for dx in range(w):
                 gpx[u + dx, v + dy] = px[u + dx, v + dy]

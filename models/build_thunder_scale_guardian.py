@@ -26,42 +26,19 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from vivid_materials import get_tile, sample, blend_rgba, scale_rgb
 
 RES = Path(r"d:\antigravity\Work\mod_project\src\main\resources\assets\twelvetrials")
-PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cee581e2-62ec-4c2e-a9b1-f3d4ffa2727a\scratch\thunder_scale_guardian_preview.png")
-COMFY_OUT = Path(r"E:\Comfy-Desktop\ComfyUI-Shared\output")
+PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cd00db5d-1303-484e-88da-cc76a9bd36cc\scratch\previews\thunder_scale_guardian_preview.png")
 
 
 def _load_comfy_materials():
-    """Load & prepare ComfyUI hand-painted seamless material masters (scales, alabaster, hammered bronze)."""
-    # 1. Hand-painted overlapping sea-dragon scales (ComfyUI_00007_.png)
-    raw_sc = Image.open(COMFY_OUT / "ComfyUI_00007_.png").convert("RGBA")
-    # Grade slightly deeper & cooler toward matte storm-slate-teal so pale alabaster contrasts regally!
-    raw_sc = ImageEnhance.Color(raw_sc).enhance(0.72)
-    raw_sc = ImageEnhance.Brightness(raw_sc).enhance(0.76)
-    raw_sc = ImageEnhance.Contrast(raw_sc).enhance(1.18)
-    # Two clean crisp texel-density tiles: horizontal (pointed scale tips stream BACKWARD head->tail!) & vertical
-    scales_horiz = raw_sc.rotate(-90, expand=False).resize((64, 64), Image.Resampling.LANCZOS)
-    scales_vert = raw_sc.rotate(180, expand=False).resize((64, 64), Image.Resampling.LANCZOS)
-
-    # 2. Hand-painted Sea-Lantern alabaster jade-white marble (ComfyUI_00004_.png)
-    raw_al = Image.open(COMFY_OUT / "ComfyUI_00004_.png").convert("RGBA")
-    raw_al = ImageEnhance.Brightness(raw_al).enhance(1.12)
-    raw_al = ImageEnhance.Contrast(raw_al).enhance(1.06)
-    alab_tile = raw_al.resize((96, 96), Image.Resampling.LANCZOS)
-
-    # 3. Hand-painted hammered antique bronze plate (clean center crop of ComfyUI_00008_.png)
-    raw_br = Image.open(COMFY_OUT / "ComfyUI_00008_.png").convert("RGBA")
-    br_crop = raw_br.crop((102, 130, 290, 318))
-    br_crop = ImageEnhance.Brightness(br_crop).enhance(1.06)
-    br_crop = ImageEnhance.Contrast(br_crop).enhance(1.12)
-    bronze_tile = br_crop.resize((64, 64), Image.Resampling.LANCZOS)
-
+    """Load crisp, vibrant ComfyUI seamless material masters (bright prismarine scales, pure white jade, radiant temple gold)."""
     return {
-        "scales_h": (scales_horiz.load(), scales_horiz.size),
-        "scales_v": (scales_vert.load(), scales_vert.size),
-        "alab": (alab_tile.load(), alab_tile.size),
-        "bronze": (bronze_tile.load(), bronze_tile.size),
+        "scales_h": get_tile("prismarine_scales_vivid", (64, 64), rotate_deg=-90, sat=1.08, bright=1.06, contrast=1.06),
+        "scales_v": get_tile("prismarine_scales_vivid", (64, 64), rotate_deg=180, sat=1.08, bright=1.06, contrast=1.06),
+        "alab": get_tile("white_jade_bright", (96, 96), sat=0.95, bright=1.08, contrast=1.04),
+        "bronze": get_tile("gold_plate_clean", (64, 64), sat=1.06, bright=1.06, contrast=1.06),
     }
 
 
@@ -128,39 +105,39 @@ class ShelfPacker:
 
 
 # =============================================================================
-#  HIGH-END MATTE MYTHIC PALETTE: SEA-LANTERN ALABASTER + STORM-SLATE + BRONZE
+#  VIVID RADIANT OCEAN-TEMPLE PALETTE: LUMINOUS PRISMARINE + PURE JADE + ROYAL GOLD
 # =============================================================================
-# 1. Matte Storm-Slate & Abyssal Ink-Teal (solemn, weighty dragon armor scales)
-SLATE_SP = rgb("#6C8490")   # cool weathered stone-slate highlight
-SLATE_HI = rgb("#4B6270")   # muted storm-slate dragon scale
-SLATE_MD = rgb("#344754")   # deep sea-storm ink-blue-grey
-SLATE_SH = rgb("#23313C")   # shadowed slate armor seam
-SLATE_DK = rgb("#151F28")   # deep abyssal crevice
+# 1. Vivid Prismarine Turquoise & Ocean Cerulean (crisp luminous sea-dragon scales, ZERO muddy grey!)
+SLATE_SP = rgb("#7EF6F2")   # luminous aquamarine scale specular
+SLATE_HI = rgb("#28C8C4")   # bright jewel prismarine turquoise
+SLATE_MD = rgb("#1392A0")   # vivid ocean cerulean-teal
+SLATE_SH = rgb("#0C5E74")   # deep clear sapphire-teal shadow
+SLATE_DK = rgb("#07364A")   # rich dark sea-indigo crevice
 
-# 2. Sea-Lantern Alabaster Jade-White (refined Elder Guardian marble/jade-white)
-ALAB_SP = rgb("#F0F7F5")    # pure luminous alabaster jade highlight
-ALAB_HI = rgb("#D6E6E1")    # calm sea-lantern marble white
-ALAB_MD = rgb("#AEC7C2")    # soft celadon-mist stone shade
-ALAB_SH = rgb("#7D9C98")    # sea-lantern carved seam teal-grey
-ALAB_DK = rgb("#4E6B6B")    # deep marble recess
+# 2. Pure Luminous Sea-Lantern White Jade (clean bright pearl-jade marble)
+ALAB_SP = rgb("#FFFFFF")    # pure snowy pearl highlight
+ALAB_HI = rgb("#ECF9F7")    # clean luminous white jade
+ALAB_MD = rgb("#BDECE6")    # bright pale aquamarine stone shade
+ALAB_SH = rgb("#6CCAC4")    # crisp aqua-jade seam
+ALAB_DK = rgb("#2E8E92")    # clear teal marble recess
 
-# 3. Weathered Antique Temple Bronze (muted, ancient Greek patina — NOT garish yellow!)
-BRONZE_SP = rgb("#DFCCA2")  # soft burnished pale-bronze highlight
-BRONZE_HI = rgb("#B69A68")  # matte antique temple bronze
-BRONZE_MD = rgb("#886F46")  # aged olive-bronze midtone
-BRONZE_DK = rgb("#544329")  # dark oxidized bronze crevice
+# 3. Radiant Olympian Temple Gold (bright gleaming burnished gold, ZERO dull olive!)
+BRONZE_SP = rgb("#FFF4A8")  # bright sunlit gold specular
+BRONZE_HI = rgb("#F5C846")  # radiant temple gold
+BRONZE_MD = rgb("#D69B24")  # rich warm honey-gold midtone
+BRONZE_DK = rgb("#8C5A0E")  # deep warm amber-gold shadow
 
-# 4. Restrained Ethereal Sea-Lantern Ice Luminescence (calm, noble, NEVER cheap RGB neon!)
-MIST_CORE = rgb("#FAFFFF")  # soft ethereal white lightning core
-MIST_HI = rgb("#CBEFEB")    # pale sea-lantern misty ice-jade
-MIST_MD = rgb("#89C6C4")    # tranquil translucent sea-mist teal
-MIST_DK = rgb("#4B7E84")    # muted deep sea-glass base
+# 4. Pure Electric Sky-Cyan Luminescence (crisp, radiant, translucent!)
+MIST_CORE = rgb("#FFFFFF")  # pure white lightning core
+MIST_HI = rgb("#B6FCFF")    # radiant ice-cyan lightning
+MIST_MD = rgb("#46E2F6")    # bright crystalline aqua-blue
+MIST_DK = rgb("#189EC2")    # vivid cerulean sea-glass base
 
-SOCKET_DK = rgb("#0C141D")  # deep charcoal-ink eye socket
-MOUTH_DK = rgb("#24141D")   # solemn dark burgundy-slate maw
-MOUTH_MD = rgb("#4A2433")   # muted inner palate
-FANG_SP = rgb("#F5F2EA")    # natural aged ivory fang
-FANG_DK = rgb("#B8B09E")    # ivory root
+SOCKET_DK = rgb("#081B2C")  # deep ocean-indigo eye socket
+MOUTH_DK = rgb("#3A1024")   # rich deep ruby-burgundy maw
+MOUTH_MD = rgb("#6E2040")   # vivid crimson inner palate
+FANG_SP = rgb("#FFFDF8")    # crisp pure ivory fang
+FANG_DK = rgb("#D8D2C2")    # bright ivory root
 
 
 def _sample_tile(mat_key: str, x: int, y: int, ox: int = 0, oy: int = 0):
@@ -183,12 +160,12 @@ def paint_storm_scales(
         for dx in range(w):
             px_x = (w - 1 - dx) if mirror_x else dx
             sc_c = _sample_tile(mat_key, dx, dy, ox, oy)
-            # Subtle cool storm-slate grade + top-to-bottom natural cylindrical shading
-            shade = 1.06 - 0.24 * ty
+            # Crisp vibrant ocean-turquoise shading (zero greyish desaturation!)
+            shade = 1.08 - 0.18 * ty
             base = (
-                max(0, min(255, int(sc_c[0] * shade * 0.90))),
-                max(0, min(255, int(sc_c[1] * shade * 0.98))),
-                max(0, min(255, int(sc_c[2] * shade * 1.05))),
+                max(0, min(255, int(sc_c[0] * shade * 0.96))),
+                max(0, min(255, int(sc_c[1] * shade * 1.04))),
+                max(0, min(255, int(sc_c[2] * shade * 1.06))),
                 255,
             )
 
@@ -196,30 +173,30 @@ def paint_storm_scales(
                 bt = (ty - 0.56) / 0.44
                 al_c = _sample_tile("alab", dx, dy, ox, oy)
                 if bt < 0.14:
-                    c = mix(SLATE_DK, ALAB_SH, bt / 0.14)
+                    c = mix(BRONZE_HI, ALAB_HI, bt / 0.14)
                 else:
-                    c = mix(al_c, ALAB_SP, 0.18)
+                    c = mix(al_c, ALAB_SP, 0.35)
                     if dy % 4 == 3:
-                        c = mix(c, ALAB_SH, 0.52)
+                        c = mix(c, ALAB_SH, 0.42)
                     elif dy % 4 == 0:
-                        c = mix(c, ALAB_SP, 0.28)
+                        c = mix(c, ALAB_SP, 0.45)
             else:
                 c = base
                 if dy == 0:
-                    c = mix(c, SLATE_SP, 0.25)
+                    c = mix(c, SLATE_SP, 0.28)
                 elif dy == h - 1:
-                    c = mix(c, SLATE_DK, 0.45)
+                    c = mix(c, SLATE_DK, 0.32)
 
-            # Subtle carved recessed Sea-Lantern slit vent (classy & restrained!)
+            # Luminous Sea-Lantern crystal energy vent
             if lantern_vent and w >= 12 and h >= 10:
                 vy = int(h * 0.46)
                 x0, x1 = int(w * 0.22), int(w * 0.78)
                 if x0 <= dx <= x1 and abs(dy - vy) <= 1:
                     if dy == vy and (x0 + 2 <= dx <= x1 - 2):
                         c = MIST_HI if (dx % 3 != 0) else MIST_CORE
-                        gpx[u + px_x, v + dy] = (175, 232, 228, 165)
+                        gpx[u + px_x, v + dy] = (120, 245, 255, 215)
                     else:
-                        c = SLATE_DK
+                        c = BRONZE_HI
 
             px[u + px_x, v + dy] = c
 
@@ -232,27 +209,27 @@ def paint_alabaster_plate(px, gpx, u, v, w, h, scutes=False, lantern_seam=False,
         for dx in range(w):
             al_c = _sample_tile("alab", dx, dy, ox, oy)
             if scutes:
-                # Overlapping carved ivory-alabaster belly plates with subtle ComfyUI marble grain!
+                # Overlapping carved luminous pearl-jade belly plates!
                 band = (dy // 4) % 2
-                c = mix(al_c, ALAB_SP, 0.35 if band == 0 else 0.12)
+                c = mix(al_c, ALAB_SP, 0.48 if band == 0 else 0.24)
                 if dy % 4 == 3:
-                    c = mix(c, ALAB_SH, 0.60)
+                    c = mix(c, ALAB_SH, 0.45)
                 elif dx == 0 or dx == w - 1:
-                    c = mix(c, ALAB_MD, 0.45)
+                    c = mix(c, BRONZE_HI, 0.48)
             else:
-                # Authentic ComfyUI chiseled alabaster-jade marble plate + crisp bevel!
-                c = mix(al_c, ALAB_SP, 0.22 * (1.0 - ty))
+                # Clean snowy pearl-jade armor plate with warm golden bevel trim!
+                c = mix(al_c, ALAB_SP, 0.38 * (1.0 - ty) + 0.12)
                 if dy == h - 1 or dx == w - 1:
-                    c = mix(c, ALAB_DK, 0.65)
+                    c = mix(c, ALAB_DK, 0.48)
                 elif dy == 0 or dx == 0:
-                    c = mix(c, ALAB_SP, 0.55) if dy == 0 else mix(c, ALAB_MD, 0.35)
+                    c = mix(c, ALAB_SP, 0.65) if dy == 0 else mix(c, ALAB_MD, 0.28)
                 elif lantern_seam and w >= 8 and h >= 8:
                     if dy in (2, h - 3) or dx in (2, w - 3):
-                        c = ALAB_SH
+                        c = BRONZE_HI
                     elif 3 <= dy <= h - 4 and 3 <= dx <= w - 4:
-                        c = mix(c, MIST_HI, 0.25)
+                        c = mix(c, MIST_HI, 0.35)
                         if 4 <= dy <= h - 5 and 4 <= dx <= w - 5:
-                            gpx[u + dx, v + dy] = (190, 238, 234, 85)
+                            gpx[u + dx, v + dy] = (130, 245, 255, 130)
             px[u + dx, v + dy] = c
 
 

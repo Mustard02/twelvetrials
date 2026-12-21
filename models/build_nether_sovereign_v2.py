@@ -18,9 +18,16 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
+from vivid_materials import get_tile, sample, blend_rgba, scale_rgb
 
 RES = Path(r"d:\antigravity\Work\mod_project\src\main\resources\assets\twelvetrials")
-PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cee581e2-62ec-4c2e-a9b1-f3d4ffa2727a\scratch\nether_sovereign_v2_preview.png")
+PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cd00db5d-1303-484e-88da-cc76a9bd36cc\scratch\previews\nether_sovereign_v2_preview.png")
+
+MAT_IVORY = get_tile("ivory_brocade_robe", (96, 96), sat=1.08, bright=1.05, contrast=1.04)
+MAT_GOLD = get_tile("gold_plate_clean", (64, 64), sat=1.10, bright=1.08, contrast=1.06)
+MAT_STEEL = get_tile("forged_cobalt_iron", (64, 64), sat=1.12, bright=1.16, contrast=1.08)
+MAT_CRIMSON = get_tile("crimson_velvet", (64, 64), sat=1.14, bright=1.12, contrast=1.08)
+MAT_JADE = get_tile("white_jade_bright", (64, 64), sat=0.55, bright=1.08, contrast=1.04)
 
 UV_W, UV_H = 256, 256
 TEX_W, TEX_H = 512, 512
@@ -52,55 +59,55 @@ def noise(c, amt: int = 2):
 
 CLEAR = (0, 0, 0, 0)
 
-# Gothic Ivory Parchment + Antique Burnished Gold + Charred Bone + Soul Cyan + Ember Orange
-IVORY_SP = rgb("#F4ECD8")
-IVORY_HI = rgb("#E6DAC0")
-IVORY_MD = rgb("#CEC09E")
-IVORY_SH = rgb("#A89670")
-IVORY_DK = rgb("#7C6B4D")
-IVORY_GR = rgb("#5B4D36")
+# Radiant Gothic Ivory Silk + Gleaming Royal Gold + Pure Bone + Vivid Soul Cyan + Bright Ember Orange
+IVORY_SP = rgb("#FFFDF6")
+IVORY_HI = rgb("#FAF2DF")
+IVORY_MD = rgb("#EAE0C6")
+IVORY_SH = rgb("#CBBBA0")
+IVORY_DK = rgb("#9D8B6C")
+IVORY_GR = rgb("#7A6A4E")
 
-GOLD_SP = rgb("#FCE9A2")
-GOLD_HI = rgb("#DFBC62")
-GOLD_MD = rgb("#B08B3E")
-GOLD_DK = rgb("#725624")
+GOLD_SP = rgb("#FFF5AE")
+GOLD_HI = rgb("#F8CC4C")
+GOLD_MD = rgb("#D69E28")
+GOLD_DK = rgb("#8E6012")
 
-BRONZE_HI = rgb("#B89E72")
-BRONZE_MD = rgb("#826D4C")
-BRONZE_DK = rgb("#4B3F2E")
+BRONZE_HI = rgb("#DFB668")
+BRONZE_MD = rgb("#B2873E")
+BRONZE_DK = rgb("#6B4E1E")
 
-FLESH_HI = rgb("#3A3538")
-FLESH_MD = rgb("#252124")
-FLESH_DK = rgb("#141214")
+FLESH_HI = rgb("#3A3850")
+FLESH_MD = rgb("#232234")
+FLESH_DK = rgb("#131320")
 
-BONE_HI = rgb("#E8DEC6")
-BONE_MD = rgb("#BFB294")
-BONE_DK = rgb("#7E725A")
+BONE_HI = rgb("#FAF5E8")
+BONE_MD = rgb("#DCD2BC")
+BONE_DK = rgb("#A2967E")
 
-HAIR_HI = rgb("#D8D8D2")
-HAIR_MD = rgb("#9EA09C")
-HAIR_DK = rgb("#626464")
+HAIR_HI = rgb("#EEF2F8")
+HAIR_MD = rgb("#C2CCDA")
+HAIR_DK = rgb("#828EA2")
 
-TOME_HI = rgb("#9E3428")
-TOME_MD = rgb("#7A241C")
-TOME_DK = rgb("#4A1410")
-TOME_PAGE = rgb("#DDD0AE")
+TOME_HI = rgb("#D63030")
+TOME_MD = rgb("#A41C22")
+TOME_DK = rgb("#620C12")
+TOME_PAGE = rgb("#F4EBD2")
 
-STEEL_SP = rgb("#E4ECF2")
-STEEL_HI = rgb("#ABB6C0")
-STEEL_MD = rgb("#687078")
-STEEL_DK = rgb("#383C42")
+STEEL_SP = rgb("#F0F8FF")
+STEEL_HI = rgb("#B6CEE4")
+STEEL_MD = rgb("#6A84A4")
+STEEL_DK = rgb("#2E3E56")
 
-SOUL_SP = rgb("#DCFAFF")
-SOUL_HI = rgb("#58DCF4")
-SOUL_MD = rgb("#1E98BE")
-SOUL_DK = rgb("#0E4A62")
+SOUL_SP = rgb("#EAFFFF")
+SOUL_HI = rgb("#4EE8FF")
+SOUL_MD = rgb("#12B2DC")
+SOUL_DK = rgb("#0A5E82")
 
-EMBER_SP = rgb("#FFE094")
-EMBER_HI = rgb("#FA8A2C")
-EMBER_MD = rgb("#B84414")
+EMBER_SP = rgb("#FFF0A6")
+EMBER_HI = rgb("#FF9624")
+EMBER_MD = rgb("#D64B0C")
 
-VOID = rgb("#0E0C10")
+VOID = rgb("#0C0E18")
 
 
 class ShelfPacker:
@@ -133,7 +140,7 @@ def box_faces(u: int, v: int, w: int, h: int, d: int):
     }
 
 
-def paint_plate(px, u, v, w, h, dk, sh, md, hi, seam_y=None):
+def paint_plate(px, u, v, w, h, dk, sh, md, hi, seam_y=None, mat_tile=None, mat_blend=0.52):
     for dy in range(h):
         ty = dy / max(1, h - 1)
         for dx in range(w):
@@ -145,13 +152,16 @@ def paint_plate(px, u, v, w, h, dk, sh, md, hi, seam_y=None):
             else:
                 sheen = 1.0 - abs((tx * 0.65 + ty * 0.5) - 0.35) * 1.4
                 c = hi if sheen > 0.68 else (md if sheen > 0.25 else sh)
+                if mat_tile is not None:
+                    mc = sample(mat_tile, dx, dy, u, v)
+                    c = blend_rgba(c, mc, mat_blend)
             if seam_y and dy in seam_y:
                 c = dk
-            px[u + dx, v + dy] = noise(c, 2)
+            px[u + dx, v + dy] = noise(c, 1)
 
 
 def paint_robe_hd(px, gpx, u, v, w, h, tatter=False, filigree=False, dark_under=False):
-    """Crisp aged-ivory priest vestments with smooth vertical drapery folds & Gothic gold filigree!"""
+    """Luminous ComfyUI ivory-gold brocade priest vestments with crisp vertical drapery folds & radiant gold filigree!"""
     tear = []
     if tatter:
         phase = (u * 0.13 + v * 0.07)
@@ -168,35 +178,37 @@ def paint_robe_hd(px, gpx, u, v, w, h, tatter=False, filigree=False, dark_under=
             if dark_under:
                 c = mix(FLESH_HI, FLESH_DK, ty * 0.85)
                 if dx <= 1 or dx >= w - 2:
-                    c = IVORY_GR
-                px[u + dx, v + dy] = noise(c, 2)
+                    c = GOLD_MD
+                px[u + dx, v + dy] = noise(c, 1)
                 continue
-            # Smooth silk-parchment vertical drapery pleats
+            # ComfyUI luminous ivory-gold brocade weave + silky drapery pleat shading!
+            broc = sample(MAT_IVORY, dx, dy, u, v)
             pleat = 0.5 + 0.5 * math.sin(dx * 0.55)
-            c = mix(IVORY_SH, IVORY_SP, pleat * 0.55 + 0.45 * (1.0 - ty))
-            if ty > 0.72:
-                c = mix(c, IVORY_GR, ((ty - 0.72) / 0.28) * 0.55)
+            shade = 0.86 + 0.18 * pleat - 0.14 * ty
+            c = scale_rgb(blend_rgba(broc, IVORY_SP, 0.28), shade)
+            if ty > 0.78:
+                c = mix(c, GOLD_MD, ((ty - 0.78) / 0.22) * 0.28)
             if filigree:
-                # Ornate Gothic antique-gold border trim & centered cross/diamond motif!
                 is_hem = (tatter and ty > tear[dx] - 0.06) or (not tatter and dy >= h - 2)
                 is_side = (dx <= 1 or dx >= w - 2)
                 if is_hem:
-                    c = GOLD_HI if (dx // 2) % 2 == 0 else GOLD_DK
+                    gc = sample(MAT_GOLD, dx, dy, u, v)
+                    c = blend_rgba(gc, GOLD_SP, 0.35) if (dx // 2) % 2 == 0 else GOLD_MD
                 elif is_side:
-                    c = GOLD_MD if dy % 2 == 0 else GOLD_DK
+                    c = GOLD_HI if dy % 2 == 0 else GOLD_MD
                 elif w >= 12 and h >= 20:
-                    # Subtle Gothic diamond lace medallion!
                     cx, cy = w // 2, int(h * 0.48)
                     md = abs(dx - cx) + abs(dy - cy)
                     if md in (4, 5):
-                        c = GOLD_HI if md == 4 else GOLD_DK
+                        c = GOLD_SP if md == 4 else GOLD_MD
                     elif md == 0:
-                        c = GOLD_SP
+                        c = SOUL_HI
+                        gpx[u + dx, v + dy] = SOUL_HI
                     elif md <= 2 and dy == cy:
-                        c = GOLD_MD
+                        c = GOLD_HI
                 elif w >= 8 and h >= 10 and dy == int(h * 0.22):
-                    c = GOLD_MD if (dx // 2) % 2 == 0 else IVORY_DK
-            px[u + dx, v + dy] = noise(c, 2)
+                    c = GOLD_HI if (dx // 2) % 2 == 0 else GOLD_MD
+            px[u + dx, v + dy] = noise(c, 1)
 
 
 def paint_tabard_hd(px, gpx, u, v, w, h):
@@ -319,7 +331,7 @@ def paint_tome_hd(px, gpx, u, v, w, h, fn):
             for dx in range(w):
                 px[u + dx, v + dy] = TOME_PAGE if dx % 2 == 0 else IVORY_SH
         return
-    paint_plate(px, u, v, w, h, TOME_DK, TOME_MD, TOME_MD, TOME_HI)
+    paint_plate(px, u, v, w, h, TOME_DK, TOME_MD, TOME_MD, TOME_HI, mat_tile=MAT_CRIMSON, mat_blend=0.65)
     if fn in ("north", "south") and w >= 8 and h >= 10:
         # Gold corner guards & rim
         for dx in range(w):
@@ -404,8 +416,9 @@ def paint_greatsword_blade_cutout(px, gpx, u, v, w, h, is_tip=False):
             elif dist < 2.6:
                 c = STEEL_DK
             else:
-                c = STEEL_MD if dx < cx else mix(STEEL_MD, STEEL_DK, 0.45)
-            px[u + dx, v + dy] = noise(c, 2)
+                sc = sample(MAT_STEEL, dx, dy, u, v)
+                c = blend_rgba(STEEL_HI if dx < cx else STEEL_MD, sc, 0.58)
+            px[u + dx, v + dy] = noise(c, 1)
 
 
 def make_model():
@@ -459,11 +472,11 @@ def make_model():
                 elif style == "tabard":
                     paint_tabard_hd(px, gpx, pu, pv, pw, ph)
                 elif style == "bone":
-                    paint_plate(px, pu, pv, pw, ph, BONE_DK, BONE_MD, BONE_MD, BONE_HI)
+                    paint_plate(px, pu, pv, pw, ph, BONE_DK, BONE_MD, BONE_HI, BONE_HI, mat_tile=MAT_JADE, mat_blend=0.25)
                 elif style == "gold":
-                    paint_plate(px, pu, pv, pw, ph, GOLD_DK, GOLD_MD, GOLD_HI, GOLD_SP)
+                    paint_plate(px, pu, pv, pw, ph, GOLD_DK, GOLD_MD, GOLD_HI, GOLD_SP, mat_tile=MAT_GOLD, mat_blend=0.68)
                 elif style == "bronze":
-                    paint_plate(px, pu, pv, pw, ph, BRONZE_DK, BRONZE_MD, BRONZE_HI, GOLD_HI)
+                    paint_plate(px, pu, pv, pw, ph, BRONZE_DK, BRONZE_MD, BRONZE_HI, GOLD_HI, mat_tile=MAT_GOLD, mat_blend=0.55)
                 elif style == "chest_ribs":
                     if fn == "north":
                         paint_torso_ribs_hd(px, pu, pv, pw, ph)

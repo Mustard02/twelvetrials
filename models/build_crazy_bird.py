@@ -23,10 +23,17 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
+from vivid_materials import get_tile, sample, blend_rgba, scale_rgb
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "mod_project" / "src" / "main" / "resources" / "assets" / "twelvetrials"
-PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cee581e2-62ec-4c2e-a9b1-f3d4ffa2727a\scratch\crazy_bird_v2_preview.png")
+PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cd00db5d-1303-484e-88da-cc76a9bd36cc\scratch\previews\crazy_bird_v2_preview.png")
+
+MAT_FEATH_GOLD = get_tile("golden_bird_feathers", (64, 64), sat=1.10, bright=1.08, contrast=1.06)
+MAT_FEATH_TEAL = get_tile("teal_slate_feathers", (64, 64), sat=1.12, bright=1.08, contrast=1.06)
+MAT_GOLD = get_tile("gold_plate_clean", (64, 64), sat=1.12, bright=1.08, contrast=1.06)
+MAT_IRON = get_tile("forged_cobalt_iron", (64, 64), sat=1.15, bright=1.14, contrast=1.08)
+MAT_CRIMSON = get_tile("crimson_velvet", (64, 64), sat=1.16, bright=1.16, contrast=1.08)
 
 rng = random.Random(20261222)
 CLEAR = (0, 0, 0, 0)
@@ -122,95 +129,102 @@ class BoxUVAtlas:
             self.fill_face(rect, f, gf)
 
 
-# ---- Rich Concept-Art Palette ----
-GOLD_FEATH_SP = rgb("#ECD472")
-GOLD_FEATH_HI = rgb("#D8B852")
-GOLD_FEATH_MD = rgb("#B6943B")
-GOLD_FEATH_SH = rgb("#886C2C")
+# ---- Vivid Radiant Concept-Art Palette (ZERO muddy grey!) ----
+GOLD_FEATH_SP = rgb("#FFE478")
+GOLD_FEATH_HI = rgb("#F2C646")
+GOLD_FEATH_MD = rgb("#D49E2A")
+GOLD_FEATH_SH = rgb("#A2721E")
 
-OLIVE_HI = rgb("#7A7042")
-OLIVE_MD = rgb("#5B5434")
+OLIVE_HI = rgb("#8AB43C")
+OLIVE_MD = rgb("#5E8626")
 
-BROWN_HI = rgb("#82603C")
-BROWN_MD = rgb("#60442A")
-BROWN_DK = rgb("#3E2B1A")
+BROWN_HI = rgb("#A8723E")
+BROWN_MD = rgb("#825228")
+BROWN_DK = rgb("#523216")
 
-SLATE_SP = rgb("#9AB0BA")
-SLATE_HI = rgb("#738994")
-SLATE_MD = rgb("#50636E")
-SLATE_DK = rgb("#323F48")
+SLATE_SP = rgb("#82D2EE")
+SLATE_HI = rgb("#48A2C6")
+SLATE_MD = rgb("#28789A")
+SLATE_DK = rgb("#164A66")
 
-WHITE_FEATH = rgb("#F0ECE0")
-CREAM_FEATH = rgb("#D4C9AC")
+WHITE_FEATH = rgb("#FFFDF6")
+CREAM_FEATH = rgb("#EDE2C4")
 
-BEAK_SP = rgb("#FFB848")
-BEAK_HI = rgb("#F09826")
-BEAK_MD = rgb("#CF7016")
-BEAK_DK = rgb("#8E420E")
-MOUTH_DK = rgb("#4A1414")
-TONGUE_PK = rgb("#BE4246")
+BEAK_SP = rgb("#FFC854")
+BEAK_HI = rgb("#FFA226")
+BEAK_MD = rgb("#E07814")
+BEAK_DK = rgb("#9E480C")
+MOUTH_DK = rgb("#5C1418")
+TONGUE_PK = rgb("#DC4852")
 
-GOLD_SP = rgb("#FFF09E")
-GOLD_HI = rgb("#ECC044")
-GOLD_MD = rgb("#C08C20")
-GOLD_DK = rgb("#744E10")
+GOLD_SP = rgb("#FFF6A6")
+GOLD_HI = rgb("#F8CA44")
+GOLD_MD = rgb("#D49B1E")
+GOLD_DK = rgb("#86580E")
 
-RUBY_SP = rgb("#FF8A8A")
-RUBY_HI = rgb("#EA3030")
-RUBY_MD = rgb("#B81A1E")
-RUBY_DK = rgb("#6E0A10")
+RUBY_SP = rgb("#FF9696")
+RUBY_HI = rgb("#FF363E")
+RUBY_MD = rgb("#CC1A24")
+RUBY_DK = rgb("#820C14")
 
-IRON_SP = rgb("#C4CCD6")
-IRON_HI = rgb("#949DA8")
-IRON_MD = rgb("#626974")
-IRON_DK = rgb("#383C44")
+IRON_SP = rgb("#DCE8F8")
+IRON_HI = rgb("#9CB6D4")
+IRON_MD = rgb("#627C9E")
+IRON_DK = rgb("#32425C")
 
-LEATH_HI = rgb("#845430")
-LEATH_MD = rgb("#5D381E")
-LEATH_DK = rgb("#3A2110")
+LEATH_HI = rgb("#9E6234")
+LEATH_MD = rgb("#744420")
+LEATH_DK = rgb("#4A2810")
 
-ROPE_HI = rgb("#C4A068")
-ROPE_MD = rgb("#927040")
-ROPE_DK = rgb("#5C4222")
+ROPE_HI = rgb("#DEC082")
+ROPE_MD = rgb("#B28C4C")
+ROPE_DK = rgb("#765628")
 
-VINE_HI = rgb("#629C3A")
-VINE_MD = rgb("#3F6E24")
-VINE_DK = rgb("#264416")
+VINE_HI = rgb("#78C83E")
+VINE_MD = rgb("#4C9424")
+VINE_DK = rgb("#2E5E14")
 
-CLAW_HI = rgb("#EC9C38")
-CLAW_MD = rgb("#C4721E")
-CLAW_DK = rgb("#7C4212")
-TALON_DK = rgb("#3E2C22")
-TALON_HI = rgb("#684E3E")
+CLAW_HI = rgb("#FFA838")
+CLAW_MD = rgb("#DC7E1E")
+CLAW_DK = rgb("#944C12")
+TALON_DK = rgb("#4A3022")
+TALON_HI = rgb("#7A5842")
 
-EYE_WHITE = rgb("#FAF9F5")
-EYE_SH = rgb("#D4D8DF")
-PUPIL_BK = rgb("#121318")
-BONE_HI = rgb("#F0ECE0")
-BONE_SH = rgb("#C0B6A0")
+EYE_WHITE = rgb("#FFFFFF")
+EYE_SH = rgb("#E2E8F0")
+PUPIL_BK = rgb("#101420")
+BONE_HI = rgb("#FFFDF6")
+BONE_SH = rgb("#D6CEB8")
 
 
-# ---- Soft Mottled Voxel Feather Painter (NO shutter stripes!) ----
-def mottled_feather_fn(palette: list, seed: int = 0, vert_grad_dark=None):
+# ---- Vivid ComfyUI Hand-Painted Feather Painter (ZERO muddy grey!) ----
+def mottled_feather_fn(palette: list, seed: int = 0, vert_grad_dark=None, mat_tile=None):
+    ox, oy = (seed * 17) % 64, (seed * 29) % 64
+    if mat_tile is None:
+        # Automatically pick matching vivid ComfyUI feather master based on palette hue!
+        first = palette[0]
+        if first[2] >= first[0]:
+            mat_tile = MAT_FEATH_TEAL
+        else:
+            mat_tile = MAT_FEATH_GOLD
+
     def fn(x, y, w, h):
-        # Soft 2x2 Minecraft pixel blocks!
-        bx, by = x // 2, y // 2
         ty = y / max(1, h - 1)
-        # Pseudo-random soft feather tuft clusters
+        mc = sample(mat_tile, x, y, ox, oy)
+        # Keep bright vivid ComfyUI plumage + subtle palette tinting for body region readability
+        bx, by = x // 2, y // 2
         hv = ((bx * 374761393 + by * 668265263 + seed * 1442695041) & 0xFFFFFFFF)
         hv = ((hv ^ (hv >> 13)) * 1274126177) & 0xFFFFFFFF
-        idx = (hv >> 24) % len(palette)
-        c = palette[idx]
-        # Subtle vertical cluster softening (tiny rounded tuft tip)
-        if by % 4 == 3 and (bx + by) % 5 == 0:
-            c = mix(c, palette[-1], 0.45)
-        if vert_grad_dark is not None and ty > 0.45:
-            c = mix(c, vert_grad_dark, ((ty - 0.45) / 0.55) * 0.55)
-        return jitter(c, 3)
+        pcol = palette[(hv >> 24) % len(palette)]
+        c = blend_rgba(mc, pcol, 0.34)
+        c = scale_rgb(c, 1.08 - 0.14 * ty)
+        if vert_grad_dark is not None and ty > 0.55:
+            c = mix(c, vert_grad_dark, ((ty - 0.55) / 0.45) * 0.38)
+        return jitter(c, 2)
     return fn
 
 
-def solid_bevel_fn(hi, md, dk, noise_amt=2):
+def solid_bevel_fn(hi, md, dk, noise_amt=2, mat_tile=None):
     def fn(x, y, w, h):
         if x == 0 or y == 0:
             c = hi
@@ -218,6 +232,8 @@ def solid_bevel_fn(hi, md, dk, noise_amt=2):
             c = dk
         else:
             c = mix(hi, md, y / max(1, h - 1))
+            if mat_tile is not None:
+                c = blend_rgba(c, sample(mat_tile, x, y, 7, 13), 0.55)
         return jitter(c, noise_amt)
     return fn
 
@@ -520,7 +536,7 @@ def build_crazy_bird():
     add_cube(head, [1.8, 55.2, -9.0], [6, 1, 2], mottled_feather_fn([SLATE_HI, SLATE_MD, SLATE_DK], seed=31), rotation=[0, 0, 14], pivot=[4.8, 55.7, -8.0])
 
     # ---- Crooked Golden Crown (cutout spires + glowing ruby!) + Ribbons + Wild Plume Tufts ----
-    add_cube(head, [-7.2, 56.2, -7.2], [14, 3, 14], solid_bevel_fn(GOLD_SP, GOLD_HI, GOLD_DK), rotation=[0, 0, -4], pivot=[0, 56.5, 0])
+    add_cube(head, [-7.2, 56.2, -7.2], [14, 3, 14], solid_bevel_fn(GOLD_SP, GOLD_HI, GOLD_DK, mat_tile=MAT_GOLD), rotation=[0, 0, -4], pivot=[0, 56.5, 0])
     # 4-way razor jagged crown spire cutouts
     add_cube(head, [-7.5, 56.8, -7.6], [15, 6, 1], crown_front_cutout_fn,
              face_overrides={"east": None, "west": None, "up": None, "down": None},
@@ -565,13 +581,13 @@ def build_crazy_bird():
         # Natural arched dihedral wing rest pose (swept gently back & arched up, NOT stiff flat T-pose!)
         wbone = add_bone(side_name, [sign_x * 9, 40, 0], "body", rotation=[-8, -sign_x * 16, sign_x * 14])
 
-        # Mismatched shoulder armor: riveted iron on right (-X), layered gold on left (+X)!
+        # Mismatched shoulder armor: riveted cobalt-steel on right (-X), gleaming royal gold on left (+X)!
         if is_right:
-            add_cube(wbone, [-14.8, 36.8, -4.6], [6, 6, 9], solid_bevel_fn(IRON_SP, IRON_HI, IRON_DK))
-            add_cube(wbone, [-15.2, 35.5, -3.5], [2, 3, 7], solid_bevel_fn(IRON_HI, IRON_MD, IRON_DK))
+            add_cube(wbone, [-14.8, 36.8, -4.6], [6, 6, 9], solid_bevel_fn(IRON_SP, IRON_HI, IRON_DK, mat_tile=MAT_IRON))
+            add_cube(wbone, [-15.2, 35.5, -3.5], [2, 3, 7], solid_bevel_fn(IRON_HI, IRON_MD, IRON_DK, mat_tile=MAT_IRON))
         else:
-            add_cube(wbone, [8.8, 36.8, -4.6], [7, 6, 9], solid_bevel_fn(GOLD_SP, GOLD_HI, GOLD_DK))
-            add_cube(wbone, [10.0, 35.2, -4.2], [6, 2, 8], solid_bevel_fn(GOLD_HI, GOLD_MD, GOLD_DK))
+            add_cube(wbone, [8.8, 36.8, -4.6], [7, 6, 9], solid_bevel_fn(GOLD_SP, GOLD_HI, GOLD_DK, mat_tile=MAT_GOLD))
+            add_cube(wbone, [10.0, 35.2, -4.2], [6, 2, 8], solid_bevel_fn(GOLD_HI, GOLD_MD, GOLD_DK, mat_tile=MAT_GOLD))
 
         # Thick slate-blue feathered inner wing arm
         ix = -26 if is_right else 9
