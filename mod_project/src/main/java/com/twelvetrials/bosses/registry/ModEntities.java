@@ -8,6 +8,7 @@ import com.twelvetrials.bosses.entity.CrazyEggEntity;
 import com.twelvetrials.bosses.entity.GiantDoomSkullEntity;
 import com.twelvetrials.bosses.entity.IllagerKingEntity;
 import com.twelvetrials.bosses.entity.NetherSovereignEntity;
+import com.twelvetrials.bosses.entity.ThunderScaleGuardianEntity;
 import com.twelvetrials.bosses.entity.TrialSentinelEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -86,6 +87,14 @@ public class ModEntities {
                     .updateInterval(2)
                     .build("bird_droppings"));
 
+    public static final RegistryObject<EntityType<ThunderScaleGuardianEntity>> THUNDER_SCALE_GUARDIAN =
+            ENTITIES.register("thunder_scale_guardian", () -> EntityType.Builder
+                    .of(ThunderScaleGuardianEntity::new, MobCategory.MONSTER)
+                    .sized(2.8F, 2.8F)
+                    .clientTrackingRange(112)
+                    .updateInterval(2)
+                    .build("thunder_scale_guardian"));
+
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(NETHER_SOVEREIGN.get(), NetherSovereignEntity.createAttributes().build());
         event.put(ILLAGER_KING.get(), IllagerKingEntity.createAttributes().build());
@@ -93,5 +102,6 @@ public class ModEntities {
         event.put(CRAZY_BIRD.get(), CrazyBirdEntity.createAttributes().build());
         event.put(CRAZY_CHICK.get(), CrazyChickEntity.createAttributes().build());
         event.put(CRAZY_EGG.get(), CrazyEggEntity.createAttributes().build());
+        event.put(THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianEntity.createAttributes().build());
     }
 }

@@ -29,11 +29,13 @@ public class TwelveTrialsMod {
                         output.accept(ModItems.NETHER_STAR_REMNANT.get());
                         output.accept(ModItems.WAR_GOD_BELT.get());
                         output.accept(ModItems.CRAZY_BIRD_FEATHER.get());
+                        output.accept(ModItems.THUNDER_SCALE_CORE.get());
                         output.accept(ModItems.NETHER_SOVEREIGN_SPAWN_EGG.get());
                         output.accept(ModItems.ILLAGER_KING_SPAWN_EGG.get());
                         output.accept(ModItems.TRIAL_SENTINEL_SPAWN_EGG.get());
                         output.accept(ModItems.CRAZY_BIRD_SPAWN_EGG.get());
                         output.accept(ModItems.CRAZY_CHICK_SPAWN_EGG.get());
+                        output.accept(ModItems.THUNDER_SCALE_GUARDIAN_SPAWN_EGG.get());
                     })
                     .build()
     );

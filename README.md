@@ -2,7 +2,7 @@
 
 基于 **Minecraft 1.20.1 · Forge 47.4.32 · GeckoLib 4.8.6** 的动作冒险向自定义 Boss 模组与整合包工程。
 
-## 角色模型与贴图预览（v0.5.9 · `512×512` 2× 高清标准 `box_uv`）
+## 角色模型与贴图预览（v0.6.0 · `512×512` 2× 高清标准 `box_uv`）
 
 ### 1. 灾厄之王（`twelvetrials:illager_king`）
 - 黑金镂空尖刺王冠、劫掠兽头骨金肩甲（带獠牙与发光眼缝）、胡须月牙翡翠战戟（含破甲勾刺与菱形矛尖）、腰佩/手吹鎏金战号、破损深红披风、翡翠皇家战旗。
@@ -31,6 +31,14 @@
 
 ![疯狂大鸟四视角预览](previews/crazy_bird_v2_preview.png)
 
+### 5. 雷鳞守卫者（`twelvetrials:thunder_scale_guardian`）
+- **无翼无腿 · 龙头鱼身**（方案 B，全长约 **11 格**，碰撞箱 `2.8F × 2.8F`），采用 ComfyUI 无缝单材质母版按标准 `box_uv` 槽位精准烘焙：海晶灯白玉大理石背甲 + 暴风深灰青手绘重叠龙鳞 + 锤纹哑光古铜龙角与鳍饰，辅以克制的海晶冰白 `AutoGlowingGeoLayer` 发光遮罩。
+- **结构特征**：两段式昂扬拱颈、分叉后掠古铜龙角、3D 颊部白玉骨棘、3D 象牙尖牙、三段式飘逸龙须、叠层白玉背甲、刀形长胸鳍与腹鳍、3D 骨架镶边月牙分叉尾鳍。
+- **核心机制与六大技能（`320 HP / 8 护甲`，50% 血量进入二阶段）**：两栖悬浮与水下高速游弋（水下巡航约玩家疾跑 2 倍、免水流推力）、**雷电麻痹僵直**（1.0s 缓慢 VI + 虚弱 II + 挖掘疲劳 II + 定身，带 5.0s 防连控免疫）；涵盖 **电鳗高压放电**（360° 周身导电，水下半径 11.5 格且水中目标 +25% 伤害）、**雷电龙息**（龙口持续喷吐 17 格可追踪龙息锥）、**天雷召临**（预警雷环 + 纯视觉落雷）、**雷霆奔涌**（带电高速突刺）、**电弧扫尾**、**连锁雷球**。
+- 掉落试炼信物：**雷鳞风暴核（`twelvetrials:thunder_scale_core`）**。
+
+![雷鳞守卫者四视角预览](previews/thunder_scale_guardian_v4_preview.png)
+
 ### 原始 `512×512` 贴图图集（`previews/textures/`）
 | 角色 | 漫反射贴图 | 发光遮罩（Glowmask） |
 | --- | --- | --- |
@@ -39,12 +47,13 @@
 | 幽冥骨皇 | ![nether_sovereign](previews/textures/nether_sovereign.png) | ![nether_sovereign_glowmask](previews/textures/nether_sovereign_glowmask.png) |
 | 疯狂大鸟 | ![crazy_bird](previews/textures/crazy_bird.png) | ![crazy_bird_glowmask](previews/textures/crazy_bird_glowmask.png) |
 | 狂躁小鸟 / 狂蛋 | ![crazy_chick](previews/textures/crazy_chick.png) | ![crazy_egg](previews/textures/crazy_egg.png) |
+| 雷鳞守卫者 | ![thunder_scale_guardian](previews/textures/thunder_scale_guardian.png) | ![thunder_scale_guardian_glowmask](previews/textures/thunder_scale_guardian_glowmask.png) |
 
 ## 目录结构
 
 ```text
 .
-├── releases/twelvetrials-0.5.9.jar   # 可直接放入 MC 1.20.1 Forge mods 的成品包
+├── releases/twelvetrials-0.6.0.jar   # 可直接放入 MC 1.20.1 Forge mods 的成品包
 ├── previews/                         # Boss/NPC 四视角预览图与高清贴图图集
 │   └── textures/                     # 512×512 贴图与 Glowmask 副本
 ├── mod_project/                      # Forge 1.20.1 + GeckoLib 4.8.6 模组源码与资源
@@ -57,12 +66,13 @@
 ## 快速测试
 
 1. 前置需求：Minecraft `1.20.1` + Forge `47.4.32` + **GeckoLib `4.8.6`**（`>= 4.4`）。
-2. 将 `releases/twelvetrials-0.5.9.jar` 放入 `.minecraft/mods/`。
+2. 将 `releases/twelvetrials-0.6.0.jar` 放入 `.minecraft/mods/`。
 3. 进游戏创造标签页「赫拉克勒斯的12试炼」获取刷怪蛋，或使用指令：
    - `/summon twelvetrials:nether_sovereign ~ ~ ~`
    - `/summon twelvetrials:trial_sentinel ~ ~ ~`（右键开启三波袭击试炼）
    - `/summon twelvetrials:illager_king ~ ~ ~`
    - `/summon twelvetrials:crazy_bird ~ ~ ~`
+   - `/summon twelvetrials:thunder_scale_guardian ~ ~2 ~`
 
 ## 本地构建
 

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "twelvetrials:item/thunder_scale_core"
+  }
+}

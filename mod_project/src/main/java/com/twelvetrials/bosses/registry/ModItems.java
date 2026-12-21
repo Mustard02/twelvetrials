@@ -97,4 +97,25 @@ public class ModItems {
             "crazy_chick_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.CRAZY_CHICK, 0xEFE07A, 0xC4731E, new Item.Properties())
     );
+
+    public static final RegistryObject<Item> THUNDER_SCALE_CORE = ITEMS.register(
+            "thunder_scale_core",
+            () -> new Item(new Item.Properties().stacksTo(16).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.thunder_scale_core.tooltip")
+                            .withStyle(ChatFormatting.AQUA));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> THUNDER_SCALE_GUARDIAN_SPAWN_EGG = ITEMS.register(
+            "thunder_scale_guardian_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THUNDER_SCALE_GUARDIAN, 0x214D4C, 0x6EEFFF, new Item.Properties())
+    );
 }
