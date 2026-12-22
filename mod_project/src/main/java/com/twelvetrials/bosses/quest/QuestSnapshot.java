@@ -1,0 +1,54 @@
+package com.twelvetrials.bosses.quest;
+
+/**
+ * 由服务端同步至客户端的完整任务状态快照。
+ * relicMask 位定义：
+ *   bit 0 (1) = 希波吕忒的战神腰带 (WAR_GOD_BELT)
+ *   bit 1 (2) = 冥焰星骸 (NETHER_STAR_REMNANT)
+ *   bit 2 (4) = 雷鳞风暴核 (THUNDER_SCALE_CORE)
+ *   bit 3 (8) = 狂禽金羽 (CRAZY_BIRD_FEATHER)
+ */
+public record QuestSnapshot(
+        int birdStage,
+        boolean inspectedPot,
+        int birdEnding,
+        boolean ending1Unlocked,
+        boolean ending2Unlocked,
+        String trackedQuestId,
+        boolean killedIllagerKing,
+        boolean killedNetherSovereign,
+        boolean killedThunderScale,
+        int relicMask,
+        int eggsCleared
+) {
+    public static final int RELIC_WAR_GOD_BELT = 0;
+    public static final int RELIC_NETHER_STAR = 1;
+    public static final int RELIC_THUNDER_CORE = 2;
+    public static final int RELIC_BIRD_FEATHER = 3;
+
+    public static final String DEFAULT_TRACKED_QUEST = "main_illager_king";
+
+    public static final QuestSnapshot EMPTY = new QuestSnapshot(
+            0, false, 0, false, false,
+            DEFAULT_TRACKED_QUEST,
+            false, false, false,
+            0, 0
+    );
+
+    public int relicCount() {
+        return Integer.bitCount(relicMask & 0xF);
+    }
+
+    public boolean hasRelic(int bit) {
+        return (relicMask & (1 << bit)) != 0;
+    }
+
+    public QuestSnapshot withTrackedQuest(String questId) {
+        return new QuestSnapshot(
+                birdStage, inspectedPot, birdEnding, ending1Unlocked, ending2Unlocked,
+                questId == null ? "" : questId,
+                killedIllagerKing, killedNetherSovereign, killedThunderScale,
+                relicMask, eggsCleared
+        );
+    }
+}

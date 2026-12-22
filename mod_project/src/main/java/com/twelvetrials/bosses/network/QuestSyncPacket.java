@@ -1,6 +1,7 @@
 package com.twelvetrials.bosses.network;
 
 import com.twelvetrials.bosses.client.ClientQuestData;
+import com.twelvetrials.bosses.quest.QuestSnapshot;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -9,46 +10,63 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * 服务端 -> 客户端同步疯狂大鸟试炼任务进度与双结局记录。
+ * 服务端 -> 客户端同步全量十二试炼 RPG 任务快照与提示横幅（Toast）。
+ * toastType: 0=静默同步, 1=新任务接取, 2=任务进度更新, 3=任务完成
  */
 public class QuestSyncPacket {
-    public final int birdStage;
-    public final boolean inspectedPot;
-    public final int birdEnding;        // 0=未结局, 1=结局一(救下大鸟), 2=结局二(村民晚宴)
-    public final boolean ending1Unlocked;
-    public final boolean ending2Unlocked;
+    public final QuestSnapshot snapshot;
+    public final int toastType;
+    public final String toastTitle;
+    public final String toastSubtitle;
 
-    public QuestSyncPacket(int birdStage, boolean inspectedPot, int birdEnding,
-                           boolean ending1Unlocked, boolean ending2Unlocked) {
-        this.birdStage = birdStage;
-        this.inspectedPot = inspectedPot;
-        this.birdEnding = birdEnding;
-        this.ending1Unlocked = ending1Unlocked;
-        this.ending2Unlocked = ending2Unlocked;
+    public QuestSyncPacket(QuestSnapshot snapshot, int toastType, String toastTitle, String toastSubtitle) {
+        this.snapshot = snapshot;
+        this.toastType = toastType;
+        this.toastTitle = toastTitle == null ? "" : toastTitle;
+        this.toastSubtitle = toastSubtitle == null ? "" : toastSubtitle;
     }
 
     public static void encode(QuestSyncPacket msg, FriendlyByteBuf buf) {
-        buf.writeVarInt(msg.birdStage);
-        buf.writeBoolean(msg.inspectedPot);
-        buf.writeVarInt(msg.birdEnding);
-        buf.writeBoolean(msg.ending1Unlocked);
-        buf.writeBoolean(msg.ending2Unlocked);
+        QuestSnapshot s = msg.snapshot;
+        buf.writeVarInt(s.birdStage());
+        buf.writeBoolean(s.inspectedPot());
+        buf.writeVarInt(s.birdEnding());
+        buf.writeBoolean(s.ending1Unlocked());
+        buf.writeBoolean(s.ending2Unlocked());
+        buf.writeUtf(s.trackedQuestId() == null ? "" : s.trackedQuestId(), 128);
+        buf.writeBoolean(s.killedIllagerKing());
+        buf.writeBoolean(s.killedNetherSovereign());
+        buf.writeBoolean(s.killedThunderScale());
+        buf.writeVarInt(s.relicMask());
+        buf.writeVarInt(s.eggsCleared());
+        buf.writeVarInt(msg.toastType);
+        buf.writeUtf(msg.toastTitle, 128);
+        buf.writeUtf(msg.toastSubtitle, 128);
     }
 
     public static QuestSyncPacket decode(FriendlyByteBuf buf) {
-        return new QuestSyncPacket(
+        QuestSnapshot s = new QuestSnapshot(
                 buf.readVarInt(),
                 buf.readBoolean(),
                 buf.readVarInt(),
                 buf.readBoolean(),
-                buf.readBoolean()
+                buf.readBoolean(),
+                buf.readUtf(128),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readVarInt(),
+                buf.readVarInt()
         );
+        int toastType = buf.readVarInt();
+        String toastTitle = buf.readUtf(128);
+        String toastSubtitle = buf.readUtf(128);
+        return new QuestSyncPacket(s, toastType, toastTitle, toastSubtitle);
     }
 
     public static void handle(QuestSyncPacket msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                ClientQuestData.update(msg.birdStage, msg.inspectedPot, msg.birdEnding,
-                        msg.ending1Unlocked, msg.ending2Unlocked)
+                ClientQuestData.update(msg.snapshot, msg.toastType, msg.toastTitle, msg.toastSubtitle)
         ));
         ctx.get().setPacketHandled(true);
     }

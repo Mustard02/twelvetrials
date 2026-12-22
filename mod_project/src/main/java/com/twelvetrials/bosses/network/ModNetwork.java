@@ -9,7 +9,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ModNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TwelveTrialsMod.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -25,9 +25,19 @@ public class ModNetwork {
                 .decoder(QuestSyncPacket::decode)
                 .consumerMainThread(QuestSyncPacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(TrackQuestPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(TrackQuestPacket::encode)
+                .decoder(TrackQuestPacket::decode)
+                .consumerMainThread(TrackQuestPacket::handle)
+                .add();
     }
 
     public static void sendToPlayer(ServerPlayer player, QuestSyncPacket packet) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    public static void sendToServer(TrackQuestPacket packet) {
+        CHANNEL.sendToServer(packet);
     }
 }

@@ -245,7 +245,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 this.actionCooldown = 25;
                 this.peckHealCooldown = 180;
                 this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.4F);
-                broadcastSkillShout("咳咳咳！呛着了！！！", "谁在打扰本王干饭！（小鸡啄米回血已被近战打断！）", ChatFormatting.RED);
+                broadcastSkillShout("咳咳咳！呛着了！！！", "呸呸呸！连俺缅怀青春吃口土的功夫都不给吗？！好不容易咽下去的野果全呛出来了！（回血已被近战打断！）", ChatFormatting.RED);
             }
         }
         return hit;
@@ -285,7 +285,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             phase2Announced = true;
             this.bossEvent.setColor(BossEvent.BossBarColor.RED);
             this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.4F, 1.55F);
-            broadcastSkillShout("皇冠觉醒·彻底发疯模式！！！", "你们彻底激怒本王了！技能全面加速、冲锋二连折返，颤抖吧两脚兽！", ChatFormatting.RED);
+            broadcastSkillShout("皇冠觉醒·彻底发疯模式！！！", "沾血的石子！散落的飞羽！连她最嫌弃俺戴歪的破皇冠都在发抖——既然纯爱感动不了你们，就见识一下失恋大鸟的终极发疯吧！！（全技能加速、冲锋二连折返）", ChatFormatting.RED);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 3.2, this.getZ(), 18, 1.2, 0.8, 1.2, 0.05);
             }
@@ -431,19 +431,19 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 case STATE_EGG_LAY -> {
                     startAction(STATE_EGG_LAY, 32);
                     eggCooldown = isPhase2() ? 150 : 190;
-                    broadcastSkillShout("究极母爱·狂蛋连发！", "给我生！10秒内不敲碎这些蛋，我的狂躁崽子就把你们啄成筛子！", ChatFormatting.YELLOW);
+                    broadcastSkillShout("硬核父爱·借蛋连发！", "虽然俺是公鸟生不了蛋，但这都是从山里好兄弟窝里连夜借来寄托父爱的蛋！！快替俺孵出来把他们啄成筛子！（10秒内不敲碎狂蛋将孵出狂躁小鸟）", ChatFormatting.YELLOW);
                 }
                 case STATE_WHIRLWIND_SPIN -> startWhirlwindSpin();
                 case STATE_SKY_SLAM -> startSkySlam(target);
                 case STATE_WING_FLAP -> {
                     startAction(STATE_WING_FLAP, 32);
                     wingCooldown = isPhase2() ? 85 : 115;
-                    broadcastSkillShout("双翼风暴·神鸡三连扇！", "离本王远点！狂风羽暴把你们连人带箭统统吹上天！", ChatFormatting.AQUA);
+                    broadcastSkillShout("双翼风暴·神鸡三连扇！", "这双翅膀曾经每天只为她遮风挡雨、梳理翎羽！如今竟沦落到给你们这群弹弓恶徒扇巴掌！（3连狂风吹飞并反弹箭矢）", ChatFormatting.AQUA);
                 }
                 case STATE_MAD_SCREECH -> {
                     startAction(STATE_MAD_SCREECH, 36);
                     screechCooldown = isPhase2() ? 140 : 185;
-                    broadcastSkillShout("灵魂破音·咕咕灭世大尖啸！", "啊————！！震碎耳膜吧！（12格内反胃+虚弱+缓慢）", ChatFormatting.LIGHT_PURPLE);
+                    broadcastSkillShout("灵魂破音·咕咕灭世大尖啸！", "我苦练了三年的求爱高音，她连副歌都没听完就被炖了——现在轮到你们听完这首绝世情歌了！！嘎啊啊！！（12格内反胃+虚弱+缓慢）", ChatFormatting.LIGHT_PURPLE);
                 }
                 case STATE_SPRAY_ATTACK -> startSprayAttack(target);
                 case STATE_RAMPAGE_CHARGE -> startRampageCharge(target, isPhase2() ? 1 : 0);
@@ -476,7 +476,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_SPRAY_ATTACK, 60);
         this.sprayCooldown = isPhase2() ? 110 : 145;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 0.55F);
-        broadcastSkillShout("背身奥义·黄金泄洪喷射！", "吃我 180° 华丽转身！横向狂奔躲开这波排泄物洗礼吧！（命中减速+反胃）", ChatFormatting.WHITE);
+        broadcastSkillShout("背身奥义·黄金泄洪喷射！", "你们把她炖进大锅的时候可曾想过今天？！接好这泡蕴含本王毕生思念与悲痛的尊严之礼吧！（180°转身喷射，横向疾跑躲避）", ChatFormatting.WHITE);
     }
 
     private void startRampageCharge(LivingEntity target, int extraChains) {
@@ -488,7 +488,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_RAMPAGE_CHARGE, 52); // 20 tick 刨地蓄力 + 32 tick 冲锋
         this.chargeCooldown = isPhase2() ? 120 : 160;
         this.playSound(SoundEvents.RAVAGER_ROAR, 1.1F, 1.45F);
-        broadcastSkillShout("无脑直线·癫狂泥头鸟冲锋！", "闪开闪开！本王刹车坏了，挡路的全都撞飞！（撞墙或举盾可撞晕）", ChatFormatting.RED);
+        broadcastSkillShout("无脑直线·癫狂泥头鸟冲锋！", "昔日俺优雅地掠过山巅，如今心碎得连刹车都找不着了！锅碗瓢盆和你们全都给俺撞碎吧！！（撞墙或举盾可撞晕2秒）", ChatFormatting.RED);
     }
 
     private void enterStunned() {
@@ -498,7 +498,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_STUNNED, 40); // 2.0 秒晕眩硬直
         this.playSound(SoundEvents.ANVIL_LAND, 0.9F, 1.35F);
         this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 0.65F);
-        broadcastSkillShout("咕……咕咕晕了……", "哎哟我的王冠！头晕眼花！（2秒硬直，承伤+25%）", ChatFormatting.YELLOW);
+        broadcastSkillShout("咕……咕咕晕了……", "哎哟俺的皇冠……刚才好像看见鸟妹在星星里冲俺翻白眼了……（2秒硬直，承伤+25%）", ChatFormatting.YELLOW);
     }
 
     private void startWhirlwindSpin() {
@@ -507,7 +507,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.whirlwindCooldown = isPhase2() ? 85 : 120;
         this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 1.55F);
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 1.5F);
-        broadcastSkillShout("大鸟转转转·无敌咕咕大风车！", "芜湖起飞！！高速陀螺清场，碰到本王的统统飞出去！", ChatFormatting.GREEN);
+        broadcastSkillShout("大鸟转转转·无敌咕咕大风车！", "快看啊！这是我为她独创的「轻灵回旋舞」！哪怕心已碎成渣、转得像个抽风大电扇，我也绝不停止起舞！！（高速旋转碰触击飞）", ChatFormatting.GREEN);
     }
 
     private void startSkySlam(LivingEntity target) {
@@ -516,7 +516,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_SKY_SLAM, 88); // 4.4 秒：起跳 -> 空中拍翼锁定 -> 空中蓄力停顿1秒 -> 猛然砸地
         this.skySlamCooldown = isPhase2() ? 110 : 150;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.3F);
-        broadcastSkillShout("飞天入地·升龙霸鸡泰山压顶！", "收翅起跳→空中猛扑→停顿蓄力锁定人最多的地方，接好这记天降正义范围震飞！", ChatFormatting.GOLD);
+        broadcastSkillShout("飞天入地·升龙霸鸡泰山压顶！", "我要飞到最高处看看她在不在云端……很好，云上没人，那我就带着一身情伤精准砸在你们脑门上！！（空中停顿1秒锁死落点，快躲预警圈！）", ChatFormatting.GOLD);
     }
 
     private void startCourtship() {
@@ -531,7 +531,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.7F, 1.35F);
         broadcastSkillShout(
                 "致命求偶·本王看上你了，" + chosen.getName().getString() + "！！！",
-                "快跑快跑！本王正疯狂鞠躬冲向你！被抓到就会被举高高一起上天摔个够！",
+                "等一下！" + chosen.getName().getString() + "，你这方块脑壳从背影看怎么那么像俺的鸟妹？！别跑，快接受本王深情款款的疯狂鞠躬！！（快持续奔跑躲避！）",
                 ChatFormatting.LIGHT_PURPLE
         );
     }
@@ -543,7 +543,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.15F);
         broadcastSkillShout(
                 "小鸡啄米·干饭回血大法！",
-                "这么久没人敢近身打本王？那本王先原地啄两口米回回血咯！（快冲上来近战打断！）",
+                "既然没人拿剑追俺，就容俺蹲地啄两口土回忆一下当年啄野果喝露水的青春吧……真香……（持续回血，快冲上前近战打断！）",
                 ChatFormatting.GREEN
         );
     }
@@ -1064,7 +1064,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.55F);
                     broadcastSkillShout(
                             "爱的抱抱·抓到 " + prey.getName().getString() + " 啦！！！",
-                            "跑不掉了吧！举高高抽搐蓄力——准备和本王一起飞向爱情的蓝天吧！",
+                            "抓到你了！虽然你长得比她方了点，但真爱不在乎棱角！颤抖吧，随本王一同私奔上青天！！（举起抽搐后一同升空，落地吃高额摔伤！）",
                             ChatFormatting.LIGHT_PURPLE
                     );
                     return;
@@ -1072,7 +1072,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 if (actionTimer <= 0) {
                     broadcastSkillShout(
                             "失恋大鸟·被拒绝了……",
-                            "呜呜呜 " + prey.getName().getString() + " 竟然无情地跑掉了！",
+                            "呜呜呜……连长得这么方的 " + prey.getName().getString() + " 都不肯答应本王，俺果然还是太差劲了……",
                             ChatFormatting.GRAY
                     );
                 }

@@ -5,6 +5,7 @@ import com.twelvetrials.bosses.registry.ModEntities;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -21,5 +22,10 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.CRAZY_EGG.get(), CrazyEggRenderer::new);
         event.registerEntityRenderer(ModEntities.BIRD_DROPPINGS.get(), ctx -> new ThrownItemRenderer<>(ctx, 1.35F, false));
         event.registerEntityRenderer(ModEntities.THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void registerOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("quest_tracker", QuestTrackerHud.OVERLAY);
     }
 }

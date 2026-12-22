@@ -1,73 +1,145 @@
 package com.twelvetrials.bosses.client;
 
+import com.twelvetrials.bosses.network.ModNetwork;
+import com.twelvetrials.bosses.network.TrackQuestPacket;
+import com.twelvetrials.bosses.quest.QuestCatalog;
+import com.twelvetrials.bosses.quest.QuestCategory;
+import com.twelvetrials.bosses.quest.QuestSnapshot;
+import com.twelvetrials.bosses.quest.QuestStatus;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 赫拉克勒斯的 12 试炼 · 独立 RPG 冒险任务日志界面（按 J 键或右键《十二试炼日志》打开）
- * 支持完整章节时间轴、实时任务状态、双结局史册铭刻与奖励物品悬停预览。
+ * 赫拉克勒斯的 12 试炼 · 经典 RPG 任务日志（模仿《巫师 3》与《上古卷轴》）
+ * 支持主线 / 支线 / 悬赏 / 已完成分类标签、可折叠滚动任务树、实时追踪按钮、
+ * 顶部 HUD 追踪联动、可滚动冒险手记、双结局分支切换与物品悬停预览。
  */
 public class TrialJournalScreen extends Screen {
-    private static final int ENTRY_COUNT = 6;
+    // 顶部筛选标签
+    private static final int TAB_ALL = 0;
+    private static final int TAB_MAIN = 1;
+    private static final int TAB_SIDE = 2;
+    private static final int TAB_CONTRACT = 3;
+    private static final int TAB_DONE = 4;
+    private static final String[] TAB_NAMES = {"全部", "主线", "支线", "悬赏", "已完成"};
 
-    // 暗黑金纹 RPG 配色板
-    private static final int COL_BG_OUTER = 0xF4121521;
-    private static final int COL_BG_LEFT = 0xEE181C2C;
-    private static final int COL_BG_RIGHT = 0xEE1C2032;
-    private static final int COL_BG_CALLOUT = 0xCC25221A;
-    private static final int COL_GOLD_BRIGHT = 0xFFE6C25A;
+    // 黑曜石皮革 + 仿古铜金 RPG 配色板
+    private static final int COL_BG_OUTER = 0xF210131C;
+    private static final int COL_BG_HEADER = 0xFF171C29;
+    private static final int COL_BG_LEFT = 0xEE131722;
+    private static final int COL_BG_RIGHT = 0xEE181D2B;
+    private static final int COL_BG_CARD = 0xFF1A1F2F;
+    private static final int COL_BG_CARD_HOV = 0xFF232A3F;
+    private static final int COL_BG_CARD_SEL = 0xFF2B324A;
+    private static final int COL_BG_CALLOUT = 0xCC242016;
+    private static final int COL_BG_GROUP = 0xFF1D2233;
+    private static final int COL_BORDER_OUTER = 0xFF3E3018;
+    private static final int COL_GOLD_BRIGHT = 0xFFE6BE5A;
+    private static final int COL_GOLD_BORDER = 0xFFCFA84F;
     private static final int COL_GOLD_DIM = 0xFF8C6B23;
-    private static final int COL_GOLD_DARK = 0xFF4A3812;
     private static final int COL_TEXT_MAIN = 0xFFF2EDE0;
     private static final int COL_TEXT_SUB = 0xFFB8B0A0;
     private static final int COL_TEXT_MUTED = 0xFF72788A;
     private static final int COL_DONE = 0xFF4CE08A;
     private static final int COL_ACTIVE = 0xFFFFD452;
+    private static final int COL_COMPLETED_BAR = 0xFF8F98AE;
     private static final int COL_ENDING1 = 0xFF5CE8FF;
     private static final int COL_ENDING2 = 0xFF6EF08E;
 
+    // 布局参数
     private int guiX, guiY, guiW, guiH;
     private int leftW;
-    private int selectedEntry = 0;
-    private int viewedEnding = 0; // 若解锁了双结局，可切换查看 1 或 2
+    private int headerH = 30;
+    private int tabBarH = 22;
+    private int footerH = 17;
 
+    // 交互状态
+    private int activeTab = TAB_ALL;
+    private String selectedQuestId = QuestSnapshot.DEFAULT_TRACKED_QUEST;
+    private int crazyBirdViewedEnding = 0;
+
+    private final Map<QuestCategory, Boolean> groupCollapsed = new EnumMap<>(QuestCategory.class);
+    private boolean doneGroupCollapsed = false;
+
+    private double leftScroll = 0;
+    private int leftMaxScroll = 0;
+    private double rightScroll = 0;
+    private int rightMaxScroll = 0;
+
+    // 渲染帧命中测试缓存
+    private final List<LeftRow> renderedLeftRows = new ArrayList<>();
     private final List<RewardSlot> activeRewardSlots = new ArrayList<>();
+    private int trackBtnX, trackBtnY, trackBtnW, trackBtnH;
+    private int endingBtnX, endingBtnY, endingBtnW, endingBtnH;
+    private boolean endingBtnVisible = false;
+    private int[] tabXs = new int[TAB_NAMES.length];
+    private int[] tabWs = new int[TAB_NAMES.length];
 
+    private record LeftRow(int x, int y, int w, int h, boolean isHeader, String groupKey, QuestCatalog.QuestView quest) {}
     private record RewardSlot(int x, int y, ItemStack stack) {}
 
     public TrialJournalScreen() {
         super(Component.literal("十二试炼 · 冒险任务日志"));
+        for (QuestCategory cat : QuestCategory.values()) {
+            groupCollapsed.put(cat, false);
+        }
     }
 
     @Override
     protected void init() {
         super.init();
-        this.guiW = Math.min(420, this.width - 20);
-        this.guiH = Math.min(258, this.height - 20);
+        this.guiW = Math.min(540, this.width - 20);
+        this.guiH = Math.min(316, this.height - 20);
         this.guiX = (this.width - this.guiW) / 2;
         this.guiY = (this.height - this.guiH) / 2;
-        this.leftW = Math.max(132, (int) (this.guiW * 0.35));
+        this.leftW = Math.max(166, (int) (this.guiW * 0.36));
 
-        // 自动聚焦到玩家当前进行中的节点（若已通关则聚焦最终结局页）
-        int st = ClientQuestData.birdStage;
-        this.selectedEntry = Math.max(0, Math.min(ENTRY_COUNT - 1, st));
-        if (ClientQuestData.birdEnding == 1 || ClientQuestData.birdEnding == 2) {
-            this.viewedEnding = ClientQuestData.birdEnding;
-        } else if (ClientQuestData.ending1Unlocked) {
-            this.viewedEnding = 1;
-        } else if (ClientQuestData.ending2Unlocked) {
-            this.viewedEnding = 2;
+        QuestSnapshot snap = ClientQuestData.getSnapshot();
+        List<QuestCatalog.QuestView> all = QuestCatalog.buildAll(snap, crazyBirdViewedEnding);
+
+        // 优先聚焦当前追踪的任务，其次聚焦首个进行中的任务
+        String tracked = snap.trackedQuestId();
+        boolean matched = false;
+        if (tracked != null && !tracked.isEmpty()) {
+            for (QuestCatalog.QuestView q : all) {
+                if (q.id().equals(tracked)) {
+                    this.selectedQuestId = q.id();
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched) {
+            for (QuestCatalog.QuestView q : all) {
+                if (q.status() == QuestStatus.ACTIVE) {
+                    this.selectedQuestId = q.id();
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched && !all.isEmpty()) {
+            this.selectedQuestId = all.get(0).id();
+        }
+
+        if (snap.birdEnding() == 1 || snap.birdEnding() == 2) {
+            this.crazyBirdViewedEnding = snap.birdEnding();
+        } else if (snap.ending1Unlocked()) {
+            this.crazyBirdViewedEnding = 1;
+        } else if (snap.ending2Unlocked()) {
+            this.crazyBirdViewedEnding = 2;
         } else {
-            this.viewedEnding = 0;
+            this.crazyBirdViewedEnding = 0;
         }
     }
 
@@ -82,37 +154,90 @@ public class TrialJournalScreen extends Screen {
             this.onClose();
             return true;
         }
+        if (keyCode == GLFW.GLFW_KEY_T) {
+            toggleTrackSelected();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
+            moveSelection(keyCode == GLFW.GLFW_KEY_DOWN ? 1 : -1);
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        int contentTop = guiY + headerH + tabBarH;
+        int contentBot = guiY + guiH - footerH;
+        if (mouseY >= contentTop && mouseY <= contentBot && mouseX >= guiX && mouseX <= guiX + guiW) {
+            if (mouseX < guiX + leftW) {
+                leftScroll = clampScroll(leftScroll - delta * 22.0, leftMaxScroll);
+            } else {
+                rightScroll = clampScroll(rightScroll - delta * 22.0, rightMaxScroll);
+            }
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            int listX = guiX + 8;
-            int listY = guiY + 52;
-            int itemH = 29;
-            int itemW = leftW - 16;
-            for (int i = 0; i < ENTRY_COUNT; i++) {
-                int iy = listY + i * (itemH + 3);
-                if (mouseX >= listX && mouseX <= listX + itemW && mouseY >= iy && mouseY <= iy + itemH) {
-                    this.selectedEntry = i;
-                    return true;
-                }
-            }
-            // 双结局切换按钮点击检测
-            if (selectedEntry == 5 && ClientQuestData.ending1Unlocked && ClientQuestData.ending2Unlocked) {
-                int btnX = guiX + guiW - 102;
-                int btnY = guiY + 42;
-                if (mouseX >= btnX && mouseX <= btnX + 92 && mouseY >= btnY && mouseY <= btnY + 16) {
-                    this.viewedEnding = (this.viewedEnding == 1) ? 2 : 1;
-                    return true;
-                }
-            }
-            // 关闭按钮点击检测
+            // 1. 关闭按钮
             int closeX = guiX + guiW - 22;
-            int closeY = guiY + 9;
-            if (mouseX >= closeX && mouseX <= closeX + 14 && mouseY >= closeY && mouseY <= closeY + 14) {
+            int closeY = guiY + 8;
+            if (hit(mouseX, mouseY, closeX, closeY, 14, 14)) {
                 this.onClose();
+                return true;
+            }
+
+            // 2. 顶部筛选标签
+            int tabY = guiY + headerH;
+            if (mouseY >= tabY && mouseY <= tabY + tabBarH) {
+                for (int i = 0; i < TAB_NAMES.length; i++) {
+                    if (mouseX >= tabXs[i] && mouseX <= tabXs[i] + tabWs[i]) {
+                        this.activeTab = i;
+                        this.leftScroll = 0;
+                        return true;
+                    }
+                }
+            }
+
+            // 3. 左侧任务树点击（必须在 scissor 区域内）
+            int listTop = guiY + headerH + tabBarH + 4;
+            int listBot = guiY + guiH - footerH - 2;
+            if (mouseX >= guiX && mouseX <= guiX + leftW && mouseY >= listTop && mouseY <= listBot) {
+                for (LeftRow row : renderedLeftRows) {
+                    if (hit(mouseX, mouseY, row.x, row.y, row.w, row.h)) {
+                        if (row.isHeader) {
+                            if ("DONE".equals(row.groupKey)) {
+                                doneGroupCollapsed = !doneGroupCollapsed;
+                            } else {
+                                QuestCategory cat = QuestCategory.valueOf(row.groupKey);
+                                groupCollapsed.put(cat, !groupCollapsed.getOrDefault(cat, false));
+                            }
+                            return true;
+                        } else if (row.quest != null) {
+                            // 点击左侧菱形区域直接切换追踪
+                            if (mouseX <= row.x + 19) {
+                                toggleTrackQuest(row.quest.id());
+                            } else {
+                                this.selectedQuestId = row.quest.id();
+                                this.rightScroll = 0;
+                            }
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // 4. 右侧详情头操作按钮
+            if (hit(mouseX, mouseY, trackBtnX, trackBtnY, trackBtnW, trackBtnH)) {
+                toggleTrackSelected();
+                return true;
+            }
+            if (endingBtnVisible && hit(mouseX, mouseY, endingBtnX, endingBtnY, endingBtnW, endingBtnH)) {
+                this.crazyBirdViewedEnding = (this.crazyBirdViewedEnding == 1) ? 2 : 1;
                 return true;
             }
         }
@@ -122,339 +247,528 @@ public class TrialJournalScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(g);
+        renderedLeftRows.clear();
         activeRewardSlots.clear();
+        endingBtnVisible = false;
 
-        // 1. 外框与暗金双层边框
-        g.fill(guiX - 2, guiY - 2, guiX + guiW + 2, guiY + guiH + 2, COL_GOLD_DARK);
-        g.fill(guiX - 1, guiY - 1, guiX + guiW + 1, guiY + guiH + 1, COL_GOLD_BRIGHT);
-        g.fill(guiX, guiY, guiX + guiW, guiY + guiH, COL_BG_OUTER);
+        QuestSnapshot snap = ClientQuestData.getSnapshot();
+        List<QuestCatalog.QuestView> allQuests = QuestCatalog.buildAll(snap, crazyBirdViewedEnding);
 
-        // 四角古希腊金纹装饰点
-        drawCornerGem(g, guiX + 2, guiY + 2);
-        drawCornerGem(g, guiX + guiW - 5, guiY + 2);
-        drawCornerGem(g, guiX + 2, guiY + guiH - 5);
-        drawCornerGem(g, guiX + guiW - 5, guiY + guiH - 5);
-
-        // 2. 顶部标题栏
-        int headerH = 32;
-        g.fill(guiX + 1, guiY + 1, guiX + guiW - 1, guiY + headerH, 0xFF1D2235);
-        g.fill(guiX + 1, guiY + headerH, guiX + guiW - 1, guiY + headerH + 1, COL_GOLD_DIM);
-
-        g.renderItem(new ItemStack(ModItems.TRIAL_JOURNAL.get()), guiX + 8, guiY + 8);
-        g.drawString(this.font, "§6§l赫拉克勒斯的 12 试炼 §7· §f冒险任务日志", guiX + 28, guiY + 8, COL_TEXT_MAIN, true);
-
-        // 进度条与当前结局徽章
-        int completedNodes = Math.min(ENTRY_COUNT, ClientQuestData.birdStage);
-        int pct = (int) ((completedNodes / (float) ENTRY_COUNT) * 100);
-        String badge = getEndingHeaderBadge();
-        g.drawString(this.font, "§7进度 " + completedNodes + "/" + ENTRY_COUNT + " (" + pct + "%)  " + badge, guiX + 28, guiY + 19, COL_TEXT_SUB, false);
-
-        // 右上角关闭按钮
-        int closeX = guiX + guiW - 22;
-        int closeY = guiY + 9;
-        boolean hoverClose = mouseX >= closeX && mouseX <= closeX + 14 && mouseY >= closeY && mouseY <= closeY + 14;
-        g.fill(closeX, closeY, closeX + 14, closeY + 14, hoverClose ? 0xFF8C2424 : 0xFF2B3046);
-        g.drawCenteredString(this.font, "×", closeX + 7, closeY + 3, 0xFFFFFFFF);
-
-        // 3. 左侧章节时间轴面板
-        int contentTop = guiY + headerH + 1;
-        int contentBot = guiY + guiH - 16;
-        g.fill(guiX + 1, contentTop, guiX + leftW, contentBot, COL_BG_LEFT);
-        g.fill(guiX + leftW, contentTop, guiX + leftW + 1, contentBot, COL_GOLD_DIM);
-
-        g.drawString(this.font, "§e✦ 第二试炼：疯狂大鸟", guiX + 10, contentTop + 6, COL_GOLD_BRIGHT, true);
-
-        int listX = guiX + 8;
-        int listY = guiY + 52;
-        int itemH = 29;
-        int itemW = leftW - 16;
-
-        // 竖向时间轴连线
-        g.fill(listX + 10, listY + 14, listX + 11, listY + (ENTRY_COUNT - 1) * (itemH + 3) + 14, 0xFF3E4663);
-
-        for (int i = 0; i < ENTRY_COUNT; i++) {
-            int iy = listY + i * (itemH + 3);
-            boolean hovered = mouseX >= listX && mouseX <= listX + itemW && mouseY >= iy && mouseY <= iy + itemH;
-            boolean selected = (i == this.selectedEntry);
-            int status = getNodeStatus(i); // 0=locked, 1=active, 2=done
-
-            int bgCol = selected ? 0xFF28304C : (hovered ? 0xFF21273D : 0xFF171B2A);
-            int borderCol = selected ? COL_GOLD_BRIGHT : (status == 1 ? COL_GOLD_DIM : 0xFF2B324B);
-            g.fill(listX, iy, listX + itemW, iy + itemH, borderCol);
-            g.fill(listX + 1, iy + 1, listX + itemW - 1, iy + itemH - 1, bgCol);
-
-            // 状态圆点 / 图标
-            String dot;
-            int dotCol;
-            if (i == 5 && ClientQuestData.birdEnding > 0) {
-                dot = "★";
-                dotCol = (ClientQuestData.birdEnding == 1) ? COL_ENDING1 : COL_ENDING2;
-            } else if (status == 2) {
-                dot = "✔";
-                dotCol = COL_DONE;
-            } else if (status == 1) {
-                dot = "▶";
-                dotCol = COL_ACTIVE;
-            } else {
-                dot = "●";
-                dotCol = COL_TEXT_MUTED;
-            }
-            g.drawString(this.font, dot, listX + 6, iy + 6, dotCol, true);
-
-            String shortTitle = getEntryShortTitle(i, status);
-            String subTag = getEntrySubTag(i, status);
-            int titleCol = (status == 0) ? COL_TEXT_MUTED : (selected ? 0xFFFFFFFF : COL_TEXT_MAIN);
-            g.drawString(this.font, shortTitle, listX + 18, iy + 5, titleCol, false);
-            g.drawString(this.font, subTag, listX + 18, iy + 16, status == 1 ? COL_ACTIVE : COL_TEXT_MUTED, false);
+        // 确保选中任务有效
+        QuestCatalog.QuestView selected = findQuest(allQuests, selectedQuestId);
+        if (selected == null && !allQuests.isEmpty()) {
+            selected = allQuests.get(0);
+            selectedQuestId = selected.id();
         }
 
-        // 4. 右侧详情日志页
-        int rightX = guiX + leftW + 1;
-        int rightW = guiW - leftW - 2;
-        g.fill(rightX, contentTop, guiX + guiW - 1, contentBot, COL_BG_RIGHT);
-        renderDetailPage(g, rightX + 10, contentTop + 8, rightW - 20, contentBot - contentTop - 16, mouseX, mouseY);
+        // 1. 外框双层古铜金边框 + 黑曜石底板
+        g.fill(guiX - 2, guiY - 2, guiX + guiW + 2, guiY + guiH + 2, COL_BORDER_OUTER);
+        g.fill(guiX - 1, guiY - 1, guiX + guiW + 1, guiY + guiH + 1, COL_GOLD_BORDER);
+        g.fill(guiX, guiY, guiX + guiW, guiY + guiH, COL_BG_OUTER);
 
-        // 5. 底部快捷提示栏
+        // 四角 L 形金纹包角
+        drawCornerBracket(g, guiX + 1, guiY + 1, 1, 1);
+        drawCornerBracket(g, guiX + guiW - 2, guiY + 1, -1, 1);
+        drawCornerBracket(g, guiX + 1, guiY + guiH - 2, 1, -1);
+        drawCornerBracket(g, guiX + guiW - 2, guiY + guiH - 2, -1, -1);
+
+        // 2. 顶部标题栏
+        g.fill(guiX + 1, guiY + 1, guiX + guiW - 1, guiY + headerH, COL_BG_HEADER);
+        g.fill(guiX + 1, guiY + headerH - 1, guiX + guiW - 1, guiY + headerH, COL_GOLD_DIM);
+        g.renderItem(new ItemStack(ModItems.TRIAL_JOURNAL.get()), guiX + 8, guiY + 7);
+        g.drawString(this.font, "§6§l赫拉克勒斯的 12 试炼 §8│ §f冒险任务日志", guiX + 28, guiY + 10, COL_TEXT_MAIN, true);
+
+        // 右上角神格信物计数徽章
+        String relicBadge = "❖ 神格信物 " + snap.relicCount() + "/4";
+        int badgeW = this.font.width(relicBadge) + 12;
+        int badgeX = guiX + guiW - 28 - badgeW;
+        g.fill(badgeX, guiY + 7, badgeX + badgeW, guiY + 23, 0xFF231E14);
+        g.fill(badgeX, guiY + 7, badgeX + badgeW, guiY + 8, COL_GOLD_DIM);
+        g.fill(badgeX, guiY + 22, badgeX + badgeW, guiY + 23, COL_GOLD_DIM);
+        g.drawString(this.font, relicBadge, badgeX + 6, guiY + 11, COL_GOLD_BRIGHT, false);
+
+        // 关闭按钮
+        int closeX = guiX + guiW - 22;
+        int closeY = guiY + 8;
+        boolean hoverClose = hit(mouseX, mouseY, closeX, closeY, 14, 14);
+        g.fill(closeX, closeY, closeX + 14, closeY + 14, hoverClose ? 0xFF8C2424 : 0xFF262B3E);
+        g.drawCenteredString(this.font, "×", closeX + 7, closeY + 3, 0xFFFFFFFF);
+
+        // 3. 顶部筛选标签栏
+        renderTabBar(g, allQuests, mouseX, mouseY);
+
+        // 4. 内容主体（左任务树 + 右卷宗详情）
+        int contentTop = guiY + headerH + tabBarH;
+        int contentBot = guiY + guiH - footerH;
+        g.fill(guiX + 1, contentTop, guiX + leftW, contentBot, COL_BG_LEFT);
+        g.fill(guiX + leftW, contentTop, guiX + leftW + 1, contentBot, COL_GOLD_DIM);
+        g.fill(guiX + leftW + 1, contentTop, guiX + guiW - 1, contentBot, COL_BG_RIGHT);
+
+        renderLeftPane(g, allQuests, snap, contentTop, contentBot, mouseX, mouseY);
+        if (selected != null) {
+            renderRightPane(g, selected, snap, contentTop, contentBot, mouseX, mouseY);
+        }
+
+        // 5. 底部快捷操作提示栏
         g.fill(guiX + 1, contentBot, guiX + guiW - 1, contentBot + 1, 0xFF2B324B);
-        g.fill(guiX + 1, contentBot + 1, guiX + guiW - 1, guiY + guiH - 1, 0xFF151826);
-        g.drawString(this.font, "§7点击左侧节点翻阅历史日志  |  按 §e[J] §7或 §e[ESC] §7关闭", guiX + 10, contentBot + 4, COL_TEXT_MUTED, false);
+        g.fill(guiX + 1, contentBot + 1, guiX + guiW - 1, guiY + guiH - 1, 0xFF121520);
+        g.drawString(this.font,
+                "§7[↑/↓] 切换任务  |  [T] 追踪/取消  |  滚轮翻页  |  [J/ESC] 关闭",
+                guiX + 10, contentBot + 5, COL_TEXT_MUTED, false);
 
-        // 6. 悬停物品原生 Tooltip
+        // 6. 悬停奖励物品原生 Tooltip（必须在 disableScissor 之后绘制）
         for (RewardSlot slot : activeRewardSlots) {
-            if (mouseX >= slot.x && mouseX <= slot.x + 16 && mouseY >= slot.y && mouseY <= slot.y + 16) {
+            if (hit(mouseX, mouseY, slot.x, slot.y, 16, 16)) {
                 g.renderTooltip(this.font, slot.stack, mouseX, mouseY);
             }
         }
     }
 
-    private void renderDetailPage(GuiGraphics g, int x, int y, int w, int h, int mouseX, int mouseY) {
-        int idx = this.selectedEntry;
-        int status = getNodeStatus(idx);
+    private void renderTabBar(GuiGraphics g, List<QuestCatalog.QuestView> all, int mouseX, int mouseY) {
+        int barY = guiY + headerH;
+        g.fill(guiX + 1, barY, guiX + guiW - 1, barY + tabBarH, 0xFF121622);
+        g.fill(guiX + 1, barY + tabBarH - 1, guiX + guiW - 1, barY + tabBarH, 0xFF2E354D);
 
-        // 顶部图标与标题
-        ItemStack icon = getEntryIcon(idx);
-        g.fill(x, y, x + 22, y + 22, COL_GOLD_DIM);
-        g.fill(x + 1, y + 1, x + 21, y + 21, 0xFF121624);
-        g.renderItem(icon, x + 3, y + 3);
-
-        String title = getEntryFullTitle(idx, status);
-        g.drawString(this.font, title, x + 28, y + 2, COL_GOLD_BRIGHT, true);
-
-        String pill = getStatusPill(idx, status);
-        g.drawString(this.font, pill, x + 28, y + 13, COL_TEXT_SUB, false);
-
-        // 若双结局都已解锁且正在查看结局页，显示切换按钮
-        if (idx == 5 && ClientQuestData.ending1Unlocked && ClientQuestData.ending2Unlocked) {
-            int btnX = guiX + guiW - 102;
-            int btnY = guiY + 42;
-            boolean hov = mouseX >= btnX && mouseX <= btnX + 92 && mouseY >= btnY && mouseY <= btnY + 16;
-            g.fill(btnX, btnY, btnX + 92, btnY + 16, COL_GOLD_DIM);
-            g.fill(btnX + 1, btnY + 1, btnX + 91, btnY + 15, hov ? 0xFF343E63 : 0xFF212842);
-            g.drawCenteredString(this.font, "§e切换查看另一结局", btnX + 46, btnY + 4, 0xFFFFFFFF);
-        }
-
-        int curY = y + 28;
-        g.fill(x, curY, x + w, curY + 1, 0xFF333A54);
-        curY += 6;
-
-        // 醒目的【当前目标 / 史册铭刻】框
-        String objective = getEntryObjective(idx, status);
-        List<FormattedCharSequence> objLines = this.font.split(Component.literal(objective), w - 12);
-        int objBoxH = Math.max(20, objLines.size() * 10 + 10);
-        int boxBorder = (idx == 5 && ClientQuestData.birdEnding == 1) ? COL_ENDING1
-                : (idx == 5 && ClientQuestData.birdEnding == 2) ? COL_ENDING2 : COL_GOLD_DIM;
-        g.fill(x, curY, x + w, curY + objBoxH, boxBorder);
-        g.fill(x + 1, curY + 1, x + w - 1, curY + objBoxH - 1, COL_BG_CALLOUT);
-        int oy = curY + 5;
-        for (FormattedCharSequence line : objLines) {
-            g.drawString(this.font, line, x + 6, oy, COL_TEXT_MAIN, false);
-            oy += 10;
-        }
-        curY += objBoxH + 8;
-
-        // 【冒险日志 · 剧情纪实】正文
-        g.drawString(this.font, "§6▍ 冒险日志 · 剧情纪实", x, curY, COL_GOLD_BRIGHT, false);
-        curY += 12;
-
-        String body = getEntryJournalText(idx, status);
-        List<FormattedCharSequence> bodyLines = this.font.split(Component.literal(body), w - 4);
-        int maxBodyY = y + h - 30;
-        for (FormattedCharSequence line : bodyLines) {
-            if (curY + 10 > maxBodyY) break;
-            g.drawString(this.font, line, x + 2, curY, status == 0 ? COL_TEXT_MUTED : COL_TEXT_MAIN, false);
-            curY += 10;
-        }
-
-        // 底部【关键物品 / 奖励预览】栏
-        int footY = y + h - 24;
-        g.fill(x, footY - 4, x + w, footY - 3, 0xFF2B324B);
-        g.drawString(this.font, "§7关键物品 / 奖励：", x, footY + 4, COL_TEXT_SUB, false);
-        List<ItemStack> rewards = getEntryRewards(idx);
-        int rx = x + 86;
-        for (ItemStack st : rewards) {
-            g.fill(rx - 1, footY - 1, rx + 17, footY + 17, 0xFF474F6E);
-            g.fill(rx, footY, rx + 16, footY + 16, 0xFF141824);
-            g.renderItem(st, rx, footY);
-            g.renderItemDecorations(this.font, st, rx, footY);
-            activeRewardSlots.add(new RewardSlot(rx, footY, st));
-            rx += 22;
-        }
-    }
-
-    private void drawCornerGem(GuiGraphics g, int x, int y) {
-        g.fill(x, y, x + 3, y + 3, COL_GOLD_BRIGHT);
-    }
-
-    private int getNodeStatus(int idx) {
-        int st = ClientQuestData.birdStage;
-        if (idx < st) return 2; // 已完成
-        if (idx == st) return 1; // 当前进行中
-        return 0; // 未解锁
-    }
-
-    private String getEndingHeaderBadge() {
-        if (ClientQuestData.ending1Unlocked && ClientQuestData.ending2Unlocked) {
-            return "§b✦ 双结局全收集";
-        }
-        if (ClientQuestData.birdEnding == 1) return "§b★ 已达成：结局一·救赎";
-        if (ClientQuestData.birdEnding == 2) return "§a★ 已达成：结局二·晚宴";
-        return "§8○ 结局尚未揭晓";
-    }
-
-    private String getEntryShortTitle(int idx, int status) {
-        return switch (idx) {
-            case 0 -> "01 到达村庄";
-            case 1 -> "02 搜集线索";
-            case 2 -> "03 与大鸟对峙";
-            case 3 -> "04 大鸟的忏悔";
-            case 4 -> "05 案板求救";
-            default -> {
-                if (ClientQuestData.birdEnding == 1) yield "结局一：救下大鸟";
-                if (ClientQuestData.birdEnding == 2) yield "结局二：村庄晚宴";
-                yield "06 命运分叉";
-            }
-        };
-    }
-
-    private String getEntrySubTag(int idx, int status) {
-        if (idx == 5 && ClientQuestData.birdEnding > 0) {
-            return ClientQuestData.birdEnding == 1 ? "§b已铭刻 · 复仇友军线" : "§a已铭刻 · 村民馈赠线";
-        }
-        return switch (status) {
-            case 2 -> "§a已完成";
-            case 1 -> "§e进行中";
-            default -> "§8未解锁";
-        };
-    }
-
-    private ItemStack getEntryIcon(int idx) {
-        return switch (idx) {
-            case 0 -> new ItemStack(Items.CAULDRON);
-            case 1 -> new ItemStack(ModItems.BLOODIED_FEATHER.get());
-            case 2 -> new ItemStack(ModItems.CRAZY_BIRD_SPAWN_EGG.get());
-            case 3 -> new ItemStack(Items.FEATHER);
-            case 4 -> new ItemStack(Items.IRON_AXE);
-            default -> {
-                int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-                if (show == 1) yield new ItemStack(ModItems.BIRD_BLESSING_CHARM.get());
-                if (show == 2) yield new ItemStack(ModItems.VILLAGER_FEAST_BUNDLE.get());
-                yield new ItemStack(ModItems.CRAZY_BIRD_FEATHER.get());
-            }
-        };
-    }
-
-    private String getEntryFullTitle(int idx, int status) {
-        return switch (idx) {
-            case 0 -> "第一章 · 到达村庄：鸡飞狗跳的惨状";
-            case 1 -> "第二章 · 搜集线索：林中沾血的飞羽";
-            case 2 -> "第三章 · 与大鸟对峙：绝望的回旋舞";
-            case 3 -> "第四章 · 大鸟的忏悔：昔日山林记忆";
-            case 4 -> "第五章 · 回报村民：案板上的求救";
-            default -> {
-                int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-                if (show == 1) yield "最终结局一 · 重获自由的轻灵回旋舞";
-                if (show == 2) yield "最终结局二 · 村庄的丰盛烤鸟晚宴";
-                yield "最终章 · 命运的分叉路口（未揭晓）";
-            }
-        };
-    }
-
-    private String getStatusPill(int idx, int status) {
-        if (idx == 5 && ClientQuestData.birdEnding > 0) {
-            int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-            return show == 1 ? "§b【已载入史册 · 结局一：救下大鸟】" : "§a【已载入史册 · 结局二：村民谢礼】";
-        }
-        return switch (status) {
-            case 2 -> "§a● 状态：已记录入日志";
-            case 1 -> "§e▶ 状态：当前活跃目标";
-            default -> "§8○ 状态：尚未抵达此剧情节点";
-        };
-    }
-
-    private String getEntryObjective(int idx, int status) {
-        return switch (idx) {
-            case 0 -> status >= 2
-                    ? "§a✔ 已听取村民关于锅里排泄物、被毁庄稼与拆散鸡圈的投诉。"
-                    : "§e▶ 目标：寻找任意村庄（或村民），右键与村民对话打听捣乱异象。";
-            case 1 -> {
-                if (status >= 2) yield "§a✔ 已查明真相并从羽毛堆里找到「沾血的飞羽」！";
-                String potMark = ClientQuestData.inspectedPot ? "§a[✔]" : "§e[ ]";
-                yield "§e▶ 目标：" + potMark + " §f右键调查村民旁的炼药锅（或集齐羽毛×4、鸡蛋×2、小麦/种子×4），再次右键村民回报！";
-            }
-            case 2 -> status >= 2
-                    ? "§a✔ 已直面疯狂大鸟，听完它失去鸟妹的悲愤独白并展开激战！"
-                    : "§e▶ 目标：找一片空地，右键使用「沾血的飞羽」引出疯狂大鸟并击败它！";
-            case 3 -> status >= 2
-                    ? "§a✔ 见证了力竭倒地的疯狂大鸟回忆往昔、深深忏悔。"
-                    : "§7将疯狂大鸟的生命值打至 1 点，触发它的濒死忏悔独白。";
-            case 4 -> status >= 2
-                    ? "§a✔ 你已在案板前做出了自己的命运抉择！"
-                    : "§e▶ 命运抉择：§a攻击围观村民 = 救下大鸟(结局一) §7| §c右键大鸟/等20秒 = 交给村民(结局二)";
-            default -> {
-                int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-                if (show == 1) yield "§b★ 你的选择已改写命运：你挥剑救下了大鸟，与它并肩击溃暴怒村民，获赠「回旋舞的遗羽」！";
-                if (show == 2) yield "§a★ 你的选择已定格结局：你选择了袖手旁观，大鸟命丧案板，村民赠予你「村民的丰盛谢礼」。";
-                yield "§8？ 根据你在案板前的选择，这里将永久铭刻你实际打出的专属结局！";
-            }
-        };
-    }
-
-    private String getEntryJournalText(int idx, int status) {
-        if (status == 0 && idx < 5) {
-            return "这一页的羊皮纸仍是空白……随着你的调查深入，这段冒险记忆将被逐字铭刻于此。";
-        }
-        return switch (idx) {
-            case 0 -> "踏入村庄时，农人们正气急败坏地围着一口冒着白烟的炼药锅叫骂。锅里不知被什么怪鸟丢了一大坨排泄物，地里的庄稼被啄得七零八落，连鸡圈栅栏都被撞得散了架。村民恳请你帮他们找出罪魁祸首。";
-            case 1 -> "顺着锅里残留的排泄物、巨大的羽毛和碎蛋壳，线索直指村庄旁的大山林地。你在沾满泥土的羽毛堆里，意外摸到了一根染着暗红血迹的细小飞羽——这背后似乎藏着村民绝口不提的隐情。";
-            case 2 -> "举起沾血的飞羽，疯狂大鸟携着漫天羽暴从天而降！面对你的质问，它嘶哑着吐露真相：它曾是山中无忧无虑的快乐小鸟，每日向钟情的鸟妹高歌、跳起独创的「轻灵回旋舞」；直到村民上山用弹弓打伤了鸟妹，带回村子当了晚饭。绝望与愤怒彻底吞噬了它。";
-            case 3 -> "激战过后，疯狂大鸟终于精疲力竭地垂下双翼。眼中的疯癫散去，它轻声回忆起曾经啄野果、喝露水、在晨光中梳理羽毛的快乐日子，对自己发疯迁怒整个村庄的所作所为发出了最后的忏悔。";
-            case 4 -> "闻讯赶来的村民们兴奋地围住倒下的大鸟，摩拳擦掌准备把它架上案板、今晚全村大快朵颐！就在屠刀即将落下的一瞬，大鸟突然睁开眼向你发出微弱的求救——此刻，决定它生死的剑握在你手中。";
-            default -> {
-                int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-                if (show == 1) {
-                    yield "【结局一 · 救赎与复仇】你没有让悲剧重演，挥剑指向了贪婪的村民！围观村民暴怒拔斧扑来，而疯狂大鸟满血挣脱束缚，化作你最可靠的友军，施展回旋舞与你并肩清光了所有暴怒村民。战后它深深鞠躬致谢，留下珍藏秘宝「回旋舞的遗羽」，展翅重返自由的天空。";
+        int[] counts = new int[TAB_NAMES.length];
+        counts[TAB_ALL] = all.size();
+        for (QuestCatalog.QuestView q : all) {
+            if (q.status() == QuestStatus.COMPLETED) {
+                counts[TAB_DONE]++;
+            } else {
+                switch (q.category()) {
+                    case MAIN -> counts[TAB_MAIN]++;
+                    case SIDE -> counts[TAB_SIDE]++;
+                    case CONTRACT -> counts[TAB_CONTRACT]++;
                 }
-                if (show == 2) {
-                    yield "【结局二 · 村庄的晚宴】你收起武器，选择了袖手旁观。疯狂大鸟在最后一声悲鸣中倒在了案板上。欢欣鼓舞的村民们为你献上了装满烤鸡肉、绿宝石与丰厚粮食的谢礼。村庄恢复了往日的宁静，只是山林间再也听不到那只快乐小鸟的歌声了……";
-                }
-                yield "疯狂大鸟的命运尚未落笔。它究竟会在你的剑下重获自由，还是沦为村庄案板上的烤肉？完成第五章「案板求救」后，你亲手打出的结局将永久铭刻在此页！";
             }
-        };
+        }
+
+        int tx = guiX + 8;
+        for (int i = 0; i < TAB_NAMES.length; i++) {
+            String label = TAB_NAMES[i] + "(" + counts[i] + ")";
+            int tw = this.font.width(label) + 16;
+            tabXs[i] = tx;
+            tabWs[i] = tw;
+
+            boolean active = (i == activeTab);
+            boolean hov = hit(mouseX, mouseY, tx, barY + 1, tw, tabBarH - 2);
+            if (active) {
+                g.fill(tx, barY + 1, tx + tw, barY + tabBarH - 1, 0xFF23293D);
+                g.fill(tx, barY + tabBarH - 2, tx + tw, barY + tabBarH, COL_GOLD_BRIGHT);
+            } else if (hov) {
+                g.fill(tx, barY + 1, tx + tw, barY + tabBarH - 1, 0xFF1B2030);
+            }
+
+            int col = active ? COL_GOLD_BRIGHT : (hov ? COL_TEXT_MAIN : COL_TEXT_SUB);
+            g.drawCenteredString(this.font, label, tx + tw / 2, barY + 7, col);
+            tx += tw + 3;
+        }
     }
 
-    private List<ItemStack> getEntryRewards(int idx) {
-        return switch (idx) {
-            case 0 -> List.of(new ItemStack(Items.CAULDRON), new ItemStack(ModItems.BIRD_DROPPINGS.get()));
-            case 1 -> List.of(new ItemStack(ModItems.BLOODIED_FEATHER.get()), new ItemStack(Items.FEATHER, 4), new ItemStack(Items.EGG, 2));
-            case 2 -> List.of(new ItemStack(Items.SHIELD), new ItemStack(Items.WATER_BUCKET));
-            case 3 -> List.of(new ItemStack(ModItems.CRAZY_BIRD_FEATHER.get()));
-            case 4 -> List.of(new ItemStack(ModItems.BIRD_BLESSING_CHARM.get()), new ItemStack(ModItems.VILLAGER_FEAST_BUNDLE.get()));
-            default -> {
-                int show = viewedEnding > 0 ? viewedEnding : ClientQuestData.birdEnding;
-                if (show == 1) yield List.of(new ItemStack(ModItems.CRAZY_BIRD_FEATHER.get()), new ItemStack(ModItems.BIRD_BLESSING_CHARM.get()));
-                if (show == 2) yield List.of(new ItemStack(ModItems.CRAZY_BIRD_FEATHER.get()), new ItemStack(ModItems.VILLAGER_FEAST_BUNDLE.get()), new ItemStack(Items.COOKED_CHICKEN, 16));
-                yield List.of(new ItemStack(ModItems.CRAZY_BIRD_FEATHER.get()));
+    private void renderLeftPane(GuiGraphics g, List<QuestCatalog.QuestView> all, QuestSnapshot snap,
+                                int contentTop, int contentBot, int mouseX, int mouseY) {
+        int listX = guiX + 6;
+        int listTop = contentTop + 4;
+        int listBot = contentBot - 4;
+        int viewH = listBot - listTop;
+        int cardW = leftW - 16;
+
+        // 组装需要绘制的项（分组头 + 任务卡片）
+        record BuildRow(boolean isHeader, String groupKey, String headerLabel, int headerAccent, QuestCatalog.QuestView quest, int height) {}
+        List<BuildRow> rows = new ArrayList<>();
+
+        if (activeTab == TAB_ALL) {
+            for (QuestCategory cat : QuestCategory.values()) {
+                List<QuestCatalog.QuestView> group = filterByCategory(all, cat, false);
+                if (!group.isEmpty()) {
+                    boolean collapsed = groupCollapsed.getOrDefault(cat, false);
+                    String arrow = collapsed ? "▸ " : "▾ ";
+                    rows.add(new BuildRow(true, cat.name(), arrow + cat.getSymbol() + " " + cat.getDisplayName() + " (" + group.size() + ")", cat.getAccentColor(), null, 18));
+                    if (!collapsed) {
+                        for (QuestCatalog.QuestView q : group) {
+                            rows.add(new BuildRow(false, cat.name(), "", cat.getAccentColor(), q, 34));
+                        }
+                    }
+                }
             }
-        };
+            List<QuestCatalog.QuestView> done = filterCompleted(all);
+            if (!done.isEmpty()) {
+                String arrow = doneGroupCollapsed ? "▸ " : "▾ ";
+                rows.add(new BuildRow(true, "DONE", arrow + "✔ 已完成 (" + done.size() + ")", COL_COMPLETED_BAR, null, 18));
+                if (!doneGroupCollapsed) {
+                    for (QuestCatalog.QuestView q : done) {
+                        rows.add(new BuildRow(false, "DONE", "", COL_COMPLETED_BAR, q, 34));
+                    }
+                }
+            }
+        } else if (activeTab == TAB_DONE) {
+            for (QuestCatalog.QuestView q : filterCompleted(all)) {
+                rows.add(new BuildRow(false, "DONE", "", COL_COMPLETED_BAR, q, 34));
+            }
+        } else {
+            QuestCategory target = switch (activeTab) {
+                case TAB_MAIN -> QuestCategory.MAIN;
+                case TAB_SIDE -> QuestCategory.SIDE;
+                default -> QuestCategory.CONTRACT;
+            };
+            for (QuestCatalog.QuestView q : filterByCategory(all, target, false)) {
+                rows.add(new BuildRow(false, target.name(), "", target.getAccentColor(), q, 34));
+            }
+        }
+
+        int totalH = 0;
+        for (BuildRow r : rows) totalH += r.height + 3;
+        leftMaxScroll = Math.max(0, totalH - viewH);
+        leftScroll = clampScroll(leftScroll, leftMaxScroll);
+
+        g.enableScissor(guiX + 1, listTop, guiX + leftW - 1, listBot);
+        int curY = listTop - (int) leftScroll;
+
+        if (rows.isEmpty()) {
+            g.drawCenteredString(this.font, "§8暂无此类任务", guiX + leftW / 2, listTop + 20, COL_TEXT_MUTED);
+        }
+
+        for (BuildRow r : rows) {
+            int rh = r.height;
+            if (curY + rh >= listTop && curY <= listBot) {
+                if (r.isHeader) {
+                    boolean hov = hit(mouseX, mouseY, listX, curY, cardW, rh);
+                    g.fill(listX, curY, listX + cardW, curY + rh, hov ? 0xFF252B40 : COL_BG_GROUP);
+                    g.fill(listX, curY, listX + 2, curY + rh, r.headerAccent);
+                    g.drawString(this.font, r.headerLabel, listX + 6, curY + 5, r.headerAccent, true);
+                    renderedLeftRows.add(new LeftRow(listX, curY, cardW, rh, true, r.groupKey, null));
+                } else {
+                    QuestCatalog.QuestView q = r.quest;
+                    boolean selected = q.id().equals(selectedQuestId);
+                    boolean tracked = q.id().equals(snap.trackedQuestId());
+                    boolean hov = hit(mouseX, mouseY, listX, curY, cardW, rh);
+                    boolean isDone = q.status() == QuestStatus.COMPLETED;
+
+                    int bg = selected ? COL_BG_CARD_SEL : (hov ? COL_BG_CARD_HOV : COL_BG_CARD);
+                    int border = selected ? COL_GOLD_BRIGHT : (hov ? 0xFF47506F : 0xFF262C42);
+                    g.fill(listX, curY, listX + cardW, curY + rh, border);
+                    g.fill(listX + 1, curY + 1, listX + cardW - 1, curY + rh - 1, bg);
+
+                    // 左侧分类色条
+                    int barColor = isDone ? COL_COMPLETED_BAR : q.category().getAccentColor();
+                    g.fill(listX + 1, curY + 1, listX + 3, curY + rh - 1, barColor);
+
+                    // 追踪菱形图标
+                    String mark = tracked ? "◆" : "◇";
+                    int markCol = tracked ? COL_GOLD_BRIGHT : (isDone ? COL_DONE : COL_TEXT_MUTED);
+                    g.drawString(this.font, mark, listX + 7, curY + 6, markCol, tracked);
+
+                    // 标题
+                    int maxTitleW = cardW - 24;
+                    String titleStr = this.font.plainSubstrByWidth(q.title(), maxTitleW);
+                    int titleCol = selected ? 0xFFFFFFFF : (isDone ? COL_TEXT_SUB : COL_TEXT_MAIN);
+                    g.drawString(this.font, titleStr, listX + 19, curY + 6, titleCol, false);
+
+                    // 副标题：地点 · 进度
+                    String sub = q.location() + " · " + q.shortProgress();
+                    String subStr = this.font.plainSubstrByWidth(sub, maxTitleW);
+                    int subCol = isDone ? COL_DONE : (q.status() == QuestStatus.UNDISCOVERED ? COL_TEXT_MUTED : COL_TEXT_SUB);
+                    g.drawString(this.font, subStr, listX + 19, curY + 19, subCol, false);
+
+                    renderedLeftRows.add(new LeftRow(listX, curY, cardW, rh, false, r.groupKey, q));
+                }
+            }
+            curY += rh + 3;
+        }
+        g.disableScissor();
+
+        // 细滚动条
+        if (leftMaxScroll > 0) {
+            drawScrollbar(g, guiX + leftW - 5, listTop, viewH, (int) leftScroll, leftMaxScroll, totalH);
+        }
+    }
+
+    private void renderRightPane(GuiGraphics g, QuestCatalog.QuestView q, QuestSnapshot snap,
+                                 int contentTop, int contentBot, int mouseX, int mouseY) {
+        int rx = guiX + leftW + 10;
+        int rw = guiW - leftW - 22;
+        int headerY = contentTop + 8;
+
+        // 1. 固定卷宗头部（图标框 + 分类 + 标题 + 元数据 + 操作按钮）
+        int iconBox = 26;
+        g.fill(rx, headerY, rx + iconBox, headerY + iconBox, COL_GOLD_DIM);
+        g.fill(rx + 1, headerY + 1, rx + iconBox - 1, headerY + iconBox - 1, 0xFF10141F);
+        g.renderItem(q.icon(), rx + 5, headerY + 5);
+
+        // 右上角操作按钮：追踪任务
+        boolean isTracked = q.id().equals(snap.trackedQuestId());
+        String trackLabel = isTracked ? "✔ 追踪中" : "◆ 追踪任务";
+        trackBtnW = this.font.width(trackLabel) + 12;
+        trackBtnH = 16;
+        trackBtnX = rx + rw - trackBtnW;
+        trackBtnY = headerY;
+        boolean hovTrack = hit(mouseX, mouseY, trackBtnX, trackBtnY, trackBtnW, trackBtnH);
+        g.fill(trackBtnX, trackBtnY, trackBtnX + trackBtnW, trackBtnY + trackBtnH, isTracked ? COL_GOLD_BRIGHT : COL_GOLD_DIM);
+        g.fill(trackBtnX + 1, trackBtnY + 1, trackBtnX + trackBtnW - 1, trackBtnY + trackBtnH - 1,
+                isTracked ? 0xFF2B2616 : (hovTrack ? 0xFF2D3550 : 0xFF1D2234));
+        g.drawCenteredString(this.font, trackLabel, trackBtnX + trackBtnW / 2, trackBtnY + 4,
+                isTracked ? COL_GOLD_BRIGHT : COL_TEXT_MAIN);
+
+        // 若双结局都解锁，则在追踪按钮下方绘制「⇄ 切换结局」按钮
+        if (q.hasBranchingEnding() && q.ending1Unlocked() && q.ending2Unlocked()) {
+            String endLabel = "⇄ 切换结局";
+            endingBtnW = this.font.width(endLabel) + 12;
+            endingBtnH = 15;
+            endingBtnX = rx + rw - endingBtnW;
+            endingBtnY = headerY + 19;
+            endingBtnVisible = true;
+            boolean hovEnd = hit(mouseX, mouseY, endingBtnX, endingBtnY, endingBtnW, endingBtnH);
+            g.fill(endingBtnX, endingBtnY, endingBtnX + endingBtnW, endingBtnY + endingBtnH, COL_GOLD_DIM);
+            g.fill(endingBtnX + 1, endingBtnY + 1, endingBtnX + endingBtnW - 1, endingBtnY + endingBtnH - 1,
+                    hovEnd ? 0xFF343E63 : 0xFF1F263B);
+            g.drawCenteredString(this.font, "§e" + endLabel, endingBtnX + endingBtnW / 2, endingBtnY + 3, 0xFFFFFFFF);
+        }
+
+        int textMaxW = rw - iconBox - 10 - Math.max(trackBtnW, endingBtnVisible ? endingBtnW : 0) - 6;
+        String catTag = q.category().getSymbol() + " " + q.category().getShortTag() + " · " + q.status().getLabel();
+        g.drawString(this.font, catTag, rx + iconBox + 7, headerY, q.status() == QuestStatus.COMPLETED ? COL_DONE : q.category().getAccentColor(), false);
+
+        String titleTrim = this.font.plainSubstrByWidth(q.title(), Math.max(60, textMaxW));
+        g.drawString(this.font, titleTrim, rx + iconBox + 7, headerY + 11, COL_GOLD_BRIGHT, true);
+
+        int metaY = headerY + iconBox + 4;
+        String meta = "委托：" + q.giver() + "  ·  地点：" + q.location() + "  ·  建议：" + q.recommendedGear();
+        g.drawString(this.font, this.font.plainSubstrByWidth(meta, rw), rx, metaY, COL_TEXT_SUB, false);
+
+        // 装饰分割线（带中央菱形）
+        int divY = metaY + 12;
+        int midX = rx + rw / 2;
+        g.fill(rx, divY, midX - 6, divY + 1, COL_GOLD_DIM);
+        g.fill(midX + 6, divY, rx + rw, divY + 1, COL_GOLD_DIM);
+        g.drawCenteredString(this.font, "◆", midX, divY - 3, COL_GOLD_BRIGHT);
+
+        // 2. 可滚动卷宗正文
+        int bodyTop = divY + 7;
+        int bodyBot = contentBot - 6;
+        int viewH = bodyBot - bodyTop;
+        int bodyW = rw - 6;
+
+        // 预计算内容总高度
+        int contentH = measureRightContentHeight(q, bodyW);
+        rightMaxScroll = Math.max(0, contentH - viewH);
+        rightScroll = clampScroll(rightScroll, rightMaxScroll);
+
+        g.enableScissor(rx - 2, bodyTop, rx + rw + 2, bodyBot);
+        int cy = bodyTop - (int) rightScroll;
+
+        // A. ◆ 任务目标
+        g.drawString(this.font, "◆ 任务目标", rx, cy, COL_GOLD_BRIGHT, true);
+        cy += 12;
+
+        // 活跃目标高亮框
+        for (QuestCatalog.ObjectiveLine line : q.objectives()) {
+            if (line.active()) {
+                List<FormattedCharSequence> wrapped = this.font.split(Component.literal("◆ " + line.text()), bodyW - 12);
+                int boxH = wrapped.size() * 10 + 8;
+                g.fill(rx, cy, rx + bodyW, cy + boxH, COL_GOLD_DIM);
+                g.fill(rx + 1, cy + 1, rx + bodyW - 1, cy + boxH - 1, COL_BG_CALLOUT);
+                int oy = cy + 4;
+                for (FormattedCharSequence seq : wrapped) {
+                    g.drawString(this.font, seq, rx + 6, oy, COL_ACTIVE, false);
+                    oy += 10;
+                }
+                cy += boxH + 4;
+            }
+        }
+        // 已完成或后续目标列表
+        for (QuestCatalog.ObjectiveLine line : q.objectives()) {
+            if (line.active()) continue;
+            String prefix = line.done() ? "✔ " : "○ ";
+            int col = line.done() ? COL_DONE : COL_TEXT_MUTED;
+            List<FormattedCharSequence> wrapped = this.font.split(Component.literal(prefix + line.text()), bodyW - 8);
+            for (FormattedCharSequence seq : wrapped) {
+                g.drawString(this.font, seq, rx + 4, cy, col, false);
+                cy += 10;
+            }
+            cy += 2;
+        }
+        cy += 6;
+
+        // B. 命运分支与结局史册卡片（仅分支任务显示）
+        if (q.hasBranchingEnding()) {
+            int unlockedCount = (q.ending1Unlocked() ? 1 : 0) + (q.ending2Unlocked() ? 1 : 0);
+            int borderCol = q.activeEnding() == 1 ? COL_ENDING1 : (q.activeEnding() == 2 ? COL_ENDING2 : COL_GOLD_DIM);
+            String endTitle;
+            String endDesc;
+            if (q.activeEnding() == 1) {
+                endTitle = "★ 命运分支与结局史册 · 已铭刻结局一（" + unlockedCount + "/2）";
+                endDesc = "你挥剑护下了疯狂大鸟，并肩击溃暴怒村民，获赠「回旋舞的遗羽」。";
+            } else if (q.activeEnding() == 2) {
+                endTitle = "★ 命运分支与结局史册 · 已铭刻结局二（" + unlockedCount + "/2）";
+                endDesc = "你选择了袖手旁观，大鸟命丧案板，村民赠予你丰盛烤鸟晚宴谢礼。";
+            } else {
+                endTitle = "◇ 命运分支与结局史册 · 尚未揭晓（" + unlockedCount + "/2）";
+                endDesc = "在案板前的最终抉择，将永久改写这段支线的结局并铭刻于此。";
+            }
+            List<FormattedCharSequence> descLines = this.font.split(Component.literal(endDesc), bodyW - 12);
+            int cardH = 15 + descLines.size() * 10 + 6;
+            g.fill(rx, cy, rx + bodyW, cy + cardH, borderCol);
+            g.fill(rx + 1, cy + 1, rx + bodyW - 1, cy + cardH - 1, 0xFF141926);
+            g.drawString(this.font, endTitle, rx + 6, cy + 4, borderCol, false);
+            int dy = cy + 16;
+            for (FormattedCharSequence seq : descLines) {
+                g.drawString(this.font, seq, rx + 6, dy, COL_TEXT_MAIN, false);
+                dy += 10;
+            }
+            cy += cardH + 8;
+        }
+
+        // C. ▍ 冒险手记
+        g.drawString(this.font, "▍ 冒险手记", rx, cy, COL_GOLD_BRIGHT, true);
+        cy += 12;
+        for (QuestCatalog.ChronicleEntry entry : q.chronicles()) {
+            g.drawString(this.font, "— " + entry.heading() + " —", rx + 2, cy, 0xFFD9C07A, false);
+            cy += 11;
+            List<FormattedCharSequence> lines = this.font.split(Component.literal(entry.body()), bodyW - 8);
+            for (FormattedCharSequence seq : lines) {
+                g.drawString(this.font, seq, rx + 4, cy, COL_TEXT_MAIN, false);
+                cy += 10;
+            }
+            cy += 6;
+        }
+
+        // D. ▍ 任务奖励与关键物品
+        g.drawString(this.font, "▍ 任务奖励与关键物品", rx, cy, COL_GOLD_BRIGHT, true);
+        cy += 13;
+        int sx = rx + 2;
+        for (ItemStack st : q.rewards()) {
+            g.fill(sx - 1, cy - 1, sx + 17, cy + 17, COL_GOLD_DIM);
+            g.fill(sx, cy, sx + 16, cy + 16, 0xFF111520);
+            g.renderItem(st, sx, cy);
+            g.renderItemDecorations(this.font, st, sx, cy);
+            // 仅当槽位可见于 scissor 区域内时注册 tooltip 命中框
+            if (cy + 16 >= bodyTop && cy <= bodyBot) {
+                activeRewardSlots.add(new RewardSlot(sx, cy, st));
+            }
+            sx += 22;
+        }
+
+        g.disableScissor();
+
+        // 右侧细滚动条
+        if (rightMaxScroll > 0) {
+            drawScrollbar(g, rx + rw - 1, bodyTop, viewH, (int) rightScroll, rightMaxScroll, contentH);
+        }
+    }
+
+    private int measureRightContentHeight(QuestCatalog.QuestView q, int bodyW) {
+        int h = 12; // ◆ 任务目标
+        for (QuestCatalog.ObjectiveLine line : q.objectives()) {
+            if (line.active()) {
+                int n = this.font.split(Component.literal("◆ " + line.text()), bodyW - 12).size();
+                h += n * 10 + 8 + 4;
+            }
+        }
+        for (QuestCatalog.ObjectiveLine line : q.objectives()) {
+            if (!line.active()) {
+                String prefix = line.done() ? "✔ " : "○ ";
+                h += this.font.split(Component.literal(prefix + line.text()), bodyW - 8).size() * 10 + 2;
+            }
+        }
+        h += 6;
+        if (q.hasBranchingEnding()) {
+            String endDesc = q.activeEnding() == 1
+                    ? "你挥剑护下了疯狂大鸟，并肩击溃暴怒村民，获赠「回旋舞的遗羽」。"
+                    : (q.activeEnding() == 2
+                    ? "你选择了袖手旁观，大鸟命丧案板，村民赠予你丰盛烤鸟晚宴谢礼。"
+                    : "在案板前的最终抉择，将永久改写这段支线的结局并铭刻于此。");
+            int n = this.font.split(Component.literal(endDesc), bodyW - 12).size();
+            h += 15 + n * 10 + 6 + 8;
+        }
+        h += 12; // ▍ 冒险手记
+        for (QuestCatalog.ChronicleEntry entry : q.chronicles()) {
+            h += 11;
+            h += this.font.split(Component.literal(entry.body()), bodyW - 8).size() * 10 + 6;
+        }
+        h += 13 + 22; // ▍ 任务奖励与关键物品
+        return h;
+    }
+
+    private void drawCornerBracket(GuiGraphics g, int x, int y, int dx, int dy) {
+        int len = 8;
+        int xEnd = x + dx * len;
+        int yEnd = y + dy * len;
+        g.fill(Math.min(x, xEnd), y, Math.max(x, xEnd) + 1, y + 1, COL_GOLD_BRIGHT);
+        g.fill(x, Math.min(y, yEnd), x + 1, Math.max(y, yEnd) + 1, COL_GOLD_BRIGHT);
+    }
+
+    private void drawScrollbar(GuiGraphics g, int x, int top, int viewH, int scroll, int maxScroll, int totalH) {
+        g.fill(x, top, x + 3, top + viewH, 0xFF1A1F2E);
+        int thumbH = Math.max(16, (int) ((viewH / (float) Math.max(1, totalH)) * viewH));
+        int thumbTravel = Math.max(1, viewH - thumbH);
+        int thumbY = top + (int) ((scroll / (float) Math.max(1, maxScroll)) * thumbTravel);
+        g.fill(x, thumbY, x + 3, thumbY + thumbH, COL_GOLD_DIM);
+    }
+
+    private void toggleTrackSelected() {
+        if (selectedQuestId != null && !selectedQuestId.isEmpty()) {
+            toggleTrackQuest(selectedQuestId);
+        }
+    }
+
+    private void toggleTrackQuest(String questId) {
+        String current = ClientQuestData.getSnapshot().trackedQuestId();
+        String next = questId.equals(current) ? "" : questId;
+        ClientQuestData.setTrackedQuestLocal(next);
+        ModNetwork.sendToServer(new TrackQuestPacket(next));
+    }
+
+    private void moveSelection(int dir) {
+        List<QuestCatalog.QuestView> visible = new ArrayList<>();
+        for (LeftRow row : renderedLeftRows) {
+            if (!row.isHeader && row.quest != null) visible.add(row.quest);
+        }
+        if (visible.isEmpty()) return;
+        int idx = 0;
+        for (int i = 0; i < visible.size(); i++) {
+            if (visible.get(i).id().equals(selectedQuestId)) {
+                idx = i;
+                break;
+            }
+        }
+        int nextIdx = Math.max(0, Math.min(visible.size() - 1, idx + dir));
+        selectedQuestId = visible.get(nextIdx).id();
+        rightScroll = 0;
+    }
+
+    private static List<QuestCatalog.QuestView> filterByCategory(List<QuestCatalog.QuestView> all, QuestCategory cat, boolean includeDone) {
+        List<QuestCatalog.QuestView> out = new ArrayList<>();
+        for (QuestCatalog.QuestView q : all) {
+            if (q.category() == cat && (includeDone || q.status() != QuestStatus.COMPLETED)) {
+                out.add(q);
+            }
+        }
+        return out;
+    }
+
+    private static List<QuestCatalog.QuestView> filterCompleted(List<QuestCatalog.QuestView> all) {
+        List<QuestCatalog.QuestView> out = new ArrayList<>();
+        for (QuestCatalog.QuestView q : all) {
+            if (q.status() == QuestStatus.COMPLETED) out.add(q);
+        }
+        return out;
+    }
+
+    private static QuestCatalog.QuestView findQuest(List<QuestCatalog.QuestView> all, String id) {
+        if (id == null) return null;
+        for (QuestCatalog.QuestView q : all) {
+            if (q.id().equals(id)) return q;
+        }
+        return null;
+    }
+
+    private static double clampScroll(double val, int max) {
+        if (val < 0) return 0;
+        if (val > max) return max;
+        return val;
+    }
+
+    private static boolean hit(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 }
