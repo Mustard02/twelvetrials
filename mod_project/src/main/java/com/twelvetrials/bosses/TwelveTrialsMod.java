@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses;
 
+import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.core.registries.Registries;
@@ -26,9 +27,13 @@ public class TwelveTrialsMod {
                     .title(Component.translatable("itemGroup.twelvetrials"))
                     .icon(() -> new ItemStack(ModItems.NETHER_STAR_REMNANT.get()))
                     .displayItems((params, output) -> {
+                        output.accept(ModItems.TRIAL_JOURNAL.get());
                         output.accept(ModItems.NETHER_STAR_REMNANT.get());
                         output.accept(ModItems.WAR_GOD_BELT.get());
                         output.accept(ModItems.CRAZY_BIRD_FEATHER.get());
+                        output.accept(ModItems.BLOODIED_FEATHER.get());
+                        output.accept(ModItems.BIRD_BLESSING_CHARM.get());
+                        output.accept(ModItems.VILLAGER_FEAST_BUNDLE.get());
                         output.accept(ModItems.THUNDER_SCALE_CORE.get());
                         output.accept(ModItems.NETHER_SOVEREIGN_SPAWN_EGG.get());
                         output.accept(ModItems.ILLAGER_KING_SPAWN_EGG.get());
@@ -43,6 +48,7 @@ public class TwelveTrialsMod {
     public TwelveTrialsMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         GeckoLib.initialize();
+        ModNetwork.register();
         ModEntities.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         CREATIVE_TABS.register(modEventBus);

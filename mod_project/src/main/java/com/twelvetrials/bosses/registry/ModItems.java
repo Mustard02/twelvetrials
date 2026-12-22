@@ -1,13 +1,28 @@
 package com.twelvetrials.bosses.registry;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.client.ClientScreenHelper;
+import com.twelvetrials.bosses.entity.CrazyBirdEntity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -117,5 +132,119 @@ public class ModItems {
     public static final RegistryObject<Item> THUNDER_SCALE_GUARDIAN_SPAWN_EGG = ITEMS.register(
             "thunder_scale_guardian_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.THUNDER_SCALE_GUARDIAN, 0x214D4C, 0x6EEFFF, new Item.Properties())
+    );
+
+    public static final RegistryObject<Item> BLOODIED_FEATHER = ITEMS.register(
+            "bloodied_feather",
+            () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)) {
+                @Override
+                public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                    ItemStack stack = player.getItemInHand(hand);
+                    if (!level.isClientSide && level instanceof ServerLevel sl) {
+                        Vec3 look = player.getLookAngle().multiply(1, 0, 1);
+                        Vec3 dir = look.lengthSqr() > 1e-4 ? look.normalize() : new Vec3(0, 0, 1);
+                        CrazyBirdEntity bird = ModEntities.CRAZY_BIRD.get().create(sl);
+                        if (bird != null) {
+                            bird.moveTo(player.getX() + dir.x * 10.0, player.getY() + 0.5, player.getZ() + dir.z * 10.0,
+                                    player.getYRot() + 180.0F, 0.0F);
+                            bird.setTarget(player);
+                            sl.addFreshEntity(bird);
+                            sl.playSound(null, bird.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 1.5F, 1.2F);
+                            if (!player.getAbilities().instabuild) {
+                                stack.shrink(1);
+                            }
+                        }
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.bloodied_feather.tooltip")
+                            .withStyle(ChatFormatting.RED));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> BIRD_BLESSING_CHARM = ITEMS.register(
+            "bird_blessing_charm",
+            () -> new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                    ItemStack stack = player.getItemInHand(hand);
+                    Vec3 look = player.getLookAngle().normalize();
+                    player.setDeltaMovement(look.x * 1.15, Math.max(0.65, look.y * 0.9 + 0.45), look.z * 1.15);
+                    player.hurtMarked = true;
+                    player.fallDistance = 0.0F;
+                    if (!level.isClientSide && level instanceof ServerLevel sl) {
+                        player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 80, 0));
+                        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 1));
+                        player.getCooldowns().addCooldown(this, 120);
+                        sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5, player.getZ(), 16, 0.5, 0.3, 0.5, 0.08);
+                        sl.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.5, 0.4, 0.5, 0.05);
+                        sl.playSound(null, player.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.0F, 1.55F);
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.bird_blessing_charm.tooltip")
+                            .withStyle(ChatFormatting.AQUA));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> VILLAGER_FEAST_BUNDLE = ITEMS.register(
+            "villager_feast_bundle",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)) {
+                @Override
+                public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                    ItemStack stack = player.getItemInHand(hand);
+                    if (!level.isClientSide) {
+                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.COOKED_CHICKEN, 24));
+                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.COOKED_BEEF, 16));
+                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.BREAD, 16));
+                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.EMERALD, 12));
+                        player.getInventory().placeItemBackInInventory(new ItemStack(Items.GOLDEN_APPLE, 2));
+                        level.playSound(null, player.blockPosition(), SoundEvents.BUNDLE_DROP_CONTENTS, SoundSource.PLAYERS, 1.2F, 1.0F);
+                        if (!player.getAbilities().instabuild) {
+                            stack.shrink(1);
+                        }
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.villager_feast_bundle.tooltip")
+                            .withStyle(ChatFormatting.GREEN));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> TRIAL_JOURNAL = ITEMS.register(
+            "trial_journal",
+            () -> new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.RARE)) {
+                @Override
+                public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                    ItemStack stack = player.getItemInHand(hand);
+                    if (level.isClientSide) {
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientScreenHelper::openTrialJournal);
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.trial_journal.tooltip")
+                            .withStyle(ChatFormatting.GOLD));
+                }
+            }
     );
 }

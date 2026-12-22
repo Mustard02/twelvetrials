@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_axe"
+    },
+    "title": {
+      "text": "5. 案板求救：最后的抉择"
+    },
+    "description": {
+      "text": "村民兴奋地把大鸟架上案板准备大快朵颐！大鸟向你发出求救：攻击围观村民可救下大鸟，右键大鸟或等20秒则袖手旁观。"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/step4_confession"
+}

@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "twelvetrials:bloodied_feather"
+    },
+    "title": {
+      "text": "2. 搜集线索：沾血的飞羽"
+    },
+    "description": {
+      "text": "顺着羽毛、排泄物与蛋壳，你发现了鸟妹留下的「沾血的飞羽」。在空地右键使用它引出疯狂大鸟！"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/step1_village"
+}

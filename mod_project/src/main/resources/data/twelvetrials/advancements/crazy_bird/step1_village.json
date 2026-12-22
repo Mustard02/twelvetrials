@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:cauldron"
+    },
+    "title": {
+      "text": "1. 到达村庄：鸡飞狗跳"
+    },
+    "description": {
+      "text": "村民反馈农人锅里被丢了鸟排泄物、庄稼被毁、鸡圈被拆。去右键调查旁边的炼药锅并收集羽毛/鸡蛋/小麦线索！"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/root"
+}

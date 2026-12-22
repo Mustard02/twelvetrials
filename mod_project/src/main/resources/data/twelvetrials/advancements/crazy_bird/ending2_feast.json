@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "twelvetrials:villager_feast_bundle"
+    },
+    "title": {
+      "text": "结局二：村庄的丰盛晚宴"
+    },
+    "description": {
+      "text": "你选择了袖手旁观。大鸟死在了案板上，欢呼的村民赠予你「村民的丰盛谢礼」与烤鸡肉、绿宝石。"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/step5_chopping_block"
+}

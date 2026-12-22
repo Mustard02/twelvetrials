@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "twelvetrials:crazy_bird_feather"
+    },
+    "title": {
+      "text": "第二试炼：疯狂大鸟"
+    },
+    "description": {
+      "text": "【任务日志】右键任意村民听取村庄捣乱投诉，开启疯狂大鸟双结局故事线！"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png"
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

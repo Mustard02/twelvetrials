@@ -1,0 +1,401 @@
+{
+ "radius": 1,
+ "points": [
+  {
+   "id": "柱槽东南内折",
+   "at": [
+    1,
+    69,
+    -166
+   ],
+   "block": "sandstone_wall",
+   "properties": {
+    "east": "none",
+    "north": "tall",
+    "south": "none",
+    "up": "false",
+    "waterlogged": "false",
+    "west": "tall"
+   }
+  },
+  {
+   "id": "柱槽西南内折",
+   "at": [
+    -1,
+    69,
+    -166
+   ],
+   "block": "sandstone_wall",
+   "properties": {
+    "east": "tall",
+    "north": "tall",
+    "south": "none",
+    "up": "false",
+    "waterlogged": "false",
+    "west": "none"
+   }
+  },
+  {
+   "id": "柱槽东北内折",
+   "at": [
+    1,
+    69,
+    -168
+   ],
+   "block": "sandstone_wall",
+   "properties": {
+    "east": "none",
+    "north": "none",
+    "south": "tall",
+    "up": "false",
+    "waterlogged": "false",
+    "west": "tall"
+   }
+  },
+  {
+   "id": "柱槽西北内折",
+   "at": [
+    -1,
+    69,
+    -168
+   ],
+   "block": "sandstone_wall",
+   "properties": {
+    "east": "tall",
+    "north": "none",
+    "south": "tall",
+    "up": "false",
+    "waterlogged": "false",
+    "west": "none"
+   }
+  },
+  {
+   "id": "薄倒角",
+   "at": [
+    -2,
+    66,
+    -165
+   ],
+   "block": "smooth_sandstone_stairs",
+   "properties": {
+    "facing": "east",
+    "half": "bottom",
+    "shape": "outer_left",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "柱头铜箔色底",
+   "at": [
+    0,
+    79,
+    -165
+   ],
+   "block": "birch_trapdoor",
+   "properties": {
+    "facing": "south",
+    "half": "bottom",
+    "open": "true",
+    "powered": "false",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "柱头叶片",
+   "at": [
+    -1,
+    79,
+    -165
+   ],
+   "block": "dead_horn_coral_wall_fan",
+   "properties": {
+    "facing": "south",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "柱头卷束",
+   "at": [
+    -2,
+    79,
+    -165
+   ],
+   "block": "sandstone_wall",
+   "properties": {
+    "east": "tall",
+    "north": "tall",
+    "south": "none",
+    "up": "true",
+    "waterlogged": "false",
+    "west": "none"
+   }
+  },
+  {
+   "id": "柱头木钉",
+   "at": [
+    2,
+    80,
+    -164
+   ],
+   "block": "oak_button",
+   "properties": {
+    "face": "wall",
+    "facing": "south",
+    "powered": "false"
+   }
+  },
+  {
+   "id": "上沿齿",
+   "at": [
+    0,
+    84,
+    -163
+   ],
+   "block": "quartz_stairs",
+   "properties": {
+    "facing": "north",
+    "half": "top",
+    "shape": "straight",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "上沿薄片",
+   "at": [
+    1,
+    84,
+    -163
+   ],
+   "block": "smooth_quartz_slab",
+   "properties": {
+    "type": "top",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "竖向铅条",
+   "at": [
+    0,
+    72,
+    -404
+   ],
+   "block": "black_stained_glass_pane",
+   "properties": {
+    "east": "false",
+    "north": "true",
+    "south": "false",
+    "waterlogged": "false",
+    "west": "false"
+   }
+  },
+  {
+   "id": "转角铅条",
+   "at": [
+    1,
+    77,
+    -404
+   ],
+   "block": "black_stained_glass_pane",
+   "properties": {
+    "east": "true",
+    "north": "true",
+    "south": "false",
+    "waterlogged": "false",
+    "west": "true"
+   }
+  },
+  {
+   "id": "背面伸臂",
+   "at": [
+    49,
+    72,
+    -405
+   ],
+   "block": "iron_bars",
+   "properties": {
+    "east": "false",
+    "north": "false",
+    "south": "true",
+    "waterlogged": "false",
+    "west": "false"
+   }
+  },
+  {
+   "id": "铜饰正片",
+   "at": [
+    49,
+    72,
+    -404
+   ],
+   "block": "waxed_copper_trapdoor",
+   "properties": {
+    "facing": "south",
+    "half": "bottom",
+    "open": "true",
+    "powered": "false",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "素直单栏",
+   "at": [
+    51,
+    67,
+    -405
+   ],
+   "block": "iron_bars",
+   "properties": {
+    "east": "false",
+    "north": "false",
+    "south": "false",
+    "waterlogged": "false",
+    "west": "false"
+   }
+  },
+  {
+   "id": "插花段",
+   "at": [
+    55,
+    72,
+    -405
+   ],
+   "block": "dark_oak_fence_gate",
+   "properties": {
+    "facing": "north",
+    "in_wall": "true",
+    "open": "false",
+    "powered": "false"
+   }
+  },
+  {
+   "id": "侧框收头",
+   "at": [
+    56,
+    72,
+    -405
+   ],
+   "block": "iron_bars",
+   "properties": {
+    "east": "true",
+    "north": "false",
+    "south": "false",
+    "waterlogged": "false",
+    "west": "true"
+   }
+  },
+  {
+   "id": "锁档接点",
+   "at": [
+    52,
+    69,
+    -405
+   ],
+   "block": "polished_blackstone_brick_wall",
+   "properties": {
+    "east": "tall",
+    "north": "none",
+    "south": "tall",
+    "up": "true",
+    "waterlogged": "false",
+    "west": "tall"
+   }
+  },
+  {
+   "id": "夹件",
+   "at": [
+    52,
+    70,
+    -404
+   ],
+   "block": "lever",
+   "properties": {
+    "face": "wall",
+    "facing": "south",
+    "powered": "false"
+   }
+  },
+  {
+   "id": "门顶叶饰",
+   "at": [
+    52,
+    76,
+    -404
+   ],
+   "block": "dead_horn_coral_wall_fan",
+   "properties": {
+    "facing": "south",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "柱端尖头",
+   "at": [
+    52,
+    77,
+    -405
+   ],
+   "block": "lightning_rod",
+   "properties": {
+    "facing": "up",
+    "powered": "false",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "装饰框贴片",
+   "at": [
+    -41,
+    71,
+    -403
+   ],
+   "block": "waxed_oxidized_copper_trapdoor",
+   "properties": {
+    "facing": "south",
+    "half": "bottom",
+    "open": "true",
+    "powered": "false",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "短垂链",
+   "at": [
+    -41,
+    69,
+    -404
+   ],
+   "block": "chain",
+   "properties": {
+    "axis": "y",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "下挂灯",
+   "at": [
+    -41,
+    68,
+    -404
+   ],
+   "block": "lantern",
+   "properties": {
+    "hanging": "true",
+    "waterlogged": "false"
+   }
+  },
+  {
+   "id": "宫格卷钩",
+   "at": [
+    -42,
+    71,
+    -404
+   ],
+   "block": "lever",
+   "properties": {
+    "face": "wall",
+    "facing": "south",
+    "powered": "false"
+   }
+  }
+ ]
+}

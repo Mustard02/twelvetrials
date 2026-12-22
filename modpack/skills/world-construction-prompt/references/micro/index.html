@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>造境 · 微型装饰样板</title>
+<style>
+*{box-sizing:border-box}body{background:#161b1c;color:#f3ecd8;margin:0;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1120px,94vw,122vh);margin:3vh auto}
+header,footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+header,footer{justify-content:space-between}
+h1{margin:0;font-size:clamp(22px,3vw,31px);letter-spacing:.04em}
+small,footer{font-size:13px;color:#acbebb}
+nav{margin:15px 0}
+button,a{font:inherit;text-decoration:none;color:#c0d2cd;background:#253032;padding:5px 12px;border:1px solid #3a4746;border-radius:5px;cursor:pointer}
+button{font-size:14px}
+button[aria-pressed=true]{color:#132220;background:#9fd4bd;border-color:#9fd4bd}
+button:hover,a:hover{border-color:#eacf96}
+figure{margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#253032;--at:50%}
+img{width:100%;height:100%;inset:0;position:absolute}
+#left{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+figure span{position:absolute;top:10px;background:#10191dea;padding:3px 11px;border-radius:4px;font-size:14px}
+#before{left:10px}#after{right:10px}
+#rail{position:absolute;left:var(--at);top:0;height:100%;width:2px;background:#ffebba;transform:translateX(-50%)}
+#rail:after{content:"◀  ▶";position:absolute;top:50%;transform:translate(-50%,-50%);background:#ffebba;color:#20292b;font:bold 13px/34px system-ui;white-space:pre;padding:0 8px;border-radius:20px}
+input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:ew-resize}
+figure:focus-within{outline:2px solid #ffd78e;outline-offset:3px}
+p{margin:.8em 0}a{padding:3px 8px}
+</style>
+<main>
+<header><h1>造境 · 微型装饰样板</h1><small>JAVA 1.21.1　/　原版实机　/　13 张</small></header>
+<nav aria-label="选择样板"></nav>
+<figure>
+<img id="right" alt=""><img id="left" alt="">
+<span id="before"></span><span id="after"></span><div id="rail"></div>
+<input type="range" min="0" max="100" value="50" aria-label="左图显示比例">
+</figure>
+<p aria-live="polite"></p>
+<footer><small id="tip">拖动分界线，或聚焦画面后按左右键。按 Home / End 查看单张。</small><div id="links"></div></footer>
+</main>
+<script>
+const samples=[
+ ['店面加装','shop-base','空架','shop','精简后','看铜檐下的梁钉、窗边的花盆和门口的双灯。让红毯通向书架，门洞中央留空。'],
+ ['店面删减','shop-busy','初稿','shop','精简后','把分界线移到左窗。撤掉两侧大板和台面中间的小件，观察窗后的书架露出多少。'],
+ ['柜台','counter-busy','初稿','counter','精简后','左盆上方是拉杆，右盆上方是绊线钩。两种水嘴尺度不同，操作台留出整段空面。'],
+ ['中式格窗','lattice','亮背衬','lattice-wood','木背衬','窗格形状相同。对比窗内的明度，看看视线先落在窗格还是檐下灯笼上。'],
+ ['珊瑚选样','fans','五种失活珊瑚','','','从左到右为管、脑、气泡、火、鹿角。由上到下看两种背板、地扇和实心块。'],
+ ['石墙正面','ruin','裂砖与枯枝','','','沿墙脚往上看。裂纹石砖给出裂缝，墙扇和地扇把积土处的枯枝连成一簇。'],
+ ['石墙侧面','ruin-side','贴墙观察','','','切到侧面就能看见墙扇伸出的厚度。只需要薄裂纹时，留下砖面本身即可。'],
+ ['池岸','pond','睡莲与香蒲','','','含水红树根托起粉色脑珊瑚扇。对照岸边三种穗形，注意近水处露出的根块。'],
+ ['藏水墙','water-wall','四色选样','','','楼梯背槽封水，外侧墙扇保持鲜艳。四色并排用来选色，成品可只留一种。'],
+ ['维修间','workshop','挂钩与阀柄','','','左侧看墙钩与抽屉，右侧看铜管和两个角度的拉杆。拉杆会通电，装饰前先检查邻件。']
+];
+const get=s=>document.querySelector(s),slider=get('input'),frame=get('figure');
+function slide(){frame.style.setProperty('--at',slider.value+'%')}
+function show(i){
+ const [name,a,al,b,bl,note]=samples[i];
+ document.querySelectorAll('button').forEach((el,k)=>el.setAttribute('aria-pressed',k===i));
+ for(const sel of ['#right','#rail','#after','input','#tip'])get(sel).hidden=!b;
+ get('#left').src=a+'.png';get('#left').alt=name+' '+al;
+ if(b){get('#right').src=b+'.png';get('#right').alt=name+' '+bl}
+ get('#before').textContent=al;get('#after').textContent=bl;get('p').textContent=note;
+ slider.value=b?50:100;slide();
+ get('#links').replaceChildren();
+ for(const [file,label] of [[a,al],[b,bl]])if(file){
+ const link=document.createElement('a');link.href=file+'.png';link.textContent=label+'原图';link.target='_blank';link.rel='noopener';get('#links').append(link,' ')}
+}
+slider.addEventListener('input',slide);
+samples.forEach(([name],i)=>{const el=document.createElement('button');el.textContent=name;el.onclick=()=>show(i);get('nav').append(el)});
+show(0);
+</script>
+</html>

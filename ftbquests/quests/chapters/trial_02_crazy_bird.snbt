@@ -1,0 +1,298 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: "rsquare"
+	filename: "trial_02_crazy_bird"
+	group: "1200000000000001"
+	icon: "twelvetrials:crazy_bird_feather"
+	id: "2000000000000002"
+	order_index: 1
+	quest_links: [ ]
+	quests: [
+		{
+			description: [
+				"你受龙娘委托来到山脚下的村庄，村民们正围在村口焦头烂额地抱怨着："
+				""
+				"「最近村里老是有个怪东西在捣乱！」"
+				"「农人的锅里莫名其妙被丢了排泄物，地里的庄稼被啄得稀烂，连鸡圈都被拆散了！」"
+				""
+				"去村子四处转转，搜集村民反馈与现场留下的痕迹吧。"
+			]
+			icon: "minecraft:cauldron"
+			id: "2000000000000101"
+			rewards: [
+				{
+					id: "2000000000000201"
+					type: "xp"
+					xp: 50
+				}
+			]
+			shape: "gear"
+			size: 1.2d
+			subtitle: "Step 1 · 锅里的排泄物、被毁庄稼、拆散的鸡圈"
+			tasks: [
+				{
+					id: "2000000000000301"
+					title: "听取村民反馈并调查村庄现场"
+					type: "checkmark"
+				}
+			]
+			title: "1. 到达村庄：鸡飞狗跳的惨状"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000101"]
+			description: [
+				"顺着村外散落的羽毛、白色排泄物与碎蛋壳，你一路追踪进了村庄旁的大山林地。"
+				""
+				"在林中空地上，你发现了一颗沾血的石子，以及一根染红的飞羽……"
+				"领取 &c「沾血的飞羽」&r 并右键使用，即可引出隐藏在山林中的疯狂大鸟！"
+			]
+			icon: "twelvetrials:bloodied_feather"
+			id: "2000000000000102"
+			rewards: [
+				{
+					id: "2000000000000202"
+					item: "twelvetrials:bloodied_feather"
+					type: "item"
+				}
+				{
+					id: "2000000000000203"
+					item: "minecraft:shield"
+					type: "item"
+				}
+				{
+					id: "2000000000000204"
+					type: "xp"
+					xp: 100
+				}
+			]
+			subtitle: "Step 2 · 循着羽毛、排泄物与蛋壳追踪"
+			tasks: [
+				{
+					count: 8L
+					id: "2000000000000302"
+					item: "minecraft:feather"
+					type: "item"
+				}
+				{
+					count: 4L
+					id: "2000000000000303"
+					item: "minecraft:egg"
+					type: "item"
+				}
+				{
+					count: 8L
+					id: "2000000000000304"
+					item: "minecraft:wheat_seeds"
+					type: "item"
+				}
+			]
+			title: "2. 搜集线索：林中沾血的飞羽"
+			x: 2.5d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000102"]
+			description: [
+				"你举起 &c沾血的飞羽&r（右键召唤），疯狂大鸟从天而降！"
+				""
+				"面对你的质问，大鸟发出悲愤的独白："
+				"它本是山中一只快乐小鸟，啄野果、喝露水，每日向钟情的鸟妹高歌起舞（独创&b轻灵回旋舞&r）；直到村民上山用弹弓打伤了鸟妹，把她带回村子当了晚饭……"
+				"从此它沉溺悲伤与愤怒，就连曾经表达爱意的舞蹈，也变成了充满绝望的&6「大鸟转转转」&r！"
+				""
+				"&7提示：注意 10 秒内敲碎狂蛋、转身喷射横向跑、冲锋举盾撞晕、飞天停顿 1 秒躲红圈、被求偶别停步、近战打断啄米回血。"
+			]
+			icon: "twelvetrials:crazy_bird_spawn_egg"
+			id: "2000000000000103"
+			rewards: [
+				{
+					id: "2000000000000205"
+					item: "minecraft:water_bucket"
+					type: "item"
+				}
+				{
+					count: 2
+					id: "2000000000000206"
+					item: "minecraft:golden_apple"
+					type: "item"
+				}
+			]
+			shape: "octagon"
+			size: 1.4d
+			subtitle: "Step 3 · 玩家的质问与大鸟的独白"
+			tasks: [
+				{
+					consume_items: false
+					id: "2000000000000305"
+					item: "twelvetrials:bloodied_feather"
+					type: "item"
+				}
+			]
+			title: "3. 与大鸟对峙：绝望的回旋舞"
+			x: 5.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000103"]
+			description: [
+				"激战之后，疯狂大鸟终于力竭倒地。"
+				""
+				"濒死之际，它眼中的癫狂渐渐褪去，回忆起曾经在山里啄野果、喝露水、无忧无虑唱歌跳舞的快乐时光，为自己迁怒整个村庄的所作所为深深忏悔……"
+			]
+			icon: "minecraft:feather"
+			id: "2000000000000104"
+			rewards: [
+				{
+					id: "2000000000000207"
+					type: "xp"
+					xp: 150
+				}
+			]
+			subtitle: "Step 4 · 濒死倒地，回忆昔日快乐时光"
+			tasks: [
+				{
+					id: "2000000000000306"
+					title: "见证大鸟的忏悔"
+					type: "checkmark"
+				}
+			]
+			title: "4. 大鸟的忏悔"
+			x: 7.5d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000104"]
+			description: [
+				"得知捣乱的疯鸟倒下，兴奋的村民们蜂拥而来，围住大鸟的身躯，摩拳擦掌准备把它搬上案板，今晚全村大快朵颐烤大鸟！"
+			]
+			icon: "minecraft:iron_axe"
+			id: "2000000000000105"
+			rewards: [
+				{
+					id: "2000000000000208"
+					type: "xp"
+					xp: 50
+				}
+			]
+			subtitle: "Step 5 · 村民围拢，准备大快朵颐"
+			tasks: [
+				{
+					id: "2000000000000307"
+					title: "目睹村民将大鸟架上案板"
+					type: "checkmark"
+				}
+			]
+			title: "5. 回报村民：案板上的大鸟"
+			x: 10.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000105"]
+			description: [
+				"原来大鸟还没有死！"
+				""
+				"在案板上，大鸟用尽最后力气望向你发出求救："
+				"「救……救救我！！我还不想死在案板上……冒险者，求求你……」"
+				""
+				"&a▶ 选择结局一（救下大鸟）&r：在游戏中直接&a攻击任意一名「围观的村民」&r，大鸟将满血复活化为友军，与你并肩杀光暴怒村民！"
+				"&c▶ 选择结局二（袖手旁观）&r：&c右键点击案板上的大鸟&r（或等待 20 秒不动手），任由村民处决大鸟并领取村民谢礼。"
+			]
+			icon: "twelvetrials:crazy_bird_feather"
+			id: "2000000000000106"
+			shape: "diamond"
+			size: 1.3d
+			subtitle: "Step 6 · 命运抉择：救鸟，还是交给村民？"
+			tasks: [
+				{
+					consume_items: false
+					id: "2000000000000308"
+					item: "twelvetrials:crazy_bird_feather"
+					type: "item"
+				}
+			]
+			title: "6. 大鸟的求救：最后的抉择"
+			x: 12.5d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2000000000000106"]
+			description: [
+				"你挥剑拦下了屠刀！围观村民暴怒拔斧扑来，而疯狂大鸟挣脱束缚，化作最可靠的友军，施展大鸟转转转与你并肩清光了所有暴怒村民。"
+				""
+				"尘埃落定，大鸟向你深深鞠躬致谢，赠予你它珍藏的秘宝 &b「回旋舞的遗羽」&r（右键发动轻灵回旋跃迁），随后展开双翼飞向远方的天空……"
+			]
+			icon: "twelvetrials:bird_blessing_charm"
+			id: "2000000000000107"
+			optional: true
+			rewards: [
+				{
+					id: "2000000000000209"
+					type: "xp"
+					xp: 600
+				}
+				{
+					count: 4
+					id: "2000000000000210"
+					item: "minecraft:diamond"
+					type: "item"
+				}
+			]
+			shape: "hexagon"
+			size: 1.35d
+			subtitle: "结局一 · 救下大鸟，联手复仇"
+			tasks: [
+				{
+					consume_items: false
+					id: "2000000000000309"
+					item: "twelvetrials:bird_blessing_charm"
+					type: "item"
+				}
+			]
+			title: "7. 结局一：重获自由的回旋舞"
+			x: 15.5d
+			y: -1.5d
+		}
+		{
+			dependencies: ["2000000000000106"]
+			description: [
+				"你选择了袖手旁观。"
+				""
+				"大鸟在悲鸣中倒在了案板上。欢欣鼓舞的村民们为你献上了丰盛的谢礼——&a「村民的丰盛谢礼」&r（烤鸡肉、熟牛肉、面包、绿宝石与金苹果）。"
+				""
+				"山林重归寂静，只是再也听不到那只快乐小鸟的歌声了……"
+			]
+			icon: "twelvetrials:villager_feast_bundle"
+			id: "2000000000000108"
+			optional: true
+			rewards: [
+				{
+					id: "2000000000000211"
+					type: "xp"
+					xp: 450
+				}
+				{
+					count: 16
+					id: "2000000000000212"
+					item: "minecraft:cooked_chicken"
+					type: "item"
+				}
+			]
+			shape: "hexagon"
+			size: 1.35d
+			subtitle: "结局二 · 大鸟死去，村民的馈赠"
+			tasks: [
+				{
+					consume_items: false
+					id: "2000000000000310"
+					item: "twelvetrials:villager_feast_bundle"
+					type: "item"
+				}
+			]
+			title: "8. 结局二：村庄的丰盛晚宴"
+			x: 15.5d
+			y: 1.5d
+		}
+	]
+	title: "第二试炼：疯狂大鸟"
+}

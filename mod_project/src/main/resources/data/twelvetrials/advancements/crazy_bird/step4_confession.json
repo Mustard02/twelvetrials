@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:feather"
+    },
+    "title": {
+      "text": "4. 大鸟的忏悔"
+    },
+    "description": {
+      "text": "力竭倒地的大鸟回忆起曾经啄野果、喝露水、高歌起舞的快乐生活，后悔自己迁怒村庄的所作所为。"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/step3_confront"
+}

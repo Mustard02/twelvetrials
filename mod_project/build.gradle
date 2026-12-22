@@ -77,6 +77,13 @@ repositories {
             includeGroup('software.bernie.geckolib')
         }
     }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup('maven.modrinth')
+        }
+    }
 }
 
 dependencies {
@@ -84,6 +91,8 @@ dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:$minecraft_version-$forge_version")
     // GeckoLib 4 for animated custom boss models (1.20.1 Forge)
     implementation renamer.dependency('software.bernie.geckolib:geckolib-forge-1.20.1:4.8.6')
+    // CustomNPCs-Unofficial (1.20.1 Forge) — standalone NPC / Dialogue / Quest mod loaded at runtime
+    runtimeOnly renamer.dependency('maven.modrinth:customnpcs-unofficial:1.20.1.20260227')
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

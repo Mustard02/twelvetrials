@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "twelvetrials:bird_blessing_charm"
+    },
+    "title": {
+      "text": "结局一：重获自由的回旋舞"
+    },
+    "description": {
+      "text": "你攻击村民救下了大鸟！大鸟化为友军与你杀光暴怒村民，赠予秘宝「回旋舞的遗羽」后展翅飞向天空。"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "story_trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "twelvetrials:crazy_bird/step5_chopping_block"
+}
