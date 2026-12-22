@@ -53,6 +53,7 @@
 
 ```text
 .
+├── .agents/skills/mc-vivid-art-skill/ # 内置 ComfyUI 明亮生图 & 材质烘焙 Agent Skill
 ├── releases/twelvetrials-0.6.1.jar   # 可直接放入 MC 1.20.1 Forge mods 的成品包
 ├── previews/                         # Boss/NPC 四视角预览图与高清贴图图集
 │   └── textures/                     # 512×512 贴图与 Glowmask 副本
@@ -74,6 +75,10 @@
    - `/summon twelvetrials:illager_king ~ ~ ~`
    - `/summon twelvetrials:crazy_bird ~ ~ ~`
    - `/summon twelvetrials:thunder_scale_guardian ~ ~2 ~`
+
+## 内置生图与审美提示词 Skill（`.agents/skills/mc-vivid-art-skill/`）
+
+本仓库已内置标准 Antigravity / Agent Skill：**[`mc-vivid-art-skill`](.agents/skills/mc-vivid-art-skill/SKILL.md)**，打包了本地 ComfyUI 生图工具链（`comfy_draw.py` / `make_sheet.py` / `remap_material.py`）、`comfyui-mcp` 双引擎指引、高净度非灰暗审美档案与 10 套已验证无缝单材质提示词手册。克隆仓库后，Antigravity 会自动发现并加载该 Skill。
 
 ## 本地构建
 
