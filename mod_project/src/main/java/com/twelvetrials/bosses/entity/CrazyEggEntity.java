@@ -46,6 +46,15 @@ public class CrazyEggEntity extends Mob implements GeoEntity {
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private int ticksRemaining = HATCH_TICKS;
+    private boolean allyMode = false;
+
+    public boolean isAllyMode() {
+        return this.allyMode;
+    }
+
+    public void setAllyMode(boolean allyMode) {
+        this.allyMode = allyMode;
+    }
 
     public CrazyEggEntity(EntityType<? extends Mob> type, Level level) {
         super(type, level);
@@ -122,6 +131,7 @@ public class CrazyEggEntity extends Mob implements GeoEntity {
             if (nearby.size() < MAX_NEARBY_CHICKS) {
                 CrazyChickEntity chick = ModEntities.CRAZY_CHICK.get().create(sl);
                 if (chick != null) {
+                    chick.setAllyMode(this.allyMode);
                     chick.moveTo(this.getX(), this.getY() + 0.1, this.getZ(), this.random.nextFloat() * 360.0F, 0.0F);
                     chick.setDeltaMovement(0, 0.32, 0);
                     sl.addFreshEntity(chick);
@@ -145,6 +155,7 @@ public class CrazyEggEntity extends Mob implements GeoEntity {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("TicksRemaining", this.ticksRemaining);
+        tag.putBoolean("AllyMode", this.allyMode);
     }
 
     @Override
@@ -153,6 +164,7 @@ public class CrazyEggEntity extends Mob implements GeoEntity {
         if (tag.contains("TicksRemaining")) {
             this.ticksRemaining = tag.getInt("TicksRemaining");
         }
+        this.allyMode = tag.getBoolean("AllyMode");
     }
 
     @Override

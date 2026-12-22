@@ -57,6 +57,9 @@ public class ModCommands {
                             CompoundTag data = player.getPersistentData();
                             data.putInt(CrazyBirdStoryEvents.NBT_BIRD_STORY_STAGE, 0);
                             data.putBoolean(CrazyBirdStoryEvents.NBT_INSPECTED_POT, false);
+                            data.putBoolean(CrazyBirdStoryEvents.NBT_TALKED_LI, false);
+                            data.putBoolean(CrazyBirdStoryEvents.NBT_TALKED_ZHAO, false);
+                            data.putBoolean(CrazyBirdStoryEvents.NBT_TALKED_WANG, false);
                             data.putInt(CrazyBirdStoryEvents.NBT_BIRD_ENDING, 0);
                             data.putBoolean(CrazyBirdStoryEvents.NBT_ENDING1_UNLOCKED, false);
                             data.putBoolean(CrazyBirdStoryEvents.NBT_ENDING2_UNLOCKED, false);

@@ -1,9 +1,11 @@
 package com.twelvetrials.bosses.entity;
 
 import com.twelvetrials.bosses.event.CrazyBirdStoryEvents;
+import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -44,6 +46,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -107,22 +111,24 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
 
     private static final EntityDataAccessor<Integer> DATA_ACTION_STATE =
             SynchedEntityData.defineId(CrazyBirdEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_PHASE2 =
+            SynchedEntityData.defineId(CrazyBirdEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             this.getDisplayName(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
 
     private int actionTimer = 0;
-    private int actionCooldown = 30;
-    private int eggCooldown = 45;
-    private int sprayCooldown = 65;
-    private int screechCooldown = 110;
-    private int wingCooldown = 70;
-    private int chargeCooldown = 95;
-    private int whirlwindCooldown = 50;
-    private int skySlamCooldown = 75;
-    private int courtshipCooldown = 40;
-    private int peckHealCooldown = 100;
+    private int actionCooldown = 130;
+    private int eggCooldown = 90;
+    private int sprayCooldown = 110;
+    private int screechCooldown = 150;
+    private int wingCooldown = 120;
+    private int chargeCooldown = 140;
+    private int whirlwindCooldown = 110;
+    private int skySlamCooldown = 130;
+    private int courtshipCooldown = 100;
+    private int peckHealCooldown = 80;
     private int ticksSinceMeleeHit = 0;
 
     private float sprayAimYaw = 0.0F;
@@ -142,6 +148,8 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     private boolean allyMode = false;
     private int allyVictoryDelay = -1;
     private final List<UUID> storyVillagerUuids = new ArrayList<>();
+    private BlockPos storyCampfirePos = null;
+    private BlockState storyCampfirePrevState = null;
 
     public CrazyBirdEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -154,7 +162,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 360.0)
                 .add(Attributes.ARMOR, 8.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.34)
+                .add(Attributes.MOVEMENT_SPEED, 0.26)
                 .add(Attributes.ATTACK_DAMAGE, 9.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.75)
                 .add(Attributes.FOLLOW_RANGE, 48.0);
@@ -164,6 +172,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_ACTION_STATE, STATE_IDLE);
+        this.entityData.define(DATA_PHASE2, false);
     }
 
     public int getActionState() {
@@ -175,7 +184,11 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     }
 
     public boolean isPhase2() {
-        return this.getHealth() <= this.getMaxHealth() * 0.5F;
+        return this.entityData.get(DATA_PHASE2) || this.phase2Announced || this.getHealth() <= this.getMaxHealth() * 0.5F;
+    }
+
+    public boolean isAllyMode() {
+        return this.allyMode;
     }
 
     @Override
@@ -242,10 +255,10 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             if (this.getActionState() == STATE_PECK_HEAL) {
                 this.setActionState(STATE_IDLE);
                 this.actionTimer = 0;
-                this.actionCooldown = 25;
-                this.peckHealCooldown = 180;
+                this.actionCooldown = 50;
+                this.peckHealCooldown = 130;
                 this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.4F);
-                broadcastSkillShout("咳咳咳！呛着了！！！", "呸呸呸！连俺缅怀青春吃口土的功夫都不给吗？！好不容易咽下去的野果全呛出来了！（回血已被近战打断！）", ChatFormatting.RED);
+                broadcastSkillShout("咳咳咳！呛着了！！！", "呸呸呸！连俺缅怀青春吃口土的功夫都不给吗？！好不容易咽下去的野果全呛出来了！", ChatFormatting.RED);
             }
         }
         return hit;
@@ -263,6 +276,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     @Override
     public void die(DamageSource source) {
         this.setNoGravity(false);
+        clearSummonedMinions();
         super.die(source);
     }
 
@@ -281,14 +295,36 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         super.customServerAiStep();
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
 
-        if (isPhase2() && !phase2Announced) {
+        int state = this.getActionState();
+
+        if (!this.allyMode && !this.storyResolved && isPhase2() && !phase2Announced) {
             phase2Announced = true;
-            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-            this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.4F, 1.55F);
-            broadcastSkillShout("皇冠觉醒·彻底发疯模式！！！", "沾血的石子！散落的飞羽！连她最嫌弃俺戴歪的破皇冠都在发抖——既然纯爱感动不了你们，就见识一下失恋大鸟的终极发疯吧！！（全技能加速、冲锋二连折返）", ChatFormatting.RED);
-            if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 3.2, this.getZ(), 18, 1.2, 0.8, 1.2, 0.05);
+            this.entityData.set(DATA_PHASE2, true);
+            this.actionCooldown = Math.min(this.actionCooldown, 20);
+            if (state != STATE_DEFEATED && state != STATE_CHOPPING_BLOCK) {
+                this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+                this.bossEvent.setName(Component.literal("疯狂大鸟 · 狂暴"));
             }
+            this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 1.4F, 1.55F);
+            broadcastSkillShout("皇冠觉醒·彻底发疯模式！！！", "沾血的石子！散落的飞羽！连她最嫌弃俺戴歪的破皇冠都在发抖——既然纯爱感动不了你们，就见识一下失恋大鸟的终极发疯吧！！", ChatFormatting.RED);
+            if (this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 3.2, this.getZ(), 24, 1.4, 0.9, 1.4, 0.06);
+                sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 2.0, this.getZ(), 28, 1.4, 1.0, 1.4, 0.08);
+                for (int i = 0; i < 20; i++) {
+                    double a = (i / 20.0) * Math.PI * 2.0;
+                    sl.sendParticles(ParticleTypes.CLOUD,
+                            this.getX() + Math.cos(a) * 2.6, this.getY() + 0.6, this.getZ() + Math.sin(a) * 2.6,
+                            2, 0.15, 0.1, 0.15, 0.08);
+                }
+            }
+        }
+
+        // 二阶段常驻狂暴火焰/怒气光环
+        if (this.phase2Announced && !this.allyMode && !this.storyResolved
+                && state != STATE_DEFEATED && state != STATE_CHOPPING_BLOCK
+                && this.tickCount % 8 == 0 && this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 3.4, this.getZ(), 2, 0.6, 0.3, 0.6, 0.02);
+            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 2.4, this.getZ(), 3, 0.85, 0.6, 0.85, 0.02);
         }
 
         if (actionCooldown > 0) actionCooldown--;
@@ -302,10 +338,12 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         if (courtshipCooldown > 0) courtshipCooldown--;
         if (peckHealCooldown > 0) peckHealCooldown--;
 
-        int state = this.getActionState();
         LivingEntity target = this.getTarget();
 
-        if (target != null && target.isAlive() && state != STATE_PECK_HEAL && !this.allyMode) {
+        if (!this.allyMode && !this.storyResolved && state != STATE_PECK_HEAL
+                && state != STATE_DEFEATED && state != STATE_CHOPPING_BLOCK
+                && (this.introDialogueTick < 0 || this.introDialogueTick >= 125)
+                && this.getHealth() < this.getMaxHealth()) {
             ticksSinceMeleeHit++;
         }
 
@@ -315,7 +353,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 this.introDialogueTick = 0;
             }
         }
-        if (this.introDialogueTick >= 0 && this.introDialogueTick <= 95) {
+        if (this.introDialogueTick >= 0 && this.introDialogueTick <= 125) {
             tickIntroDialogue();
             this.introDialogueTick++;
         }
@@ -335,6 +373,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     this.getNavigation().stop();
                     broadcastStoryLine("[疯狂大鸟] ", "终于结束了……谢谢你，我的朋友。", ChatFormatting.GOLD, ChatFormatting.YELLOW);
                     broadcastStoryLine("[疯狂大鸟] ", "这枚「回旋舞的遗羽」是我珍藏的秘宝，带着它去继续你的试炼吧！", ChatFormatting.GOLD, ChatFormatting.AQUA);
+                    ModNetwork.sendSpeechBubble(this, "终于结束了……这枚「回旋舞的遗羽」，送给你！", 0x5CE8FF, 110);
                     grantNearbyAdvancement("crazy_bird/ending1_rescue");
                     recordNearbyEnding(1);
                     this.spawnAtLocation(ModItems.CRAZY_BIRD_FEATHER.get());
@@ -349,6 +388,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                             sl.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 2.0, this.getZ(), 24, 1.2, 1.0, 1.2, 0.1);
                         }
                     } else if (this.allyVictoryDelay <= 0) {
+                        clearSummonedMinions();
                         this.discard();
                     }
                 }
@@ -364,6 +404,25 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             return;
         }
 
+        if (!this.allyMode && this.introDialogueTick >= 0 && this.introDialogueTick < 125) {
+            if (target != null && target.isAlive()) {
+                this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            }
+            this.getNavigation().stop();
+            return;
+        }
+
+        // 高优先级「小鸡啄米」：只要 10 格内没有玩家，或连续 5 秒未受近战伤害且血量未满，立即原地干饭回血！
+        boolean noPlayerNearby = this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(10.0),
+                p -> p.isAlive() && !p.isSpectator()).isEmpty();
+        if (!this.allyMode && !this.storyResolved && peckHealCooldown <= 0
+                && this.getHealth() < this.getMaxHealth() * 0.98F
+                && actionCooldown <= 20
+                && (noPlayerNearby || ticksSinceMeleeHit >= 100)) {
+            startPeckHeal();
+            return;
+        }
+
         if (target == null || !target.isAlive()) {
             return;
         }
@@ -371,9 +430,15 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         double dist = this.distanceTo(target);
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-        // 平时大步逼近目标
-        if (dist > 4.5) {
-            double moveSpeed = isPhase2() ? 1.18 : 1.0;
+        // 降低追击欲望：技能间歇慢悠悠观望，临近出招时再适度逼近
+        if (actionCooldown > 35) {
+            if (dist > 9.0) {
+                this.getNavigation().moveTo(target, 0.72);
+            } else {
+                this.getNavigation().stop();
+            }
+        } else if (dist > 5.5) {
+            double moveSpeed = isPhase2() ? 0.92 : 0.78;
             this.getNavigation().moveTo(target, moveSpeed);
         } else {
             this.getNavigation().stop();
@@ -385,8 +450,12 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     }
 
     private void chooseNextSkill(LivingEntity target, double dist) {
-        // 长时间（12 秒）未受到近战伤害且血量不满：触发「小鸡啄米」原地干饭回血！
-        if (ticksSinceMeleeHit >= 240 && peckHealCooldown <= 0 && this.getHealth() < this.getMaxHealth() * 0.95F) {
+        // 高优先级：10 格内无玩家，或 5 秒（100t）未受到近战伤害且血量不满 -> 触发「小鸡啄米」原地干饭回血！
+        boolean noPlayerNearby = this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(10.0),
+                p -> p.isAlive() && !p.isSpectator()).isEmpty();
+        if (!this.allyMode && !this.storyResolved && peckHealCooldown <= 0
+                && this.getHealth() < this.getMaxHealth() * 0.98F
+                && (noPlayerNearby || ticksSinceMeleeHit >= 100)) {
             startPeckHeal();
             return;
         }
@@ -429,21 +498,21 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             int chosen = candidates.get(this.random.nextInt(candidates.size()));
             switch (chosen) {
                 case STATE_EGG_LAY -> {
-                    startAction(STATE_EGG_LAY, 32);
-                    eggCooldown = isPhase2() ? 150 : 190;
+                    startAction(STATE_EGG_LAY, 42);
+                    eggCooldown = isPhase2() ? 210 : 260;
                     broadcastSkillShout("硬核父爱·借蛋连发！", "虽然俺是公鸟生不了蛋，但这都是从山里好兄弟窝里连夜借来寄托父爱的蛋！！快替俺孵出来把他们啄成筛子！（10秒内不敲碎狂蛋将孵出狂躁小鸟）", ChatFormatting.YELLOW);
                 }
                 case STATE_WHIRLWIND_SPIN -> startWhirlwindSpin();
                 case STATE_SKY_SLAM -> startSkySlam(target);
                 case STATE_WING_FLAP -> {
-                    startAction(STATE_WING_FLAP, 32);
-                    wingCooldown = isPhase2() ? 85 : 115;
-                    broadcastSkillShout("双翼风暴·神鸡三连扇！", "这双翅膀曾经每天只为她遮风挡雨、梳理翎羽！如今竟沦落到给你们这群弹弓恶徒扇巴掌！（3连狂风吹飞并反弹箭矢）", ChatFormatting.AQUA);
+                    startAction(STATE_WING_FLAP, 42);
+                    wingCooldown = isPhase2() ? 145 : 185;
+                    broadcastSkillShout("双翼风暴·神鸡三连扇！", "这双翅膀曾经每天只为她遮风挡雨、梳理翎羽！如今竟沦落到给你们这群弹弓恶徒扇巴掌！", ChatFormatting.AQUA);
                 }
                 case STATE_MAD_SCREECH -> {
-                    startAction(STATE_MAD_SCREECH, 36);
-                    screechCooldown = isPhase2() ? 140 : 185;
-                    broadcastSkillShout("灵魂破音·咕咕灭世大尖啸！", "我苦练了三年的求爱高音，她连副歌都没听完就被炖了——现在轮到你们听完这首绝世情歌了！！嘎啊啊！！（12格内反胃+虚弱+缓慢）", ChatFormatting.LIGHT_PURPLE);
+                    startAction(STATE_MAD_SCREECH, 46);
+                    screechCooldown = isPhase2() ? 200 : 260;
+                    broadcastSkillShout("灵魂破音·咕咕灭世大尖啸！", "我苦练了三年的求爱高音，她连副歌都没听完就被炖了——现在轮到你们听完这首绝世情歌了！！嘎啊啊！！", ChatFormatting.LIGHT_PURPLE);
                 }
                 case STATE_SPRAY_ATTACK -> startSprayAttack(target);
                 case STATE_RAMPAGE_CHARGE -> startRampageCharge(target, isPhase2() ? 1 : 0);
@@ -453,10 +522,10 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         }
 
         // 近战基础啄击兜底
-        if (dist <= 4.2) {
+        if (dist <= 4.0) {
             this.doHurtTarget(target);
             this.playSound(SoundEvents.CHICKEN_HURT, 1.2F, 0.7F);
-            actionCooldown = 22;
+            actionCooldown = isPhase2() ? 45 : 65;
         }
     }
 
@@ -473,10 +542,10 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.setYRot(this.sprayAimYaw);
         this.yBodyRot = this.sprayAimYaw;
         this.yHeadRot = this.sprayAimYaw;
-        startAction(STATE_SPRAY_ATTACK, 60);
-        this.sprayCooldown = isPhase2() ? 110 : 145;
+        startAction(STATE_SPRAY_ATTACK, 72);
+        this.sprayCooldown = isPhase2() ? 175 : 220;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 0.55F);
-        broadcastSkillShout("背身奥义·黄金泄洪喷射！", "你们把她炖进大锅的时候可曾想过今天？！接好这泡蕴含本王毕生思念与悲痛的尊严之礼吧！（180°转身喷射，横向疾跑躲避）", ChatFormatting.WHITE);
+        broadcastSkillShout("背身奥义·黄金泄洪喷射！", "你们把她炖进大锅的时候可曾想过今天？！接好这泡蕴含本王毕生思念与悲痛的尊严之礼吧！", ChatFormatting.WHITE);
     }
 
     private void startRampageCharge(LivingEntity target, int extraChains) {
@@ -485,10 +554,10 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.chargeDir = horiz.lengthSqr() > 1e-4 ? horiz.normalize() : this.getLookAngle().multiply(1, 0, 1).normalize();
         this.chargeRemainingChains = extraChains;
         this.chargeHitIds.clear();
-        startAction(STATE_RAMPAGE_CHARGE, 52); // 20 tick 刨地蓄力 + 32 tick 冲锋
-        this.chargeCooldown = isPhase2() ? 120 : 160;
+        startAction(STATE_RAMPAGE_CHARGE, 64); // 28 tick 刨地蓄力 + 36 tick 冲锋
+        this.chargeCooldown = isPhase2() ? 185 : 240;
         this.playSound(SoundEvents.RAVAGER_ROAR, 1.1F, 1.45F);
-        broadcastSkillShout("无脑直线·癫狂泥头鸟冲锋！", "昔日俺优雅地掠过山巅，如今心碎得连刹车都找不着了！锅碗瓢盆和你们全都给俺撞碎吧！！（撞墙或举盾可撞晕2秒）", ChatFormatting.RED);
+        broadcastSkillShout("无脑直线·癫狂泥头鸟冲锋！", "昔日俺优雅地掠过山巅，如今心碎得连刹车都找不着了！锅碗瓢盆和你们全都给俺撞碎吧！！", ChatFormatting.RED);
     }
 
     private void enterStunned() {
@@ -498,25 +567,25 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         startAction(STATE_STUNNED, 40); // 2.0 秒晕眩硬直
         this.playSound(SoundEvents.ANVIL_LAND, 0.9F, 1.35F);
         this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 0.65F);
-        broadcastSkillShout("咕……咕咕晕了……", "哎哟俺的皇冠……刚才好像看见鸟妹在星星里冲俺翻白眼了……（2秒硬直，承伤+25%）", ChatFormatting.YELLOW);
+        broadcastSkillShout("咕……咕咕晕了……", "哎哟俺的皇冠……刚才好像看见鸟妹在星星里冲俺翻白眼了……", ChatFormatting.YELLOW);
     }
 
     private void startWhirlwindSpin() {
         this.spinHitCooldowns.clear();
-        startAction(STATE_WHIRLWIND_SPIN, 56); // 2.8 秒高速旋转
-        this.whirlwindCooldown = isPhase2() ? 85 : 120;
+        startAction(STATE_WHIRLWIND_SPIN, 64); // 10t 原地起转前摇 + 54t 缓慢旋风追击
+        this.whirlwindCooldown = isPhase2() ? 155 : 200;
         this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 1.55F);
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.6F, 1.5F);
-        broadcastSkillShout("大鸟转转转·无敌咕咕大风车！", "快看啊！这是我为她独创的「轻灵回旋舞」！哪怕心已碎成渣、转得像个抽风大电扇，我也绝不停止起舞！！（高速旋转碰触击飞）", ChatFormatting.GREEN);
+        broadcastSkillShout("大鸟转转转·无敌咕咕大风车！", "快看啊！这是我为她独创的「轻灵回旋舞」！哪怕心已碎成渣、转得像个抽风大电扇，我也绝不停止起舞！！", ChatFormatting.GREEN);
     }
 
     private void startSkySlam(LivingEntity target) {
         this.skyTargetPos = findDensestPlayerCluster(target);
         this.skySlamImpacted = false;
         startAction(STATE_SKY_SLAM, 88); // 4.4 秒：起跳 -> 空中拍翼锁定 -> 空中蓄力停顿1秒 -> 猛然砸地
-        this.skySlamCooldown = isPhase2() ? 110 : 150;
+        this.skySlamCooldown = isPhase2() ? 180 : 230;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.3F);
-        broadcastSkillShout("飞天入地·升龙霸鸡泰山压顶！", "我要飞到最高处看看她在不在云端……很好，云上没人，那我就带着一身情伤精准砸在你们脑门上！！（空中停顿1秒锁死落点，快躲预警圈！）", ChatFormatting.GOLD);
+        broadcastSkillShout("飞天入地·升龙霸鸡泰山压顶！", "我要飞到最高处看看她在不在云端……很好，云上没人，那我就带着一身情伤精准砸在你们脑门上！！", ChatFormatting.GOLD);
     }
 
     private void startCourtship() {
@@ -527,23 +596,23 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.courtshipTargetUuid = chosen.getUUID();
         this.courtshipLaunched = false;
         startAction(STATE_COURTSHIP, 90); // 4.5 秒求偶追击，玩家需不停奔跑躲避！
-        this.courtshipCooldown = isPhase2() ? 130 : 175;
+        this.courtshipCooldown = isPhase2() ? 190 : 240;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.7F, 1.35F);
         broadcastSkillShout(
                 "致命求偶·本王看上你了，" + chosen.getName().getString() + "！！！",
-                "等一下！" + chosen.getName().getString() + "，你这方块脑壳从背影看怎么那么像俺的鸟妹？！别跑，快接受本王深情款款的疯狂鞠躬！！（快持续奔跑躲避！）",
+                "等一下！" + chosen.getName().getString() + "，你这方块脑壳从背影看怎么那么像俺的鸟妹？！别跑，快接受本王深情款款的疯狂鞠躬！！",
                 ChatFormatting.LIGHT_PURPLE
         );
     }
 
     private void startPeckHeal() {
         startAction(STATE_PECK_HEAL, 100); // 最多持续 5 秒回血，受到近战攻击立刻打断！
-        this.peckHealCooldown = 200;
+        this.peckHealCooldown = 140;
         this.ticksSinceMeleeHit = 0;
         this.playSound(SoundEvents.CHICKEN_AMBIENT, 1.5F, 1.15F);
         broadcastSkillShout(
                 "小鸡啄米·干饭回血大法！",
-                "既然没人拿剑追俺，就容俺蹲地啄两口土回忆一下当年啄野果喝露水的青春吧……真香……（持续回血，快冲上前近战打断！）",
+                "既然没人拿剑追俺，就容俺蹲地啄两口土回忆一下当年啄野果喝露水的青春吧……真香……（近战打断大鸟回血！）",
                 ChatFormatting.GREEN
         );
     }
@@ -562,6 +631,23 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         List<ServerPlayer> nearby = this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(48.0));
         for (ServerPlayer player : nearby) {
             player.sendSystemMessage(msg);
+        }
+        ModNetwork.sendSpeechBubble(this, "「" + skillTitle + "」\n" + effectLine, formatRgb(color), 95);
+    }
+
+    private static int formatRgb(ChatFormatting color) {
+        Integer rgb = (color != null) ? color.getColor() : null;
+        return (rgb != null) ? rgb : 0xE6BE5A;
+    }
+
+    private void bubbleFirstStoryVillager(String text, int borderRgb, int durationTicks) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        for (UUID id : this.storyVillagerUuids) {
+            Entity e = sl.getEntity(id);
+            if (e != null && e.isAlive()) {
+                ModNetwork.sendSpeechBubble(e, text, borderRgb, durationTicks);
+                return;
+            }
         }
     }
 
@@ -601,14 +687,39 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     }
 
     private void tickIntroDialogue() {
+        // 尊重无声主角的代理权：不强行替玩家说话，由疯狂大鸟自行吐露对峙独白并头顶冒气泡
         if (this.introDialogueTick == 1) {
             grantNearbyAdvancement("crazy_bird/step3_confront");
             advanceNearbyStage(3);
-            broadcastStoryLine("[你] ", "「停下！村里锅里的排泄物、被毁的庄稼和被拆散的鸡圈，全都是你干的吧？！」", ChatFormatting.AQUA, ChatFormatting.WHITE);
-        } else if (this.introDialogueTick == 45) {
-            broadcastStoryLine("[疯狂大鸟] ", "「嘎啊啊啊——！！你们两脚兽还有脸问我？！那天我在林中只找到沾血的石子和她的一根飞羽……」", ChatFormatting.GOLD, ChatFormatting.RED);
-        } else if (this.introDialogueTick == 90) {
-            broadcastStoryLine("[疯狂大鸟] ", "「村民用弹弓打伤了她，把她带回村子当了晚饭！曾经为她跳的轻灵回旋舞，现在只为绝望与复仇而转！！」", ChatFormatting.GOLD, ChatFormatting.YELLOW);
+            String line = "又来一个替翠羽村撑腰的外乡人？你手里攥着的，是她掉的羽毛吧……！";
+            broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.YELLOW);
+            ModNetwork.sendSpeechBubble(this, line, 0xE6BE5A, 95);
+        } else if (this.introDialogueTick == 55) {
+            String line = "那天我在林中只找到沾血的石子和她的一根飞羽……！";
+            broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.RED);
+            ModNetwork.sendSpeechBubble(this, line, 0xFF6B6B, 95);
+        } else if (this.introDialogueTick == 110) {
+            String line = "他们用弹弓打伤她，把她带回村子当晚饭！曾经的轻灵回旋舞，现在只剩绝望！";
+            broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.YELLOW);
+            ModNetwork.sendSpeechBubble(this, line, 0xE6BE5A, 105);
+        }
+    }
+
+    private void clearSummonedMinions() {
+        if (this.level().isClientSide) return;
+        ServerLevel sl = (this.level() instanceof ServerLevel s) ? s : null;
+        AABB area = this.getBoundingBox().inflate(64.0);
+        for (CrazyChickEntity chick : this.level().getEntitiesOfClass(CrazyChickEntity.class, area)) {
+            if (sl != null) {
+                sl.sendParticles(ParticleTypes.CLOUD, chick.getX(), chick.getY() + 0.4, chick.getZ(), 6, 0.25, 0.25, 0.25, 0.03);
+            }
+            chick.discard();
+        }
+        for (CrazyEggEntity egg : this.level().getEntitiesOfClass(CrazyEggEntity.class, area)) {
+            if (sl != null) {
+                sl.sendParticles(ParticleTypes.CLOUD, egg.getX(), egg.getY() + 0.35, egg.getZ(), 5, 0.2, 0.2, 0.2, 0.03);
+            }
+            egg.discard();
         }
     }
 
@@ -617,21 +728,30 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.setTarget(null);
         this.getNavigation().stop();
         this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+        clearSummonedMinions();
         this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
         this.bossEvent.setName(Component.literal("垂死的疯狂大鸟"));
         this.bossEvent.setProgress(0.02F);
         grantNearbyAdvancement("crazy_bird/step4_confession");
         advanceNearbyStage(4);
-        startAction(STATE_DEFEATED, 110); // 5.5 秒忏悔演出
+        startAction(STATE_DEFEATED, 240); // 12.0 秒从容忏悔演出，便于玩家看清每一句台词
         this.playSound(SoundEvents.CHICKEN_DEATH, 1.5F, 0.55F);
     }
 
     private void enterChoppingBlockScene() {
-        startAction(STATE_CHOPPING_BLOCK, 460); // 23 秒抉择窗口
+        startAction(STATE_CHOPPING_BLOCK, 620); // 31.0 秒案板演出与充足抉择窗口
         grantNearbyAdvancement("crazy_bird/step5_chopping_block");
         advanceNearbyStage(5);
         this.storyVillagerUuids.clear();
+        this.storyCampfirePos = null;
+        this.storyCampfirePrevState = null;
         if (this.level() instanceof ServerLevel sl) {
+            ItemStack[] props = {
+                    new ItemStack(Items.IRON_AXE),
+                    new ItemStack(Items.TORCH),
+                    new ItemStack(Items.IRON_AXE),
+                    new ItemStack(Items.IRON_SWORD)
+            };
             for (int i = 0; i < 4; i++) {
                 double a = (i / 4.0) * Math.PI * 2.0 + 0.4;
                 Villager v = EntityType.VILLAGER.create(sl);
@@ -640,7 +760,10 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     v.setCustomName(Component.literal("围观的村民"));
                     v.setCustomNameVisible(true);
                     v.addTag(TAG_STORY_VILLAGER);
-                    v.moveTo(this.getX() + Math.cos(a) * 3.2, this.getY() + 0.2, this.getZ() + Math.sin(a) * 3.2,
+                    v.setItemSlot(EquipmentSlot.MAINHAND, props[i]);
+                    // 隐藏防火效果，防止脚下烤鸟篝火意外烫伤村民误触结局一
+                    v.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1200, 0, false, false));
+                    v.moveTo(this.getX() + Math.cos(a) * 5.5, this.getY() + 0.2, this.getZ() + Math.sin(a) * 5.5,
                             (float) (Math.toDegrees(Math.atan2(-Math.sin(a), -Math.cos(a))) - 90.0), 0.0F);
                     sl.addFreshEntity(v);
                     this.storyVillagerUuids.add(v.getUUID());
@@ -648,11 +771,13 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             }
         }
         broadcastStoryLine("[村民] ", "「太好了！这只捣乱的疯鸟终于倒下了！快，搬上案板，今晚全村大快朵颐烤大鸟！」", ChatFormatting.GREEN, ChatFormatting.WHITE);
+        bubbleFirstStoryVillager("太好了！快架火上案板，今晚全村吃烤大鸟！", 0x6EF08E, 95);
     }
 
     private void triggerEnding1Rescue() {
         this.storyResolved = true;
         this.allyMode = true;
+        this.clearFire();
         this.setHealth(this.getMaxHealth());
         this.setActionState(STATE_IDLE);
         this.actionTimer = 0;
@@ -662,6 +787,20 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.bossEvent.setProgress(1.0F);
 
         if (this.level() instanceof ServerLevel sl) {
+            if (this.storyCampfirePos != null && sl.getBlockState(this.storyCampfirePos).is(Blocks.CAMPFIRE)) {
+                BlockState restore = this.storyCampfirePrevState != null
+                        ? this.storyCampfirePrevState
+                        : Blocks.AIR.defaultBlockState();
+                sl.setBlockAndUpdate(this.storyCampfirePos, restore);
+                sl.playSound(null, this.storyCampfirePos, SoundEvents.FIRE_EXTINGUISH,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 1.2F, 1.0F);
+                sl.sendParticles(ParticleTypes.CLOUD,
+                        this.storyCampfirePos.getX() + 0.5, this.storyCampfirePos.getY() + 0.5, this.storyCampfirePos.getZ() + 0.5,
+                        18, 0.5, 0.4, 0.5, 0.06);
+            }
+            this.storyCampfirePos = null;
+            this.storyCampfirePrevState = null;
+
             // 将围观村民全部转化为敌对「暴怒的村民」并额外补 1 名，与玩家和大鸟开战！
             List<Vec3> spawnPoints = new ArrayList<>();
             for (UUID id : this.storyVillagerUuids) {
@@ -692,6 +831,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         this.playSound(SoundEvents.RAVAGER_ROAR, 1.2F, 1.3F);
         broadcastStoryLine("[暴怒的村民] ", "「你竟然帮这只疯鸟？！连你一起砍了！！」", ChatFormatting.RED, ChatFormatting.WHITE);
         broadcastStoryLine("[疯狂大鸟] ", "「你真的救了我……！！谢谢你！这些吃掉她的混蛋，看本王和你一起把他们全收拾了！！」", ChatFormatting.GOLD, ChatFormatting.GREEN);
+        ModNetwork.sendSpeechBubble(this, "你真的救了我……！！一起收拾这些混蛋！", 0x56D4A0, 100);
     }
 
     private void triggerEnding2Villagers() {
@@ -705,6 +845,8 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 }
             }
             this.storyVillagerUuids.clear();
+            this.storyCampfirePos = null;
+            this.storyCampfirePrevState = null;
         }
         broadcastStoryLine("[村民] ", "「哈哈哈！多谢勇士除害！今晚全村烤大鸟，这份丰盛谢礼请务必收下！」", ChatFormatting.GREEN, ChatFormatting.YELLOW);
         grantNearbyAdvancement("crazy_bird/ending2_feast");
@@ -752,27 +894,27 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
 
         switch (state) {
             case STATE_EGG_LAY -> {
-                int elapsed = 32 - actionTimer;
-                if (elapsed == 12 || elapsed == 22 || (isPhase2() && elapsed == 28)) {
+                int elapsed = 42 - actionTimer;
+                if (elapsed == 18 || elapsed == 28 || (isPhase2() && elapsed == 36)) {
                     layCrazyEgg();
                 }
             }
             case STATE_SPRAY_ATTACK -> {
-                int elapsed = 60 - actionTimer;
+                int elapsed = 72 - actionTimer;
                 // 缓慢角速度追踪玩家，迫使玩家持续横向移动躲避
-                if (target != null && elapsed >= 10 && elapsed <= 50) {
+                if (target != null && elapsed >= 12 && elapsed <= 62) {
                     float desiredYaw = (float) (Mth.atan2(target.getZ() - this.getZ(), target.getX() - this.getX()) * (180.0 / Math.PI)) - 90.0F;
                     float delta = Mth.wrapDegrees(desiredYaw - this.sprayAimYaw);
-                    float maxTurn = isPhase2() ? 2.6F : 2.0F; // 缓慢追踪，横向疾跑可稳定躲开
+                    float maxTurn = isPhase2() ? 2.0F : 1.5F; // 缓慢追踪，横向疾跑可稳定躲开
                     this.sprayAimYaw += Mth.clamp(delta, -maxTurn, maxTurn);
                 }
                 this.setYRot(this.sprayAimYaw);
                 this.yBodyRot = this.sprayAimYaw;
                 this.yHeadRot = this.sprayAimYaw;
 
-                // 0~15 tick: 180°转身撅尾蓄力预警
-                if (elapsed < 15) {
-                    if (elapsed == 6) {
+                // 0~23 tick: 180°转身撅尾蓄力预警
+                if (elapsed < 24) {
+                    if (elapsed == 10) {
                         this.playSound(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, 1.4F, 0.6F);
                     }
                     if (sl != null && elapsed % 3 == 0) {
@@ -781,34 +923,34 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                                 this.getX() + aim.x * 1.1, this.getY() + 1.5, this.getZ() + aim.z * 1.1,
                                 4, 0.25, 0.2, 0.25, 0.03);
                     }
-                } else if (elapsed <= 51 && elapsed % 3 == 0) {
+                } else if (elapsed <= 64 && elapsed % 4 == 0) {
                     // 高压喷射白色排泄物弹丸（向目标方向喷射；模型 root 已旋转 180° 所以视觉上是尾部对准玩家！）
                     fireDroppings(target);
                 }
             }
             case STATE_MAD_SCREECH -> {
-                int elapsed = 36 - actionTimer;
-                if (target != null && elapsed < 18) {
+                int elapsed = 46 - actionTimer;
+                if (target != null && elapsed < 24) {
                     this.getLookControl().setLookAt(target, 40.0F, 40.0F);
                 }
-                if (elapsed == 18) {
+                if (elapsed == 24) {
                     performMadScreech();
                 }
             }
             case STATE_WING_FLAP -> {
-                int elapsed = 32 - actionTimer;
+                int elapsed = 42 - actionTimer;
                 if (target != null) {
                     this.getLookControl().setLookAt(target, 35.0F, 35.0F);
                 }
-                if (elapsed == 10 || elapsed == 19 || elapsed == 27) {
+                if (elapsed == 14 || elapsed == 24 || elapsed == 34) {
                     performWingGust();
                 }
             }
             case STATE_RAMPAGE_CHARGE -> {
-                int elapsed = 52 - actionTimer;
-                if (elapsed < 20) {
-                    // 蓄力刨地，前 14 tick 轻微修正方向
-                    if (target != null && elapsed < 14) {
+                int elapsed = 64 - actionTimer;
+                if (elapsed < 28) {
+                    // 蓄力刨地，前 20 tick 轻微修正方向
+                    if (target != null && elapsed < 20) {
                         Vec3 diff = target.position().subtract(this.position());
                         Vec3 horiz = new Vec3(diff.x, 0, diff.z);
                         if (horiz.lengthSqr() > 1e-4) this.chargeDir = horiz.normalize();
@@ -822,8 +964,8 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                         this.playSound(SoundEvents.GRASS_STEP, 1.2F, 0.7F);
                     }
                 } else {
-                    // 高速直冲！
-                    double spd = isPhase2() ? 1.15 : 0.95;
+                    // 适速直冲！
+                    double spd = isPhase2() ? 0.92 : 0.78;
                     this.setDeltaMovement(chargeDir.x * spd, this.getDeltaMovement().y, chargeDir.z * spd);
                     float yaw = (float) (Mth.atan2(chargeDir.z, chargeDir.x) * (180.0 / Math.PI)) - 90.0F;
                     this.setYRot(yaw);
@@ -835,7 +977,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     }
 
                     // 撞墙触发 2 秒晕眩！
-                    if (this.horizontalCollision && elapsed > 23) {
+                    if (this.horizontalCollision && elapsed > 31) {
                         enterStunned();
                         return;
                     }
@@ -872,14 +1014,22 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 }
             }
             case STATE_WHIRLWIND_SPIN -> {
-                int elapsed = 56 - actionTimer;
-                // 朝目标方向高速陀螺追击（移速适中，玩家疾跑可拉扯躲避）
+                int elapsed = 64 - actionTimer;
+                if (elapsed < 10) {
+                    // 0~9 tick: 原地起转前摇，方便玩家看清台词与动作
+                    this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
+                    if (sl != null && elapsed % 3 == 0) {
+                        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.6, this.getZ(), 5, 0.8, 0.2, 0.8, 0.04);
+                    }
+                    break;
+                }
+                // 朝目标方向陀螺追击（移速更从容，玩家可清楚观看动作并轻松拉扯）
                 if (target != null && target.isAlive()) {
                     Vec3 diff = target.position().subtract(this.position());
                     Vec3 horiz = new Vec3(diff.x, 0, diff.z);
                     if (horiz.lengthSqr() > 0.25) {
                         Vec3 dir = horiz.normalize();
-                        double spinSpeed = isPhase2() ? 0.33 : 0.26;
+                        double spinSpeed = isPhase2() ? 0.25 : 0.20;
                         this.setDeltaMovement(dir.x * spinSpeed, this.getDeltaMovement().y, dir.z * spinSpeed);
                     }
                 }
@@ -1044,7 +1194,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 Vec3 horiz = new Vec3(diff.x, 0, diff.z);
                 if (horiz.lengthSqr() > 0.04) {
                     Vec3 dir = horiz.normalize();
-                    double chaseSpd = isPhase2() ? 0.34 : 0.29; // 比步行快、略慢于疾跑，必须不停跑！
+                    double chaseSpd = isPhase2() ? 0.28 : 0.24; // 放慢求偶追速，方便看清鞠躬动作与台词
                     this.setDeltaMovement(dir.x * chaseSpd, this.getDeltaMovement().y, dir.z * chaseSpd);
                     float yaw = (float) (Mth.atan2(dir.z, dir.x) * (180.0 / Math.PI)) - 90.0F;
                     this.setYRot(yaw);
@@ -1064,7 +1214,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.55F);
                     broadcastSkillShout(
                             "爱的抱抱·抓到 " + prey.getName().getString() + " 啦！！！",
-                            "抓到你了！虽然你长得比她方了点，但真爱不在乎棱角！颤抖吧，随本王一同私奔上青天！！（举起抽搐后一同升空，落地吃高额摔伤！）",
+                            "抓到你了！虽然你长得比她方了点，但真爱不在乎棱角！颤抖吧，随本王一同私奔上青天！！",
                             ChatFormatting.LIGHT_PURPLE
                     );
                     return;
@@ -1119,9 +1269,9 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
             case STATE_PECK_HEAL -> {
                 int elapsed = 100 - actionTimer;
                 this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
-                // 每 0.5 秒啄一口米回 10 HP，冒绿星和种子碎屑粒子
+                // 每 0.5 秒啄一口米回 7 HP，冒绿星和种子碎屑粒子
                 if (elapsed > 0 && elapsed % 10 == 0) {
-                    this.heal(10.0F);
+                    this.heal(7.0F);
                     this.playSound(SoundEvents.GENERIC_EAT, 1.4F, 1.1F + this.random.nextFloat() * 0.25F);
                     if (sl != null) {
                         Vec3 look = this.getLookAngle().multiply(1, 0, 1);
@@ -1142,14 +1292,20 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 }
             }
             case STATE_DEFEATED -> {
-                int elapsed = 110 - actionTimer;
+                int elapsed = 240 - actionTimer;
                 this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
-                if (elapsed == 5) {
-                    broadcastStoryLine("[疯狂大鸟] ", "「咕……够了……我再也飞不动了……」", ChatFormatting.GOLD, ChatFormatting.GRAY);
-                } else if (elapsed == 45) {
-                    broadcastStoryLine("[疯狂大鸟] ", "「我突然想起来了……曾经在山里啄野果、喝露水、每日去给她高歌起舞的日子……明明那么快乐……」", ChatFormatting.GOLD, ChatFormatting.YELLOW);
-                } else if (elapsed == 90) {
-                    broadcastStoryLine("[疯狂大鸟] ", "「我沉溺愤怒迁怒整个村庄，又有什么意义呢……对不起……」", ChatFormatting.GOLD, ChatFormatting.GRAY);
+                if (elapsed == 10) {
+                    String line = "咕……够了……我再也飞不动了……";
+                    broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.GRAY);
+                    ModNetwork.sendSpeechBubble(this, line, 0xB8B0A0, 90);
+                } else if (elapsed == 85) {
+                    String line = "我突然想起来了……曾经在山里啄野果、喝露水、每日去给她高歌起舞的日子……明明那么快乐……";
+                    broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.YELLOW);
+                    ModNetwork.sendSpeechBubble(this, line, 0xE6BE5A, 105);
+                } else if (elapsed == 175) {
+                    String line = "我沉溺愤怒迁怒整个村庄，又有什么意义呢……对不起……";
+                    broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.GRAY);
+                    ModNetwork.sendSpeechBubble(this, line, 0xB8B0A0, 90);
                 }
                 if (actionTimer <= 0) {
                     enterChoppingBlockScene();
@@ -1157,14 +1313,91 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 }
             }
             case STATE_CHOPPING_BLOCK -> {
-                int elapsed = 460 - actionTimer;
+                int elapsed = 620 - actionTimer;
                 this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
-                if (elapsed == 45) {
-                    broadcastStoryLine("[疯狂大鸟] ", "「救……救救我！！我还没有死！我还不想死在案板上……冒险者，求求你救救我！！」", ChatFormatting.GOLD, ChatFormatting.RED);
+                this.clearFire();
+
+                // 围观村民持续向大鸟聚拢成一圈，死死盯着倒下的大鸟营造压迫感
+                if (sl != null) {
+                    for (int i = 0; i < this.storyVillagerUuids.size(); i++) {
+                        Entity e = sl.getEntity(this.storyVillagerUuids.get(i));
+                        if (e instanceof Villager v && v.isAlive()) {
+                            double a = (i / 4.0) * Math.PI * 2.0 + 0.4;
+                            double tx = this.getX() + Math.cos(a) * 2.0;
+                            double tz = this.getZ() + Math.sin(a) * 2.0;
+                            v.getLookControl().setLookAt(this, 35.0F, 35.0F);
+                            double distSq = v.distanceToSqr(tx, this.getY(), tz);
+                            if (distSq > 0.36) {
+                                v.getNavigation().moveTo(tx, this.getY(), tz, 0.72);
+                            } else {
+                                v.getNavigation().stop();
+                            }
+                        }
+                    }
+
+                    // 第 50 tick (~2.5s): 村民在大鸟脚下点燃烤鸟篝火（不引燃建筑、不破坏方块）
+                    if (elapsed == 50) {
+                        BlockPos firePos = this.blockPosition();
+                        BlockState cur = sl.getBlockState(firePos);
+                        if (cur.isAir() || cur.canBeReplaced()) {
+                            this.storyCampfirePos = firePos;
+                            this.storyCampfirePrevState = cur;
+                            sl.setBlockAndUpdate(firePos, Blocks.CAMPFIRE.defaultBlockState());
+                        }
+                        this.playSound(SoundEvents.FLINTANDSTEEL_USE, 1.3F, 1.0F);
+                        this.playSound(SoundEvents.FIRECHARGE_USE, 1.1F, 0.9F);
+                        this.playSound(SoundEvents.CHICKEN_HURT, 1.6F, 1.2F);
+                        sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.3, this.getZ(), 22, 0.7, 0.3, 0.7, 0.05);
+                        sl.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 14, 0.5, 0.4, 0.5, 0.04);
+                        sl.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY() + 0.3, this.getZ(), 8, 0.5, 0.2, 0.5, 0.04);
+                    }
+
+                    // 持续烤火粒子与噼啪音效
+                    if (elapsed >= 50) {
+                        if (elapsed % 4 == 0) {
+                            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 0.35, this.getZ(), 4, 0.65, 0.25, 0.65, 0.02);
+                            sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.7, this.getZ(), 2, 0.4, 0.3, 0.4, 0.02);
+                            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY() + 1.1, this.getZ(), 1, 0.25, 0.2, 0.25, 0.02);
+                        }
+                        if (elapsed % 28 == 0) {
+                            this.playSound(SoundEvents.CAMPFIRE_CRACKLE, 1.2F, 1.0F);
+                        }
+                    }
+
+                    // 第 65 tick 起：村民轮流挥舞武器砍向大鸟，伴随刀光、暴击星与飞羽营造紧张感！
+                    if (elapsed >= 65 && elapsed % 26 == 0 && !this.storyVillagerUuids.isEmpty()) {
+                        int pick = (elapsed / 26) % this.storyVillagerUuids.size();
+                        Entity e = sl.getEntity(this.storyVillagerUuids.get(pick));
+                        if (e instanceof Villager v && v.isAlive()) {
+                            v.swing(InteractionHand.MAIN_HAND);
+                            Vec3 toBird = this.position().subtract(v.position());
+                            Vec3 horiz = new Vec3(toBird.x, 0, toBird.z);
+                            if (horiz.lengthSqr() > 1e-4) {
+                                Vec3 nudge = horiz.normalize().scale(0.14);
+                                v.setDeltaMovement(nudge.x, 0.16, nudge.z);
+                                v.hurtMarked = true;
+                            }
+                            this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.1F, 1.0F + this.random.nextFloat() * 0.2F);
+                            this.playSound(SoundEvents.VILLAGER_YES, 0.9F, 0.9F + this.random.nextFloat() * 0.25F);
+                            this.playSound(SoundEvents.CHICKEN_HURT, 1.25F, 1.35F);
+                            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX(), this.getY() + 1.4, this.getZ(), 1, 0.4, 0.2, 0.4, 0.0);
+                            sl.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 1.4, this.getZ(), 6, 0.5, 0.4, 0.5, 0.1);
+                            sl.sendParticles(
+                                    new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.FEATHER)),
+                                    this.getX(), this.getY() + 1.4, this.getZ(),
+                                    8, 0.6, 0.4, 0.6, 0.14
+                            );
+                        }
+                    }
+                }
+
+                if (elapsed == 85) {
+                    String line = "救……救救我！！我还没有死！我还不想死在案板上……求求你救救我！！";
+                    broadcastStoryLine("[疯狂大鸟] ", "「" + line + "」", ChatFormatting.GOLD, ChatFormatting.RED);
+                    ModNetwork.sendSpeechBubble(this, line, 0xFF6B6B, 110);
                     this.playSound(SoundEvents.CHICKEN_HURT, 1.5F, 1.3F);
-                } else if (elapsed == 60) {
-                    broadcastStoryLine("[命运抉择] ", "【结局一 · 救下大鸟】攻击任意一名「围观的村民」，与大鸟联手反杀村民！", ChatFormatting.YELLOW, ChatFormatting.GREEN);
-                    broadcastStoryLine("[命运抉择] ", "【结局二 · 袖手旁观】右键点击大鸟（或等待 20 秒不动手），任由村民处决并领取谢礼。", ChatFormatting.YELLOW, ChatFormatting.RED);
+                } else if (elapsed == 165) {
+                    broadcastStoryLine("[命运抉择] ", "攻击村民拯救大鸟，还是袖手旁观？", ChatFormatting.YELLOW, ChatFormatting.WHITE);
                 }
                 // 检测玩家是否攻击了任意一名围观村民 -> 立即触发结局一！
                 if (sl != null && elapsed >= 10) {
@@ -1191,7 +1424,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 return;
             }
             this.setActionState(STATE_IDLE);
-            this.actionCooldown = isPhase2() ? 24 : 34;
+            this.actionCooldown = isPhase2() ? (45 + this.random.nextInt(15)) : (90 + this.random.nextInt(25));
         }
     }
 
@@ -1238,6 +1471,7 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         if (!(this.level() instanceof ServerLevel sl)) return;
         CrazyEggEntity egg = ModEntities.CRAZY_EGG.get().create(sl);
         if (egg != null) {
+            egg.setAllyMode(this.allyMode);
             double angle = this.random.nextDouble() * Math.PI * 2.0;
             double ox = Math.cos(angle) * 1.3;
             double oz = Math.sin(angle) * 1.3;
@@ -1292,6 +1526,19 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                     this.getX(), this.getY() + 2.4, this.getZ(),
                     32, 1.5, 1.0, 1.5, 0.2
             );
+        }
+
+        if (this.allyMode) {
+            // 友军模式下尖啸不再误伤玩家，改为震慑周围敌对「暴怒的村民」
+            List<Vindicator> hostiles = this.level().getEntitiesOfClass(Vindicator.class, this.getBoundingBox().inflate(12.0),
+                    v -> v.isAlive() && v.getTags().contains(TAG_HOSTILE_VILLAGER));
+            for (Vindicator v : hostiles) {
+                if (v.distanceTo(this) > 12.0) continue;
+                v.hurt(this.damageSources().mobAttack(this), 6.0F);
+                v.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 120, 0));
+                v.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 0));
+            }
+            return;
         }
 
         List<Player> players = this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(12.0));
@@ -1377,8 +1624,12 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.phase2Announced = tag.getBoolean("Phase2Announced");
+        this.entityData.set(DATA_PHASE2, this.phase2Announced);
         if (this.hasCustomName()) {
             this.bossEvent.setName(this.getDisplayName());
+        } else if (this.phase2Announced && !this.allyMode) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setName(Component.literal("疯狂大鸟 · 狂暴"));
         }
     }
 
@@ -1402,6 +1653,16 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
                 default -> state.isMoving()
                         ? state.setAndContinue(ANIM_WALK)
                         : state.setAndContinue(ANIM_IDLE);
+            };
+        }).setAnimationSpeedHandler(bird -> {
+            double rage = bird.isPhase2() ? 1.15 : 1.0;
+            return switch (bird.getActionState()) {
+                case STATE_EGG_LAY, STATE_WING_FLAP -> Math.min(1.0, 0.76 * rage);
+                case STATE_MAD_SCREECH, STATE_RAMPAGE_CHARGE, STATE_COURTSHIP -> Math.min(1.0, 0.78 * rage);
+                case STATE_SPRAY_ATTACK -> Math.min(1.0, 0.80 * rage);
+                case STATE_WHIRLWIND_SPIN -> Math.min(1.0, 0.75 * rage);
+                case STATE_IDLE -> 0.90;
+                default -> 1.0;
             };
         }));
     }

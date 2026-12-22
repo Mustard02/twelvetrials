@@ -230,10 +230,18 @@ public final class QuestCatalog {
             obj.add(new ObjectiveLine("听取福伯关于锅里排泄物、被毁庄稼与拆散鸡圈的投诉", st >= 1, false));
 
             if (st == 1) {
-                String potMark = s.inspectedPot() ? "[✔]" : "[ ]";
-                obj.add(new ObjectiveLine(potMark + " 右键调查村民旁的炼药锅（或集齐羽毛×4、鸡蛋×2、小麦/种子×4），再次右键村民回报", false, true));
+                boolean pot = s.inspectedPot();
+                boolean li = s.talkedLi();
+                boolean zhao = s.talkedZhao();
+                boolean wang = s.talkedWang();
+                boolean allDone = pot && li && zhao && wang;
+                obj.add(new ObjectiveLine("调查福伯门前冒烟的炼药锅", pot, !pot));
+                obj.add(new ObjectiveLine("询问麦田旁的农妇 · 李婶（听取麦田线索）", li, !li));
+                obj.add(new ObjectiveLine("询问村口的木匠 · 赵叔（听取鸡圈与弹弓线索）", zhao, !zhao));
+                obj.add(new ObjectiveLine("询问广场案板旁的村民 · 老王（听取烤鸟线索）", wang, !wang));
+                obj.add(new ObjectiveLine("向农舍门前的老农 · 福伯回报调查结果", false, allDone));
             } else {
-                obj.add(new ObjectiveLine("查明真相并从羽毛堆里找到「沾血的飞羽」", st >= 2, false));
+                obj.add(new ObjectiveLine("拼凑众村民证词，质问福伯后取得「沾血的飞羽」", st >= 2, false));
             }
 
             if (st >= 2) {
@@ -248,7 +256,7 @@ public final class QuestCatalog {
             }
             if (st >= 4) {
                 obj.add(new ObjectiveLine(
-                        st >= 6 ? "已在案板前做出你的命运抉择" : "案板抉择：攻击围观村民 = 救下大鸟(结局一) | 右键大鸟/等20秒 = 交给村民(结局二)",
+                        st >= 6 ? "已在案板前做出你的命运抉择" : "案板前的命运抉择：攻击村民拯救大鸟，还是袖手旁观？",
                         st >= 6, st == 4 || st == 5));
             }
             if (st >= 6) {
@@ -269,8 +277,8 @@ public final class QuestCatalog {
                     "踏入村庄时，农人们正气急败坏地围着一口冒着白烟的炼药锅叫骂。锅里不知被什么怪鸟丢了一大坨排泄物，地里的庄稼被啄得七零八落，连鸡圈栅栏都被撞得散了架。村民恳请你帮他们找出罪魁祸首。"));
         }
         if (st >= 2) {
-            ch.add(new ChronicleEntry("贰 · 林中沾血的飞羽",
-                    "顺着锅里残留的排泄物、巨大的羽毛和碎蛋壳，线索直指村庄旁的大山林地。你在沾满泥土的羽毛堆里，意外摸到了一根染着暗红血迹的细小飞羽——这背后似乎藏着村民绝口不提的隐情。"));
+            ch.add(new ChronicleEntry("贰 · 拼凑的证词与沾血飞羽",
+                    "走访完李婶、赵叔与老王，再查验过冒烟的炼药锅，碎片终于拼出了尴尬的真相：村里的年轻人拿着赵叔做的硬木弹弓上山打伤了一只鸟妹，老王还在广场案板上烤得满村飘香。面对铁证，心虚的福伯终于交出了压在锅底的那根「沾血的飞羽」。"));
         }
         if (st >= 3) {
             ch.add(new ChronicleEntry("叁 · 绝望的回旋舞",

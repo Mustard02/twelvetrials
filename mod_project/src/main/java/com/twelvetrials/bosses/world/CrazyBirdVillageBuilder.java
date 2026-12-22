@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.Villager;
@@ -52,6 +53,11 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 public class CrazyBirdVillageBuilder {
     private static final int FLAG = Block.UPDATE_CLIENTS;
 
+    public static final String TAG_NPC_FU = "twelvetrials_npc_fu";
+    public static final String TAG_NPC_LI = "twelvetrials_npc_li";
+    public static final String TAG_NPC_ZHAO = "twelvetrials_npc_zhao";
+    public static final String TAG_NPC_WANG = "twelvetrials_npc_wang";
+
     public static void buildStoryVillage(ServerLevel level, BlockPos origin, ServerPlayer builder) {
         // 以玩家前方 22 格为中心，保证站在原地就能看见村口牌坊
         Direction forward = builder.getDirection();
@@ -85,10 +91,10 @@ public class CrazyBirdVillageBuilder {
         // 7. 村后山林林间空地（疯狂大鸟决战平地）
         buildForestClearing(level, center, rng);
 
-        // 8. 补充 3 名受保护的常驻村民（无敌防怪杀），让翠羽村更有生气且任意村民都能接取剧情
-        spawnVillageResident(level, center.offset(2, 0, 2), VillagerProfession.NITWIT, "翠羽村村民 · 老王", 180.0F);
-        spawnVillageResident(level, center.offset(6, 0, 6), VillagerProfession.FARMER, "翠羽村农妇 · 李婶", 90.0F);
-        spawnVillageResident(level, center.offset(2, 0, 14), VillagerProfession.TOOLSMITH, "翠羽村木匠 · 赵叔", 180.0F);
+        // 8. 补充 3 名有鲜明锚点与立场的常驻村民（无敌驻守各自点位，对话拼凑真相线索）
+        spawnVillageResident(level, center.offset(2, 0, 2), VillagerProfession.NITWIT, "翠羽村村民 · 老王", 180.0F, TAG_NPC_WANG, new ItemStack(Items.COOKED_CHICKEN));
+        spawnVillageResident(level, center.offset(6, 0, 6), VillagerProfession.FARMER, "翠羽村农妇 · 李婶", 90.0F, TAG_NPC_LI, new ItemStack(Items.WHEAT));
+        spawnVillageResident(level, center.offset(2, 0, 14), VillagerProfession.TOOLSMITH, "翠羽村木匠 · 赵叔", 180.0F, TAG_NPC_ZHAO, new ItemStack(Items.IRON_AXE));
 
         level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
 
@@ -425,26 +431,27 @@ public class CrazyBirdVillageBuilder {
         set(level, c.offset(-15, 0, 6), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.WEST).setValue(BedBlock.PART, BedPart.HEAD));
         set(level, c.offset(-14, 3, 4), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
 
-        // 农舍门口：遭殃的农人炼药锅现场 + 白色排泄物污渍 + 散落线索
+        // 农舍门口：遭殃的农人炼药锅现场 + 白色排泄物污渍（线索改为通过与众村民对话获取，不再直接掉地上）
         BlockPos potPos = c.offset(-8, 0, 4);
         set(level, potPos, Blocks.CAULDRON.defaultBlockState());
         set(level, potPos.south(), Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1));
         set(level, potPos.east(), Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1));
-        set(level, potPos.north(), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
-        level.addFreshEntity(new ItemEntity(level, potPos.getX() + 1.2, potPos.getY() + 0.5, potPos.getZ() + 0.8, new ItemStack(Items.FEATHER, 4)));
-        level.addFreshEntity(new ItemEntity(level, potPos.getX() + 0.5, potPos.getY() + 0.5, potPos.getZ() + 1.4, new ItemStack(Items.EGG, 2)));
-        level.addFreshEntity(new ItemEntity(level, potPos.getX() + 0.2, potPos.getY() + 0.5, potPos.getZ() - 0.9, new ItemStack(Items.WHEAT_SEEDS, 4)));
+        // 门口改用干草块而非木桶，避免吸引原版村民作为职业工作站点扎堆堵门
+        set(level, potPos.west().north(), Blocks.HAY_BLOCK.defaultBlockState());
 
-        // 生成「焦急的老农 · 福伯」（无敌且原地驻守在遭殃炼药锅旁，防止乱跑或被卫道士/怪物误杀）
-        spawnQuestFarmer(level, potPos.getX() - 0.6, potPos.getY() + 0.1, potPos.getZ() + 0.5, -90.0F);
+        // 生成「焦急的老农 · 福伯」（站于炼药锅北侧，不堵农舍木门）
+        spawnQuestFarmer(level, potPos.getX() + 0.5, potPos.getY() + 0.1, potPos.getZ() - 1.1, 0.0F);
     }
 
     public static Villager spawnQuestFarmer(ServerLevel level, double x, double y, double z, float yaw) {
         Villager farmer = EntityType.VILLAGER.create(level);
         if (farmer != null) {
             farmer.setVillagerData(farmer.getVillagerData().setProfession(VillagerProfession.FARMER));
+            farmer.setVillagerXp(1);
             farmer.setCustomName(Component.literal("焦急的老农 · 福伯").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             farmer.setCustomNameVisible(true);
+            farmer.addTag(TAG_NPC_FU);
+            farmer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOWL));
             farmer.setPersistenceRequired();
             farmer.setInvulnerable(true);
             farmer.setNoAi(true);
@@ -454,14 +461,22 @@ public class CrazyBirdVillageBuilder {
         return farmer;
     }
 
-    private static void spawnVillageResident(ServerLevel level, BlockPos pos, VillagerProfession profession, String name, float yaw) {
+    private static void spawnVillageResident(ServerLevel level, BlockPos pos, VillagerProfession profession,
+                                             String name, float yaw, String roleTag, ItemStack heldProp) {
         Villager resident = EntityType.VILLAGER.create(level);
         if (resident != null) {
             resident.setVillagerData(resident.getVillagerData().setProfession(profession));
+            resident.setVillagerXp(1);
             resident.setCustomName(Component.literal(name).withStyle(ChatFormatting.AQUA));
             resident.setCustomNameVisible(true);
+            resident.addTag(roleTag);
+            if (!heldProp.isEmpty()) {
+                resident.setItemSlot(EquipmentSlot.MAINHAND, heldProp);
+            }
             resident.setPersistenceRequired();
             resident.setInvulnerable(true);
+            // 锁定各自岗位驻守，避免全村村民被农舍门前的床/炼药锅/木桶 POI 吸引去堵门
+            resident.setNoAi(true);
             resident.moveTo(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, yaw, 0.0F);
             level.addFreshEntity(resident);
         }

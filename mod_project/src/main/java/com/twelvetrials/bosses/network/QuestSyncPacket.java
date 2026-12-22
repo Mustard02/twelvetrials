@@ -30,6 +30,9 @@ public class QuestSyncPacket {
         QuestSnapshot s = msg.snapshot;
         buf.writeVarInt(s.birdStage());
         buf.writeBoolean(s.inspectedPot());
+        buf.writeBoolean(s.talkedLi());
+        buf.writeBoolean(s.talkedZhao());
+        buf.writeBoolean(s.talkedWang());
         buf.writeVarInt(s.birdEnding());
         buf.writeBoolean(s.ending1Unlocked());
         buf.writeBoolean(s.ending2Unlocked());
@@ -47,6 +50,9 @@ public class QuestSyncPacket {
     public static QuestSyncPacket decode(FriendlyByteBuf buf) {
         QuestSnapshot s = new QuestSnapshot(
                 buf.readVarInt(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean(),
                 buf.readBoolean(),
                 buf.readVarInt(),
                 buf.readBoolean(),

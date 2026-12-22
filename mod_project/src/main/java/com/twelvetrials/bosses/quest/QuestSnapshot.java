@@ -11,6 +11,9 @@ package com.twelvetrials.bosses.quest;
 public record QuestSnapshot(
         int birdStage,
         boolean inspectedPot,
+        boolean talkedLi,
+        boolean talkedZhao,
+        boolean talkedWang,
         int birdEnding,
         boolean ending1Unlocked,
         boolean ending2Unlocked,
@@ -29,7 +32,7 @@ public record QuestSnapshot(
     public static final String DEFAULT_TRACKED_QUEST = "main_illager_king";
 
     public static final QuestSnapshot EMPTY = new QuestSnapshot(
-            0, false, 0, false, false,
+            0, false, false, false, false, 0, false, false,
             DEFAULT_TRACKED_QUEST,
             false, false, false,
             0, 0
@@ -45,7 +48,7 @@ public record QuestSnapshot(
 
     public QuestSnapshot withTrackedQuest(String questId) {
         return new QuestSnapshot(
-                birdStage, inspectedPot, birdEnding, ending1Unlocked, ending2Unlocked,
+                birdStage, inspectedPot, talkedLi, talkedZhao, talkedWang, birdEnding, ending1Unlocked, ending2Unlocked,
                 questId == null ? "" : questId,
                 killedIllagerKing, killedNetherSovereign, killedThunderScale,
                 relicMask, eggsCleared
