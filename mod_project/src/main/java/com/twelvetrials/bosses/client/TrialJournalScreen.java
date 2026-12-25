@@ -1,5 +1,7 @@
 package com.twelvetrials.bosses.client;
 
+import com.twelvetrials.bosses.fate.BossFate;
+import com.twelvetrials.bosses.network.FateActionPacket;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.network.TrackQuestPacket;
 import com.twelvetrials.bosses.quest.QuestCatalog;
@@ -31,7 +33,8 @@ public class TrialJournalScreen extends Screen {
     private static final int TAB_SIDE = 2;
     private static final int TAB_CONTRACT = 3;
     private static final int TAB_DONE = 4;
-    private static final String[] TAB_NAMES = {"全部", "主线", "支线", "悬赏", "已完成"};
+    private static final int TAB_FATE = 5;
+    private static final String[] TAB_NAMES = {"全部", "主线", "支线", "悬赏", "已完成", "神格"};
 
     // 黑曜石皮革 + 仿古铜金 RPG 配色板
     private static final int COL_BG_OUTER = 0xF210131C;
@@ -79,6 +82,7 @@ public class TrialJournalScreen extends Screen {
     // 渲染帧命中测试缓存
     private final List<LeftRow> renderedLeftRows = new ArrayList<>();
     private final List<RewardSlot> activeRewardSlots = new ArrayList<>();
+    private final List<FateClickBox> fateClickBoxes = new ArrayList<>();
     private int trackBtnX, trackBtnY, trackBtnW, trackBtnH;
     private int endingBtnX, endingBtnY, endingBtnW, endingBtnH;
     private boolean endingBtnVisible = false;
@@ -87,6 +91,7 @@ public class TrialJournalScreen extends Screen {
 
     private record LeftRow(int x, int y, int w, int h, boolean isHeader, String groupKey, QuestCatalog.QuestView quest) {}
     private record RewardSlot(int x, int y, ItemStack stack) {}
+    private record FateClickBox(int x, int y, int w, int h, int action, int param) {}
 
     public TrialJournalScreen() {
         super(Component.literal("十二试炼 · 冒险任务日志"));
@@ -203,6 +208,21 @@ public class TrialJournalScreen extends Screen {
                 }
             }
 
+            // 2.5 「神格与异化」专属交互按钮
+            if (activeTab == TAB_FATE) {
+                for (FateClickBox box : fateClickBoxes) {
+                    if (hit(mouseX, mouseY, box.x, box.y, box.w, box.h)) {
+                        if (box.action == -99) {
+                            ClientScreenHelper.openFateChoice(box.param);
+                        } else {
+                            ModNetwork.sendToServer(new FateActionPacket(box.action, box.param));
+                        }
+                        return true;
+                    }
+                }
+                return super.mouseClicked(mouseX, mouseY, button);
+            }
+
             // 3. 左侧任务树点击（必须在 scissor 区域内）
             int listTop = guiY + headerH + tabBarH + 4;
             int listBot = guiY + guiH - footerH - 2;
@@ -249,6 +269,7 @@ public class TrialJournalScreen extends Screen {
         this.renderBackground(g);
         renderedLeftRows.clear();
         activeRewardSlots.clear();
+        fateClickBoxes.clear();
         endingBtnVisible = false;
 
         QuestSnapshot snap = ClientQuestData.getSnapshot();
@@ -304,9 +325,13 @@ public class TrialJournalScreen extends Screen {
         g.fill(guiX + leftW, contentTop, guiX + leftW + 1, contentBot, COL_GOLD_DIM);
         g.fill(guiX + leftW + 1, contentTop, guiX + guiW - 1, contentBot, COL_BG_RIGHT);
 
-        renderLeftPane(g, allQuests, snap, contentTop, contentBot, mouseX, mouseY);
-        if (selected != null) {
-            renderRightPane(g, selected, snap, contentTop, contentBot, mouseX, mouseY);
+        if (activeTab == TAB_FATE) {
+            renderFateTab(g, snap, contentTop, contentBot, mouseX, mouseY);
+        } else {
+            renderLeftPane(g, allQuests, snap, contentTop, contentBot, mouseX, mouseY);
+            if (selected != null) {
+                renderRightPane(g, selected, snap, contentTop, contentBot, mouseX, mouseY);
+            }
         }
 
         // 5. 底部快捷操作提示栏
@@ -345,8 +370,8 @@ public class TrialJournalScreen extends Screen {
 
         int tx = guiX + 8;
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            String label = TAB_NAMES[i] + "(" + counts[i] + ")";
-            int tw = this.font.width(label) + 16;
+            String label = (i == TAB_FATE) ? "✦ " + TAB_NAMES[i] : TAB_NAMES[i] + "(" + counts[i] + ")";
+            int tw = this.font.width(label) + 14;
             tabXs[i] = tx;
             tabWs[i] = tw;
 
@@ -363,6 +388,155 @@ public class TrialJournalScreen extends Screen {
             g.drawCenteredString(this.font, label, tx + tw / 2, barY + 7, col);
             tx += tw + 3;
         }
+    }
+
+    private void renderFateTab(GuiGraphics g, QuestSnapshot snap, int top, int bot, int mx, int my) {
+        int corr = snap.corruptionCount();
+        int div = snap.divinityCount();
+        int availPts = snap.availableDivinityPoints();
+
+        // === 左栏：双路线天平 / 兽性负荷 / 待抉择 / 堕落新王 ===
+        int lx = guiX + 10;
+        int lw = leftW - 20;
+        int ly = top + 10;
+
+        String title = BossFate.pathTitle(corr, div);
+        g.drawString(this.font, "❖ 当前神格", lx, ly, COL_GOLD_BRIGHT, true);
+        ly += 12;
+        g.drawString(this.font, title, lx, ly, BossFate.pathColor(corr, div), true);
+        ly += 15;
+
+        // 堕化 / 神性双计数器
+        g.fill(lx, ly, lx + lw, ly + 22, 0xFF1A1F2E);
+        g.fill(lx, ly, lx + 2, ly + 22, 0xFFFF5566);
+        g.fill(lx + lw - 2, ly, lx + lw, ly + 22, COL_GOLD_BRIGHT);
+        g.drawString(this.font, "§c堕化 " + corr + "/4", lx + 8, ly + 7, 0xFFFF8899, false);
+        String divStr = "§e神性 " + div + "/4";
+        g.drawString(this.font, divStr, lx + lw - this.font.width(divStr) - 8, ly + 7, COL_GOLD_BRIGHT, false);
+        ly += 30;
+
+        // 兽性负荷条
+        g.drawString(this.font, "§c▍ 兽性负荷：" + snap.beastLoad() + "%", lx, ly, 0xFFD9C0C4, false);
+        ly += 11;
+        g.fill(lx, ly, lx + lw, ly + 7, 0xFF23161B);
+        int fill = (int) (lw * (Math.min(100, snap.beastLoad()) / 100.0F));
+        if (fill > 0) g.fill(lx, ly, lx + fill, ly + 7, snap.beastLoad() >= 75 ? 0xFFFF3344 : 0xFFC94458);
+        ly += 14;
+
+        // 当前反噬说明
+        String backlash = switch (corr) {
+            case 0 -> "纯净状态 · 无堕化反噬";
+            case 1 -> "初染污浊：熟食反胃，生肉甘甜";
+            case 2 -> "兽性外显：黑烟溢出，村民躲避";
+            default -> "旧神低语：每75s触发癫狂潮汐+村民恐惧";
+        };
+        for (FormattedCharSequence seq : this.font.split(Component.literal(backlash), lw)) {
+            g.drawString(this.font, seq, lx, ly, corr == 0 ? COL_DONE : 0xFFD49A9A, false);
+            ly += 10;
+        }
+        ly += 6;
+
+        // 待处理的战后残骸抉择按钮
+        if (snap.pendingFateMask() != 0) {
+            g.drawString(this.font, "§e✦ 待抉择的 Boss 残骸：", lx, ly, COL_ACTIVE, false);
+            ly += 12;
+            for (BossFate f : BossFate.values()) {
+                if (snap.hasPendingFate(f.bit) && ly + 18 <= bot - 28) {
+                    boolean hov = hit(mx, my, lx, ly, lw, 17);
+                    g.fill(lx, ly, lx + lw, ly + 17, COL_GOLD_BRIGHT);
+                    g.fill(lx + 1, ly + 1, lx + lw - 1, ly + 16, hov ? 0xFF33291A : 0xFF231E15);
+                    g.drawCenteredString(this.font, "§e抉择：" + f.bossName, lx + lw / 2, ly + 5, 0xFFFFFFFF);
+                    fateClickBoxes.add(new FateClickBox(lx, ly, lw, 17, -99, f.bit));
+                    ly += 20;
+                }
+            }
+        }
+
+        // 底部：堕落新王 PvP 裁决模式开关
+        int duelY = bot - 26;
+        boolean canDuel = corr >= 3;
+        boolean duelOn = snap.fallenDuelMode();
+        boolean hovDuel = canDuel && hit(mx, my, lx, duelY, lw, 18);
+        g.fill(lx, duelY, lx + lw, duelY + 18, duelOn ? 0xFFFF4455 : (canDuel ? 0xFF8C3B48 : 0xFF2B324B));
+        g.fill(lx + 1, duelY + 1, lx + lw - 1, duelY + 17, duelOn ? 0xFF42141B : (hovDuel ? 0xFF2F171F : 0xFF171B26));
+        String duelText = !canDuel ? "§8堕落新王 (需堕化≥3)" : (duelOn ? "§c✔ 新王裁决中 (点击退出)" : "§e⚔ 开启堕落新王对决");
+        g.drawCenteredString(this.font, duelText, lx + lw / 2, duelY + 5, 0xFFFFFFFF);
+        if (canDuel) {
+            fateClickBoxes.add(new FateClickBox(lx, duelY, lw, 18, FateActionPacket.ACTION_TOGGLE_FALLEN_DUEL, 0));
+        }
+
+        // === 右栏：堕神 Boss 掠夺技能槽 + 新神圣佑天赋树 ===
+        int rx = guiX + leftW + 10;
+        int rw = guiW - leftW - 20;
+        int ry = top + 10;
+
+        g.drawString(this.font, "§c▍ 堕神 · Boss 掠夺技能槽（点击装备 · [R]施放 [G]切换）", rx, ry, 0xFFFF8899, true);
+        ry += 13;
+        int cardGap = 6;
+        int cw = (rw - cardGap) / 2;
+        int ch = 40;
+        for (int i = 0; i < BossFate.values().length; i++) {
+            BossFate f = BossFate.values()[i];
+            int cx = rx + (i % 2) * (cw + cardGap);
+            int cy = ry + (i / 2) * (ch + 5);
+            boolean owned = snap.hasDevoured(f.bit);
+            boolean purified = snap.hasPurified(f.bit);
+            boolean eq = owned && snap.equippedBossBit() == f.bit;
+            boolean hov = owned && hit(mx, my, cx, cy, cw, ch);
+
+            int bCol = eq ? COL_GOLD_BRIGHT : (owned ? (0xFF000000 | f.accentRgb) : (purified ? 0xFF3E6B58 : 0xFF2B324B));
+            int bgCol = eq ? 0xFF2D2518 : (hov ? 0xFF25202E : 0xFF171B26);
+            g.fill(cx, cy, cx + cw, cy + ch, bCol);
+            g.fill(cx + 1, cy + 1, cx + cw - 1, cy + ch - 1, bgCol);
+
+            String tag = eq ? "§e[已装备] " : (owned ? "§c[已吞噬] " : (purified ? "§a[已净化] " : "§8[未抉择] "));
+            g.drawString(this.font, tag + f.skillName, cx + 6, cy + 5, owned ? 0xFFF2EDE0 : COL_TEXT_MUTED, false);
+            g.drawString(this.font, this.font.plainSubstrByWidth(f.bossName + " · " + f.visualDesc, cw - 12),
+                    cx + 6, cy + 17, owned ? COL_TEXT_SUB : COL_TEXT_MUTED, false);
+            g.drawString(this.font, this.font.plainSubstrByWidth(f.skillDesc, cw - 12),
+                    cx + 6, cy + 28, owned ? 0xFFD9C07A : 0xFF555B6E, false);
+            if (owned) {
+                fateClickBoxes.add(new FateClickBox(cx, cy, cw, ch, FateActionPacket.ACTION_EQUIP_SKILL, f.bit));
+            }
+        }
+        ry += (ch + 5) * 2 + 8;
+
+        // 新神圣佑天赋树
+        g.drawString(this.font, "§e▍ 新神 · 圣佑天赋树（可用神格点：" + availPts + "）", rx, ry, COL_GOLD_BRIGHT, true);
+        ry += 13;
+        int nGap = 6;
+        int nw = (rw - nGap * 2) / 3;
+        int nh = 62;
+        for (int n = 0; n < 3; n++) {
+            int nx = rx + n * (nw + nGap);
+            boolean unlocked = snap.hasDivinityNode(n);
+            boolean canBuy = !unlocked && availPts > 0;
+            boolean hov = canBuy && hit(mx, my, nx, ry, nw, nh);
+            int accent = BossFate.divinityNodeRgb(n);
+            g.fill(nx, ry, nx + nw, ry + nh, unlocked ? accent : (canBuy ? COL_GOLD_DIM : 0xFF2B324B));
+            g.fill(nx + 1, ry + 1, nx + nw - 1, ry + nh - 1, unlocked ? 0xFF1A282B : (hov ? 0xFF262D42 : 0xFF151924));
+
+            g.drawString(this.font, BossFate.divinityNodeName(n), nx + 5, ry + 5, unlocked ? accent : COL_TEXT_MAIN, false);
+            int dy = ry + 18;
+            for (FormattedCharSequence seq : this.font.split(Component.literal(BossFate.divinityNodeDesc(n)), nw - 10)) {
+                if (dy + 9 > ry + nh - 14) break;
+                g.drawString(this.font, seq, nx + 5, dy, COL_TEXT_SUB, false);
+                dy += 9;
+            }
+            String st = unlocked ? "§a✔ 已点亮" : (canBuy ? "§e点击点亮 (-1)" : "§8需神格点");
+            g.drawCenteredString(this.font, st, nx + nw / 2, ry + nh - 12, 0xFFFFFFFF);
+            if (canBuy) {
+                fateClickBoxes.add(new FateClickBox(nx, ry, nw, nh, FateActionPacket.ACTION_UNLOCK_DIVINITY, n));
+            }
+        }
+        ry += nh + 10;
+
+        // 联机混队互动提示条
+        g.fill(rx, ry, rx + rw, ry + 26, 0xCC1E222F);
+        g.fill(rx, ry, rx + 2, ry + 26, 0xFF5CE8FF);
+        g.drawString(this.font, "§b❖ 联机混队互动：「光暗双生」", rx + 7, ry + 4, 0xFF5CE8FF, false);
+        g.drawString(this.font, "§710格内新神与堕神同行：负荷涨幅-20%；新神[R]圣辉脉冲可替堕神队友强压负荷！",
+                rx + 7, ry + 15, COL_TEXT_SUB, false);
     }
 
     private void renderLeftPane(GuiGraphics g, List<QuestCatalog.QuestView> all, QuestSnapshot snap,

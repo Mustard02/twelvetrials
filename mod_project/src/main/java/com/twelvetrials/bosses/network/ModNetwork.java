@@ -1,6 +1,8 @@
 package com.twelvetrials.bosses.network;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.event.CrazyBirdStoryEvents;
+import com.twelvetrials.bosses.quest.QuestSnapshot;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.List;
 
 public class ModNetwork {
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TwelveTrialsMod.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -41,6 +43,24 @@ public class ModNetwork {
                 .decoder(SpeechBubblePacket::decode)
                 .consumerMainThread(SpeechBubblePacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(FateActionPacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(FateActionPacket::encode)
+                .decoder(FateActionPacket::decode)
+                .consumerMainThread(FateActionPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(OpenFateChoicePacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenFateChoicePacket::encode)
+                .decoder(OpenFateChoicePacket::decode)
+                .consumerMainThread(OpenFateChoicePacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(PlayerVisualSyncPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PlayerVisualSyncPacket::encode)
+                .decoder(PlayerVisualSyncPacket::decode)
+                .consumerMainThread(PlayerVisualSyncPacket::handle)
+                .add();
     }
 
     public static void sendToPlayer(ServerPlayer player, QuestSyncPacket packet) {
@@ -49,6 +69,29 @@ public class ModNetwork {
 
     public static void sendToServer(TrackQuestPacket packet) {
         CHANNEL.sendToServer(packet);
+    }
+
+    public static void sendToServer(FateActionPacket packet) {
+        CHANNEL.sendToServer(packet);
+    }
+
+    public static void sendOpenFateChoice(ServerPlayer player, int bossBit) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new OpenFateChoicePacket(bossBit));
+    }
+
+    public static void broadcastPlayerVisuals(ServerPlayer player) {
+        QuestSnapshot s = CrazyBirdStoryEvents.buildSnapshot(player);
+        PlayerVisualSyncPacket pkt = new PlayerVisualSyncPacket(
+                player.getId(), s.devouredMask(), s.divinityCount(), s.fallenDuelMode());
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), pkt);
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> player), pkt);
+    }
+
+    public static void sendPlayerVisualsTo(ServerPlayer viewer, ServerPlayer target) {
+        QuestSnapshot s = CrazyBirdStoryEvents.buildSnapshot(target);
+        PlayerVisualSyncPacket pkt = new PlayerVisualSyncPacket(
+                target.getId(), s.devouredMask(), s.divinityCount(), s.fallenDuelMode());
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> viewer), pkt);
     }
 
     public static void sendSpeechBubble(Entity speaker, String text, int borderRgb, int durationTicks) {

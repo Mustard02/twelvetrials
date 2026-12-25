@@ -3,6 +3,7 @@ package com.twelvetrials.bosses.client;
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.registry.ModEntities;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -27,5 +28,15 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("quest_tracker", QuestTrackerHud.OVERLAY);
+    }
+
+    @SubscribeEvent
+    public static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
+        for (String skin : event.getSkins()) {
+            var renderer = event.getSkin(skin);
+            if (renderer instanceof PlayerRenderer playerRenderer) {
+                playerRenderer.addLayer(new PlayerCorruptionLayer(playerRenderer));
+            }
+        }
     }
 }

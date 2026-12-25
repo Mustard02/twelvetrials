@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses.client;
 
+import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.quest.QuestCatalog;
 import com.twelvetrials.bosses.quest.QuestSnapshot;
 import net.minecraft.client.Minecraft;
@@ -34,9 +35,61 @@ public class QuestTrackerHud {
             }
         }
 
+        // A2. 右下角堕神/新神主动技与「兽性负荷」条（觉醒任一路线后显示）
+        if (mc.screen == null && (snap.corruptionCount() > 0 || snap.divinityCount() > 0)) {
+            renderFateHud(g, font, screenWidth, screenHeight, snap);
+        }
+
         // B. 顶部中央任务提示横幅（上古卷轴 / 巫师 3 风格）
         renderToast(g, font, screenWidth);
     };
+
+    private static void renderFateHud(GuiGraphics g, Font font, int screenWidth, int screenHeight, QuestSnapshot snap) {
+        int boxW = 148;
+        int x = screenWidth - boxW - 8;
+        int hasCorr = snap.corruptionCount() > 0 ? 1 : 0;
+        int boxH = hasCorr > 0 ? 38 : 26;
+        int y = screenHeight - boxH - 10;
+
+        int eq = snap.equippedBossBit();
+        String skillLabel;
+        int accent;
+        if (eq >= 0 && snap.hasDevoured(eq) && BossFate.byBit(eq) != null) {
+            BossFate f = BossFate.byBit(eq);
+            skillLabel = "[R] " + f.skillName;
+            accent = 0xFF000000 | f.accentRgb;
+        } else if (snap.divinityCount() > 0) {
+            skillLabel = "[R] 圣辉净化脉冲";
+            accent = 0xFFE6BE5A;
+        } else {
+            skillLabel = "[G] 切换技能槽";
+            accent = 0xFF8C92A4;
+        }
+
+        g.fill(x, y, x + boxW, y + boxH, 0xAA0E1119);
+        g.fill(x, y, x + boxW, y + 1, accent);
+        g.fill(x, y + boxH - 1, x + boxW, y + boxH, 0x668C6B23);
+        g.fill(x + boxW - 2, y, x + boxW, y + boxH, accent);
+
+        g.drawString(font, font.plainSubstrByWidth(skillLabel, boxW - 14), x + 6, y + 5, accent, true);
+        String hint = snap.fallenDuelMode() ? "§c新王裁决中" : "[G]切换 [J]神格";
+        g.drawString(font, hint, x + 6, y + 15, 0xFFB8B0A0, false);
+
+        if (hasCorr > 0) {
+            int barX = x + 6;
+            int barY = y + 27;
+            int barW = boxW - 14;
+            int load = Math.max(0, Math.min(100, snap.beastLoad()));
+            int fillW = (int) (barW * (load / 100.0F));
+            boolean high = load >= 75;
+            int barCol = high ? 0xFFFF3344 : 0xFFC94458;
+            g.fill(barX, barY, barX + barW, barY + 5, 0xFF23161B);
+            if (fillW > 0) {
+                g.fill(barX, barY, barX + fillW, barY + 5, barCol);
+            }
+            g.drawString(font, "负荷 " + load + "%", barX + 2, barY - 1, high ? 0xFFFFEEEE : 0xFFD9C0C4, false);
+        }
+    }
 
     private static void renderTracker(GuiGraphics g, Font font, int screenWidth, QuestCatalog.QuestView q) {
         int boxW = 162;

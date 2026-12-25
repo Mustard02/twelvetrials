@@ -22,7 +22,14 @@ public record QuestSnapshot(
         boolean killedNetherSovereign,
         boolean killedThunderScale,
         int relicMask,
-        int eggsCleared
+        int eggsCleared,
+        int devouredMask,
+        int purifiedMask,
+        int pendingFateMask,
+        int beastLoad,
+        int equippedBossBit,
+        int divinityTreeMask,
+        boolean fallenDuelMode
 ) {
     public static final int RELIC_WAR_GOD_BELT = 0;
     public static final int RELIC_NETHER_STAR = 1;
@@ -35,7 +42,8 @@ public record QuestSnapshot(
             0, false, false, false, false, 0, false, false,
             DEFAULT_TRACKED_QUEST,
             false, false, false,
-            0, 0
+            0, 0,
+            0, 0, 0, 0, -1, 0, false
     );
 
     public int relicCount() {
@@ -46,12 +54,41 @@ public record QuestSnapshot(
         return (relicMask & (1 << bit)) != 0;
     }
 
+    public int corruptionCount() {
+        return Integer.bitCount(devouredMask & 0xF);
+    }
+
+    public int divinityCount() {
+        return Integer.bitCount(purifiedMask & 0xF);
+    }
+
+    public int availableDivinityPoints() {
+        return Math.max(0, divinityCount() - Integer.bitCount(divinityTreeMask & 0x7));
+    }
+
+    public boolean hasDevoured(int bit) {
+        return (devouredMask & (1 << bit)) != 0;
+    }
+
+    public boolean hasPurified(int bit) {
+        return (purifiedMask & (1 << bit)) != 0;
+    }
+
+    public boolean hasPendingFate(int bit) {
+        return (pendingFateMask & (1 << bit)) != 0;
+    }
+
+    public boolean hasDivinityNode(int bit) {
+        return (divinityTreeMask & (1 << bit)) != 0;
+    }
+
     public QuestSnapshot withTrackedQuest(String questId) {
         return new QuestSnapshot(
                 birdStage, inspectedPot, talkedLi, talkedZhao, talkedWang, birdEnding, ending1Unlocked, ending2Unlocked,
                 questId == null ? "" : questId,
                 killedIllagerKing, killedNetherSovereign, killedThunderScale,
-                relicMask, eggsCleared
+                relicMask, eggsCleared,
+                devouredMask, purifiedMask, pendingFateMask, beastLoad, equippedBossBit, divinityTreeMask, fallenDuelMode
         );
     }
 }

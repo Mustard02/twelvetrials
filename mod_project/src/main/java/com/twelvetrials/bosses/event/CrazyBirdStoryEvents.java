@@ -59,6 +59,13 @@ public class CrazyBirdStoryEvents {
     public static final String NBT_KILLED_THUNDER_SCALE = "twelvetrials_killed_thunder_scale";
     public static final String NBT_RELIC_MASK = "twelvetrials_relic_mask";
     public static final String NBT_EGGS_CLEARED = "twelvetrials_eggs_cleared";
+    public static final String NBT_DEVOURED_MASK = "twelvetrials_devoured_mask";
+    public static final String NBT_PURIFIED_MASK = "twelvetrials_purified_mask";
+    public static final String NBT_PENDING_FATE_MASK = "twelvetrials_pending_fate_mask";
+    public static final String NBT_BEAST_LOAD = "twelvetrials_beast_load";
+    public static final String NBT_EQUIPPED_BOSS_BIT = "twelvetrials_equipped_boss_bit";
+    public static final String NBT_DIVINITY_TREE_MASK = "twelvetrials_divinity_tree_mask";
+    public static final String NBT_FALLEN_DUEL_MODE = "twelvetrials_fallen_duel_mode";
 
     private enum Role { FU, LI, ZHAO, WANG, GENERIC }
 
@@ -68,6 +75,9 @@ public class CrazyBirdStoryEvents {
         CompoundTag data = player.getPersistentData();
         if (!data.contains(NBT_TRACKED_QUEST)) {
             data.putString(NBT_TRACKED_QUEST, QuestSnapshot.DEFAULT_TRACKED_QUEST);
+        }
+        if (!data.contains(NBT_EQUIPPED_BOSS_BIT)) {
+            data.putInt(NBT_EQUIPPED_BOSS_BIT, -1);
         }
         if (!data.getBoolean(NBT_GIVEN_JOURNAL)) {
             data.putBoolean(NBT_GIVEN_JOURNAL, true);
@@ -109,6 +119,13 @@ public class CrazyBirdStoryEvents {
         newData.putBoolean(NBT_KILLED_THUNDER_SCALE, oldData.getBoolean(NBT_KILLED_THUNDER_SCALE));
         newData.putInt(NBT_RELIC_MASK, oldData.getInt(NBT_RELIC_MASK));
         newData.putInt(NBT_EGGS_CLEARED, oldData.getInt(NBT_EGGS_CLEARED));
+        newData.putInt(NBT_DEVOURED_MASK, oldData.getInt(NBT_DEVOURED_MASK));
+        newData.putInt(NBT_PURIFIED_MASK, oldData.getInt(NBT_PURIFIED_MASK));
+        newData.putInt(NBT_PENDING_FATE_MASK, oldData.getInt(NBT_PENDING_FATE_MASK));
+        newData.putInt(NBT_BEAST_LOAD, oldData.getInt(NBT_BEAST_LOAD));
+        newData.putInt(NBT_EQUIPPED_BOSS_BIT, oldData.contains(NBT_EQUIPPED_BOSS_BIT) ? oldData.getInt(NBT_EQUIPPED_BOSS_BIT) : -1);
+        newData.putInt(NBT_DIVINITY_TREE_MASK, oldData.getInt(NBT_DIVINITY_TREE_MASK));
+        newData.putBoolean(NBT_FALLEN_DUEL_MODE, oldData.getBoolean(NBT_FALLEN_DUEL_MODE));
     }
 
     public static boolean refreshRelicMask(ServerPlayer player) {
@@ -161,7 +178,14 @@ public class CrazyBirdStoryEvents {
                 data.getBoolean(NBT_KILLED_NETHER_SOVEREIGN),
                 data.getBoolean(NBT_KILLED_THUNDER_SCALE),
                 data.getInt(NBT_RELIC_MASK),
-                data.getInt(NBT_EGGS_CLEARED)
+                data.getInt(NBT_EGGS_CLEARED),
+                data.getInt(NBT_DEVOURED_MASK),
+                data.getInt(NBT_PURIFIED_MASK),
+                data.getInt(NBT_PENDING_FATE_MASK),
+                data.getInt(NBT_BEAST_LOAD),
+                data.contains(NBT_EQUIPPED_BOSS_BIT) ? data.getInt(NBT_EQUIPPED_BOSS_BIT) : -1,
+                data.getInt(NBT_DIVINITY_TREE_MASK),
+                data.getBoolean(NBT_FALLEN_DUEL_MODE)
         );
     }
 
@@ -172,6 +196,7 @@ public class CrazyBirdStoryEvents {
     public static void syncQuestToPlayer(ServerPlayer player, int toastType, String toastTitle, String toastSubtitle) {
         refreshRelicMask(player);
         ModNetwork.sendToPlayer(player, new QuestSyncPacket(buildSnapshot(player), toastType, toastTitle, toastSubtitle));
+        ModNetwork.broadcastPlayerVisuals(player);
     }
 
     public static void advanceBirdStage(ServerPlayer player, int newStage) {
@@ -216,6 +241,34 @@ public class CrazyBirdStoryEvents {
         Role role = identifyRole(villager);
         CompoundTag data = player.getPersistentData();
         int stage = data.getInt(NBT_BIRD_STORY_STAGE);
+        int corruption = Integer.bitCount(data.getInt(NBT_DEVOURED_MASK) & 0xF);
+
+        // 堕化度 >= 3：翠羽村村民惊恐躲避、拒绝对话（顶级 Show, Don't Tell 反馈）
+        if (corruption >= 3 && role != Role.GENERIC && stage != 1) {
+            switch (role) {
+                case FU -> npcSpeak(player, villager, "[福伯]", "别、别过来！！你身上长的那是什么鬼东西……快离开翠羽村！！", 0xFF5566, ChatFormatting.RED, 130);
+                case LI -> npcSpeak(player, villager, "[李婶]", "啊——！救命啊！你……你的眼睛和背后怎么变成怪物了！！", 0xFF5566, ChatFormatting.RED, 130);
+                case ZHAO -> npcSpeak(player, villager, "[赵叔]", "站住！别再往前一步！我手里这把铁斧可不认昔日的恩人！", 0xFF5566, ChatFormatting.RED, 130);
+                case WANG -> npcSpeak(player, villager, "[老王]", "咕、咕噜……连烤鸡腿都不香了，你比那只疯鸟还吓人……", 0xFF5566, ChatFormatting.RED, 130);
+                default -> {}
+            }
+            event.getLevel().playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.3F, 0.85F);
+            event.setCanceled(true);
+            return;
+        }
+
+        // 堕化度 1~2：在非关键调查阶段表现出眼神躲闪与不安
+        if (corruption > 0 && corruption < 3 && role != Role.GENERIC && stage >= 2 && stage < 6) {
+            switch (role) {
+                case FU -> npcSpeak(player, villager, "[福伯]", "你身上的味儿……怎么有点像后山那只疯鸟？离我的锅远点。", 0xFF9F5A, ChatFormatting.GOLD, 125);
+                case LI -> npcSpeak(player, villager, "[李婶]", "我……我不敢抬头看你。你刚才是不是吸收了什么不干净的东西？", 0xFF9F5A, ChatFormatting.GOLD, 125);
+                case ZHAO -> npcSpeak(player, villager, "[赵叔]", "外乡人，那力量能不用就别用吧……村里老辈说过，吃下旧神的人回不了头。", 0xFF9F5A, ChatFormatting.GOLD, 135);
+                case WANG -> npcSpeak(player, villager, "[老王]", "嘿、嘿嘿……你瞪着我的眼神，看得老王我心里发毛啊。", 0xFF9F5A, ChatFormatting.GOLD, 125);
+                default -> {}
+            }
+            event.setCanceled(true);
+            return;
+        }
 
         // ========== Stage 0：尚未接取 ==========
         if (stage == 0) {

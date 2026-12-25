@@ -1,6 +1,8 @@
 package com.twelvetrials.bosses.entity;
 
 import com.twelvetrials.bosses.event.CrazyBirdStoryEvents;
+import com.twelvetrials.bosses.event.FateSystemEvents;
+import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
@@ -683,6 +685,13 @@ public class CrazyBirdEntity extends Monster implements GeoEntity {
         List<ServerPlayer> nearby = this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(56.0));
         for (ServerPlayer player : nearby) {
             CrazyBirdStoryEvents.recordBirdEnding(player, ending);
+            if (ending == 1) {
+                // 结局一救下大鸟：自然归入「净化 / 宽恕」新神线
+                FateSystemEvents.grantPurifySilent(player, BossFate.CRAZY_BIRD.bit);
+            } else if (ending == 2) {
+                // 结局二袖手旁观：弹出「吞噬残羽 vs 超度残魂」战后抉择诱惑！
+                FateSystemEvents.markPendingFate(player, BossFate.CRAZY_BIRD.bit, true);
+            }
         }
     }
 

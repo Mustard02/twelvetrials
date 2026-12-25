@@ -35,15 +35,19 @@ public class QuestProgressEvents {
         // 1. 主线试炼首领击杀检测（击杀者 + 同维度 56 格内所有玩家）
         String flagKey = null;
         String questTitle = null;
+        int fateBossBit = -1;
         if (entity instanceof IllagerKingEntity) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_ILLAGER_KING;
             questTitle = "第一试炼：守护龙娘与灾厄之王";
+            fateBossBit = 0;
         } else if (entity instanceof NetherSovereignEntity) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_NETHER_SOVEREIGN;
             questTitle = "幽冥圣骸：净化大贤者";
+            fateBossBit = 2;
         } else if (entity instanceof ThunderScaleGuardianEntity) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_THUNDER_SCALE;
             questTitle = "深海雷鸣：雷鳞守卫者";
+            fateBossBit = 3;
         }
 
         if (flagKey != null) {
@@ -59,6 +63,9 @@ public class QuestProgressEvents {
                 if (!data.getBoolean(flagKey)) {
                     data.putBoolean(flagKey, true);
                     CrazyBirdStoryEvents.syncQuestToPlayer(p, 3, questTitle, "试炼完成 · 史册已铭刻");
+                }
+                if (fateBossBit >= 0) {
+                    FateSystemEvents.markPendingFate(p, fateBossBit, true);
                 }
             }
             return;

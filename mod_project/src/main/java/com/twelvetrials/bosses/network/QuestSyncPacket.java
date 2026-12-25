@@ -42,6 +42,13 @@ public class QuestSyncPacket {
         buf.writeBoolean(s.killedThunderScale());
         buf.writeVarInt(s.relicMask());
         buf.writeVarInt(s.eggsCleared());
+        buf.writeVarInt(s.devouredMask());
+        buf.writeVarInt(s.purifiedMask());
+        buf.writeVarInt(s.pendingFateMask());
+        buf.writeVarInt(s.beastLoad());
+        buf.writeVarInt(s.equippedBossBit());
+        buf.writeVarInt(s.divinityTreeMask());
+        buf.writeBoolean(s.fallenDuelMode());
         buf.writeVarInt(msg.toastType);
         buf.writeUtf(msg.toastTitle, 128);
         buf.writeUtf(msg.toastSubtitle, 128);
@@ -62,7 +69,14 @@ public class QuestSyncPacket {
                 buf.readBoolean(),
                 buf.readBoolean(),
                 buf.readVarInt(),
-                buf.readVarInt()
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readBoolean()
         );
         int toastType = buf.readVarInt();
         String toastTitle = buf.readUtf(128);

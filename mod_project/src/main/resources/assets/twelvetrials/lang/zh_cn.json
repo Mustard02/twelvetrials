@@ -23,6 +23,8 @@
   "item.twelvetrials.trial_journal.tooltip": "右键或按 [J] 键打开 RPG 任务日志（主线 / 支线 / 悬赏 / 实时追踪与双结局史册）",
   "key.categories.twelvetrials": "赫拉克勒斯的 12 试炼",
   "key.twelvetrials.open_journal": "打开冒险任务日志",
+  "key.twelvetrials.cast_fate_skill": "施放堕神/新神主动技",
+  "key.twelvetrials.cycle_fate_skill": "切换堕神/新神技能槽",
   "item.twelvetrials.thunder_scale_core": "雷鳞风暴核",
   "item.twelvetrials.thunder_scale_core.tooltip": "第四试炼信物 · 源自雷鳞守卫者",
   "item.twelvetrials.bird_droppings": "大鸟排泄物",
