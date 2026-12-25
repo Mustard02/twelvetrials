@@ -60,7 +60,7 @@ Use when designing a new Boss, NPC, Dragon-Girl, or major redesign.
    python .agents/skills/mc-vivid-art-skill/scripts/make_sheet.py --mode row --out compare.png `
      "A: Theme A=concept_A.png" "B: Theme B=concept_B.png" "C: Theme C=concept_C.png"
    ```
-5. **Present the comparison sheet + individual links** to the user and lock the chosen direction before building 3D geometry. Archive the winning concept into `assets/concepts/`.
+5. **Present the comparison sheet + individual links** to the user and lock the chosen direction before building 3D geometry. Archive the winning concept into `art/concepts/`.
 
 ---
 
@@ -80,7 +80,7 @@ Use when designing a new Boss, NPC, Dragon-Girl, or major redesign.
      --in mat_prismarine_scales_vivid.png --out mat_crimson_dragon_scales.png `
      --target-hue 0.985 --val-hue-shift 0.08 --sat 1.15 --val 0.98 --lift 0.02
    ```
-4. **Archive verified masters** into `assets/materials/mat_<name>.png` (never leave model scripts coupled to temporary ComfyUI output filenames like `ComfyUI_00007_.png`).
+4. **Archive verified masters** into `art/materials/mat_<name>.png` (never leave model scripts coupled to temporary ComfyUI output filenames like `ComfyUI_00007_.png`).
 5. **Bake & Verify**: Sample tiles in Python using verified Bedrock `box_uv` orientations (`256×256` UV / `512×512` PNG + Glowmask), run 0-OOB UV checks, render 4-angle previews, and visually inspect every preview before building the Mod Jar.
 
 ---

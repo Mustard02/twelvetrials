@@ -4,6 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.entity.CrazyBirdEntity;
+import com.twelvetrials.bosses.entity.IllagerKingEntity;
+import com.twelvetrials.bosses.entity.NetherSovereignEntity;
+import com.twelvetrials.bosses.entity.ThunderScaleGuardianEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -27,6 +30,7 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = TwelveTrialsMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class EntityBubbleRenderer {
     private static final double MAX_RENDER_DIST_SQ = 48.0 * 48.0;
+    private static final double BOSS_MAX_RENDER_DIST_SQ = 64.0 * 64.0;
     private static final int MAX_WRAP_WIDTH = 156;
     private static final float FADE_IN_MS = 180.0F;
     private static final float FADE_OUT_MS = 500.0F;
@@ -39,7 +43,8 @@ public class EntityBubbleRenderer {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        if (mc.getEntityRenderDispatcher().distanceToSqr(entity) > MAX_RENDER_DIST_SQ) return;
+        double maxDistSq = isBossEntity(entity) ? BOSS_MAX_RENDER_DIST_SQ : MAX_RENDER_DIST_SQ;
+        if (mc.getEntityRenderDispatcher().distanceToSqr(entity) > maxDistSq) return;
 
         long elapsed = System.currentTimeMillis() - entry.startMs();
         long remaining = entry.durationMs() - elapsed;
@@ -89,11 +94,11 @@ public class EntityBubbleRenderer {
         MultiBufferSource buffers = event.getMultiBufferSource();
         ps.pushPose();
 
-        // 悬浮于实体原版名字上方
-        float yOffset = entity.getBbHeight() + (entity instanceof CrazyBirdEntity ? 1.05F : 0.88F);
+        // 悬浮于实体原版名字上方（Boss 实体采用更高偏移与更大字号以适配 Boss 战距离）
+        float yOffset = entity.getBbHeight() + getExtraYOffset(entity);
         ps.translate(0.0, yOffset, 0.0);
         ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        float scale = (entity instanceof CrazyBirdEntity) ? 0.024F : 0.020F;
+        float scale = getBubbleScale(entity);
         ps.scale(-scale, -scale, scale);
 
         Matrix4f mat = ps.last().pose();
@@ -132,6 +137,27 @@ public class EntityBubbleRenderer {
         }
 
         ps.popPose();
+    }
+
+    private static boolean isBossEntity(LivingEntity entity) {
+        return entity instanceof CrazyBirdEntity
+                || entity instanceof NetherSovereignEntity
+                || entity instanceof IllagerKingEntity
+                || entity instanceof ThunderScaleGuardianEntity;
+    }
+
+    private static float getExtraYOffset(LivingEntity entity) {
+        if (entity instanceof ThunderScaleGuardianEntity) return 1.25F;
+        if (entity instanceof IllagerKingEntity) return 1.20F;
+        if (entity instanceof NetherSovereignEntity) return 1.15F;
+        if (entity instanceof CrazyBirdEntity) return 1.05F;
+        return 0.88F;
+    }
+
+    private static float getBubbleScale(LivingEntity entity) {
+        if (entity instanceof ThunderScaleGuardianEntity) return 0.026F;
+        if (isBossEntity(entity)) return 0.024F;
+        return 0.020F;
     }
 
     private static void drawQuad(VertexConsumer vc, Matrix4f mat,
