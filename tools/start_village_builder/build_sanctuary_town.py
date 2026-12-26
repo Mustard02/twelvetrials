@@ -828,6 +828,7 @@ def build_mid_town_buildings(cv: VoxelCanvas) -> None:
             }),
             (1, "minecraft:iron_ingot", 4, None),
             (2, "minecraft:bread", 4, None),
+            (3, "minecraft:experience_bottle", 6, None),
         ],
     )
     cv.set(-56, 75, 14, cv.sid("minecraft:grindstone", face="floor", facing="south"))
