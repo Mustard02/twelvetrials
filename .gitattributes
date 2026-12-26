@@ -1,0 +1,2 @@
+# Preserve LF in CustomNPCs dialog/quest SNBT JSON files (avoid CRLF rendering artifacts on Windows)
+distribution/modpack/**/customnpcs/**/*.json text eol=lf
