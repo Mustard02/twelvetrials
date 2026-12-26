@@ -1,10 +1,10 @@
 # 起始城镇四幕主线剧情与任务引导设计文档
 
-> **落地载体**：内置原版数据包 [`modpack/saves/Helios_Sanctuary_StartVillage/datapacks/twelvetrials_story/`](../modpack/saves/Helios_Sanctuary_StartVillage/datapacks/twelvetrials_story/)（`pack_format: 15`，MC `1.20.1` 零编译即玩） + `CustomNPCs` 对话包（`StartVillage/302, 306, 401..405`）  
+> **落地载体**：内置原版数据包 [`distribution/modpack/saves/Helios_Sanctuary_StartVillage/datapacks/twelvetrials_story/`](../distribution/modpack/saves/Helios_Sanctuary_StartVillage/datapacks/twelvetrials_story/)（`pack_format: 15`，MC `1.20.1` 零编译即玩） + `CustomNPCs` 对话包（`StartVillage/302, 306, 401..405`）  
 > **生成器源码**：[`tools/start_village_builder/build_story_datapack.py`](../tools/start_village_builder/build_story_datapack.py)  
 > **配套场景**：[`start_village_design.md`](start_village_design.md)
 
-![赫拉圣城主线场景总图](../previews/start_village_map.png)
+![赫拉圣城主线场景总图](../art/previews/start_village_map.png)
 
 ---
 

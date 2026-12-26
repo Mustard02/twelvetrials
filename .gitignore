@@ -2,6 +2,8 @@
 mod_project/.gradle/
 mod_project/build/
 mod_project/run/
+mod_project/run-data/
+mod_project/mcmodsrepo/
 *.class
 *.log
 
@@ -14,9 +16,16 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .idea/
+mod_project/.idea/
 .vscode/
+mod_project/.vscode/
 *.iml
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
 
-# Minecraft save runtime files
-session.lock
-level.dat_old
+# Minecraft save runtime lock / backup files
+**/session.lock
+**/level.dat_old

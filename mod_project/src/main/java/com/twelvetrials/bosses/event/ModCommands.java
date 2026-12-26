@@ -22,7 +22,7 @@ import net.minecraftforge.fml.common.Mod;
  *  - /twelvetrials build_village              一键生成疯狂大鸟剧情村庄「翠羽村」
  *  - /twelvetrials spawn_farmer               在面前召唤老农福伯
  *  - /twelvetrials reset_bird_story           重置疯狂大鸟剧情进度与结局
- *  - /twelvetrials fate_choice <bird|illager|nether|thunder>  直接弹出对应 Boss 的堕神/新神抉择
+ *  - /twelvetrials fate_choice <bird|illager|nether|thunder|warden>  直接弹出对应 Boss 的堕神/新神抉择
  *  - /twelvetrials fallen_duel                切换「堕落新王」PvP 裁决模式（需堕化 ≥3）
  *  - /twelvetrials reset_fate                 重置双路线堕化/神性进度
  */
@@ -84,7 +84,7 @@ public class ModCommands {
                                     String key = StringArgumentType.getString(ctx, "boss");
                                     BossFate fate = BossFate.byCmdKey(key);
                                     if (fate == null) {
-                                        player.sendSystemMessage(Component.literal("§c用法：/twelvetrials fate_choice <bird|illager|nether|thunder>"));
+                                        player.sendSystemMessage(Component.literal("§c用法：/twelvetrials fate_choice <bird|illager|nether|thunder|warden>"));
                                         return 0;
                                     }
                                     // 若已抉择过，先允许重新测试该 Boss

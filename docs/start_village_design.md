@@ -1,11 +1,11 @@
 # 起始村庄设计文档：赫拉圣城 · 曙光试炼镇（300×300）
 
-> **存档路径**：[`modpack/saves/Helios_Sanctuary_StartVillage/`](../modpack/saves/Helios_Sanctuary_StartVillage/)  
+> **存档路径**：[`distribution/modpack/saves/Helios_Sanctuary_StartVillage/`](../distribution/modpack/saves/Helios_Sanctuary_StartVillage/)  
 > **生成器脚本**：[`tools/start_village_builder/`](../tools/start_village_builder/)  
 > **适用平台**：Minecraft `1.20.1` · Forge `47.4.13+` · `twelvetrials` + `geckolib` + `CustomNPCs-Unofficial`  
 > **出生点**：`(0, 65, 134)`（南凯旋门外，正对石拱桥、白石大道与北山绯金龙娘圣殿）
 
-![赫拉圣城俯视总图](../previews/start_village_map.png)
+![赫拉圣城俯视总图](../art/previews/start_village_map.png)
 
 ---
 
@@ -72,8 +72,8 @@
 ## 三、 安装、编辑与重建
 
 ### 1. 安装纯净起始存档
-1. 确保游戏已安装 [`modpack/mods/`](../modpack/mods/) 下的全部 3 个模组（`twelvetrials`、`geckolib`、`CustomNPCs-Unofficial`）。
-2. 将 [`modpack/saves/Helios_Sanctuary_StartVillage/`](../modpack/saves/Helios_Sanctuary_StartVillage/) 整个文件夹复制到 `.minecraft/saves/`（或对应版本隔离目录的 `saves/`）。
+1. 确保游戏已安装 [`distribution/modpack/mods/`](../distribution/modpack/mods/) 下的全部 5 个模组（`twelvetrials`、`geckolib`、`CustomNPCs-Unofficial`、`Xaero 小地图/世界地图`）。
+2. 将 [`distribution/modpack/saves/Helios_Sanctuary_StartVillage/`](../distribution/modpack/saves/Helios_Sanctuary_StartVillage/) 整个文件夹复制到 `.minecraft/saves/`（或对应版本隔离目录的 `saves/`）。
 3. 进游戏选择单人存档 **「赫拉圣城 · 起始试炼镇」** 即可。
 
 ### 2. 编辑 NPC 与任务线

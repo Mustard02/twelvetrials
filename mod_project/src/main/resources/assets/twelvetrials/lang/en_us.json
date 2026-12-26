@@ -7,6 +7,7 @@
   "entity.twelvetrials.crazy_egg": "Crazy Egg",
   "entity.twelvetrials.bird_droppings": "Bird Droppings",
   "entity.twelvetrials.thunder_scale_guardian": "Thunder-Scale Guardian",
+  "entity.twelvetrials.abyssal_warden": "Abyssal Warden",
   "item.twelvetrials.nether_star_remnant": "Nether Star Remnant",
   "item.twelvetrials.nether_star_remnant.tooltip": "Stage 1 Trial Relic - Dropped by the Nether Sovereign",
   "item.twelvetrials.war_god_belt": "Girdle of Hippolyta",
@@ -25,6 +26,8 @@
   "key.twelvetrials.open_journal": "Open Adventure Quest Journal",
   "item.twelvetrials.thunder_scale_core": "Thunder-Scale Storm Core",
   "item.twelvetrials.thunder_scale_core.tooltip": "Stage 1 Trial Relic - Dropped by the Thunder-Scale Guardian",
+  "item.twelvetrials.abyssal_echo_heart": "Abyssal Echo Heart",
+  "item.twelvetrials.abyssal_echo_heart.tooltip": "Stage 1 Finale Relic - Dropped by the Abyssal Warden",
   "item.twelvetrials.bird_droppings": "Bird Droppings",
   "item.twelvetrials.nether_sovereign_spawn_egg": "Nether Sovereign Spawn Egg",
   "item.twelvetrials.illager_king_spawn_egg": "Illager King Spawn Egg",
@@ -32,5 +35,6 @@
   "item.twelvetrials.crazy_bird_spawn_egg": "Crazy Bird Spawn Egg",
   "item.twelvetrials.crazy_chick_spawn_egg": "Crazy Chick Spawn Egg",
   "item.twelvetrials.thunder_scale_guardian_spawn_egg": "Thunder-Scale Guardian Spawn Egg",
+  "item.twelvetrials.abyssal_warden_spawn_egg": "Abyssal Warden Spawn Egg",
   "itemGroup.twelvetrials": "Twelve Trials Bosses"
 }

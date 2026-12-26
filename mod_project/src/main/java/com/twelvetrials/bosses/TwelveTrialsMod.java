@@ -35,12 +35,14 @@ public class TwelveTrialsMod {
                         output.accept(ModItems.BIRD_BLESSING_CHARM.get());
                         output.accept(ModItems.VILLAGER_FEAST_BUNDLE.get());
                         output.accept(ModItems.THUNDER_SCALE_CORE.get());
+                        output.accept(ModItems.ABYSSAL_ECHO_HEART.get());
                         output.accept(ModItems.NETHER_SOVEREIGN_SPAWN_EGG.get());
                         output.accept(ModItems.ILLAGER_KING_SPAWN_EGG.get());
                         output.accept(ModItems.TRIAL_SENTINEL_SPAWN_EGG.get());
                         output.accept(ModItems.CRAZY_BIRD_SPAWN_EGG.get());
                         output.accept(ModItems.CRAZY_CHICK_SPAWN_EGG.get());
                         output.accept(ModItems.THUNDER_SCALE_GUARDIAN_SPAWN_EGG.get());
+                        output.accept(ModItems.ABYSSAL_WARDEN_SPAWN_EGG.get());
                     })
                     .build()
     );

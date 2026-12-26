@@ -23,6 +23,7 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.CRAZY_EGG.get(), CrazyEggRenderer::new);
         event.registerEntityRenderer(ModEntities.BIRD_DROPPINGS.get(), ctx -> new ThrownItemRenderer<>(ctx, 1.35F, false));
         event.registerEntityRenderer(ModEntities.THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianRenderer::new);
+        event.registerEntityRenderer(ModEntities.ABYSSAL_WARDEN.get(), AbyssalWardenRenderer::new);
     }
 
     @SubscribeEvent

@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses.entity;
 
+import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -21,16 +22,21 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,6 +48,7 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -68,13 +75,19 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     public static final int STATE_STAR_BARRAGE = 8;
     public static final int STATE_STAGGER = 9;
     public static final int STATE_ULTIMATE_SKULL = 10;
+    public static final int STATE_SUMMON_WRAITHS = 11;
 
+    public static final String TAG_NETHER_WRAITH = "twelvetrials_nether_wraith";
     public static final float SHIELD_MAX_PROJECTILE_HP = 1000.0F;
     public static final float SHIELD_MAX_MELEE_BREAK = 250.0F;
 
     private static final String[] SHIELD_CHANTS = {
-            "“万骸静默，星穹垂幕——凡尘飞矢，皆归虚无！”",
-            "“以朽骨为铭，以死寂为壁——圣骸结界，启！”"
+            "万骸静默，星穹垂幕——凡尘飞矢，皆归虚无。",
+            "以朽骨为铭，以死寂为壁——圣骸结界，启。"
+    };
+    private static final String[] WRAITH_CHANTS = {
+            "随我赴死的旧部啊……再借汝等冥火一战。",
+            "未竟的誓言仍在燃烧——冥火死灵，现身吧。"
     };
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.reincarnated_wither.idle");
@@ -110,6 +123,9 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     private int dashCooldown = 60;
     private int blinkCooldown = 140;
     private int barrageCooldown = 120;
+    private int wraithCooldown = 120;
+    private int staggerDuration = 24;
+    private int lastPickedSkill = STATE_IDLE;
     private int kiteCounter = 0;
     private boolean actionFired = false;
     private boolean secondaryFired = false;
@@ -226,6 +242,52 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         }
     }
 
+    private void sendBossBubble(String text, int durationTicks) {
+        int borderRgb = this.isPhaseTwo() ? 0xC44DFF : 0x55D6FF;
+        ModNetwork.sendSpeechBubble(this, text, borderRgb, durationTicks);
+    }
+
+    private static boolean isSummonedWraith(LivingEntity entity) {
+        return entity instanceof Vex vex && vex.getPersistentData().getBoolean(TAG_NETHER_WRAITH);
+    }
+
+    private int countActiveWraiths() {
+        return this.level().getEntitiesOfClass(Vex.class, this.getBoundingBox().inflate(48.0D),
+                v -> v.isAlive() && v.getPersistentData().getBoolean(TAG_NETHER_WRAITH)).size();
+    }
+
+    private boolean isPlayerBlockingFacingBoss(Player player) {
+        if (!player.isBlocking()) return false;
+        Vec3 toBoss = this.position().subtract(player.position());
+        Vec3 flatToBoss = new Vec3(toBoss.x, 0.0D, toBoss.z);
+        if (flatToBoss.lengthSqr() < 1.0E-4D) return true;
+        Vec3 look = player.getLookAngle();
+        Vec3 flatLook = new Vec3(look.x, 0.0D, look.z);
+        if (flatLook.lengthSqr() < 1.0E-4D) return false;
+        return flatLook.normalize().dot(flatToBoss.normalize()) >= 0.2D;
+    }
+
+    private void triggerShieldParryStagger(Player blocker, boolean fromDash) {
+        blocker.getUseItem().hurtAndBreak(fromDash ? 6 : 8, blocker, p -> p.broadcastBreakEvent(p.getUsedItemHand()));
+        this.setDeltaMovement(Vec3.ZERO);
+        this.staggerDuration = 36; // 1.8s counterplay vulnerability window
+
+        this.playSound(SoundEvents.SHIELD_BLOCK, 1.8F, 0.85F);
+        this.playSound(SoundEvents.ANVIL_LAND, 1.1F, 1.45F);
+        this.playSound(SoundEvents.BELL_BLOCK, 1.6F, 0.72F);
+        if (this.level() instanceof ServerLevel sl) {
+            Vec3 mid = this.position().add(blocker.position()).scale(0.5D).add(0.0D, 1.4D, 0.0D);
+            sl.sendParticles(ParticleTypes.END_ROD, mid.x, mid.y, mid.z, 24, 0.6, 0.6, 0.6, 0.16);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 28, 0.7, 0.6, 0.7, 0.22);
+            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 2.0D, this.getZ(), 20, 0.9, 0.8, 0.9, 0.12);
+            spawnGroundRing(sl, this.position(), 3.4D, ParticleTypes.ELECTRIC_SPARK, 28);
+        }
+        broadcastNearby(Component.literal("✦ 盾反成功！幽冥骨皇陷入破防硬直（受击 +25%）！")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+        sendBossBubble(fromDash ? "这面盾……竟挡住了昔日的剑锋……" : "沉稳的举盾……令我想起曾经的誓言……", 80);
+        startAction(STATE_STAGGER, null);
+    }
+
     private void updateShieldRatio() {
         float projLeft = Mth.clamp(this.shieldProjectileHp / SHIELD_MAX_PROJECTILE_HP, 0.0F, 1.0F);
         float meleeLeft = Mth.clamp(1.0F - this.shieldMeleeTaken / SHIELD_MAX_MELEE_BREAK, 0.0F, 1.0F);
@@ -247,6 +309,8 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             spawnGroundRing(sl, this.position(), 4.2D, ParticleTypes.ELECTRIC_SPARK, 32);
         }
         broadcastNearby(Component.literal("✦ 幽冥骨皇的圣骸光盾已破碎！").withStyle(ChatFormatting.GOLD), true);
+        sendBossBubble("圣骸光盾竟碎了……好凌厉的剑意……", 75);
+        this.staggerDuration = 24;
         startAction(STATE_STAGGER, null);
     }
 
@@ -280,6 +344,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         if (this.dashCooldown > 0) this.dashCooldown--;
         if (this.blinkCooldown > 0) this.blinkCooldown--;
         if (this.barrageCooldown > 0) this.barrageCooldown--;
+        if (this.wraithCooldown > 0) this.wraithCooldown--;
 
         int parry = this.getParryFlashTicks();
         if (parry > 0) this.entityData.set(DATA_PARRY_FLASH, parry - 1);
@@ -316,6 +381,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         this.playSound(SoundEvents.WITHER_SPAWN, 2.0F, 0.85F);
         broadcastNearby(Component.literal("[幽冥骨皇] ").withStyle(ChatFormatting.DARK_PURPLE)
                 .append(Component.literal("“冥火已燃——尔等再无退路！”").withStyle(ChatFormatting.LIGHT_PURPLE)), false);
+        sendBossBubble("冥火已燃，昔日荣光化作焦土——再无退路！", 90);
         if (this.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 2.0, this.getZ(), 60, 1.5, 1.5, 1.5, 0.25);
             sl.sendParticles(ParticleTypes.FLASH, this.getX(), this.getY() + 2.0, this.getZ(), 2, 0.0, 0.0, 0.0, 0.0);
@@ -323,7 +389,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         }
         AABB box = this.getBoundingBox().inflate(7.0D, 3.0D, 7.0D);
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, box,
-                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity))) {
+                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity) && !isSummonedWraith(en))) {
             Vec3 away = e.position().subtract(this.position()).normalize();
             e.hurt(this.damageSources().indirectMagic(this, this), 10.0F);
             e.knockback(1.4D, -away.x, -away.z);
@@ -386,18 +452,25 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         return from + Mth.clamp(Mth.wrapDegrees(to - from), -maxStep, maxStep);
     }
 
+    private static void addWeighted(List<Integer> candidates, int state, int weight) {
+        for (int i = 0; i < weight; i++) {
+            candidates.add(state);
+        }
+    }
+
     private void pickNextAction(LivingEntity target) {
         double dist = this.distanceTo(target);
         boolean p2 = this.isPhaseTwo();
 
-        // 1. Chanted 1000-HP Projectile Barrier (only when not already shielded!)
-        if (!this.isShieldActive() && this.shieldCooldownTicks <= 0 && (dist > 5.5D || this.random.nextFloat() < 0.45F)) {
+        // 1. Critical defensive check: Chanted 1000-HP Projectile Barrier (reasonable rate without starving other skills)
+        if (!this.isShieldActive() && this.shieldCooldownTicks <= 0
+                && this.random.nextFloat() < (dist > 6.0D ? 0.38F : 0.22F)) {
             startAction(STATE_SHIELD_CHANT, "ranged_shield");
             return;
         }
 
-        // 2. Anti-kite Blink Ambush
-        if (this.blinkCooldown <= 0 && (dist > 15.0D || (this.kiteCounter >= 60 && dist > 9.0D))) {
+        // 2. Anti-kite Blink Ambush when heavily kited
+        if (this.blinkCooldown <= 0 && (dist > 16.0D || (this.kiteCounter >= 65 && dist > 10.0D))) {
             performBlinkAmbush(target);
             this.blinkCooldown = p2 ? 150 : 220;
             this.kiteCounter = 0;
@@ -405,39 +478,56 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             return;
         }
 
-        // 3. Phase 2 Star Barrage
-        if (p2 && this.barrageCooldown <= 0 && this.random.nextFloat() < 0.5F) {
-            this.barrageCooldown = 190;
-            startAction(STATE_STAR_BARRAGE, "ranged_shield");
-            return;
-        }
+        // 3. Weighted candidate-pool selection for general combat skills (prevents rigid if-return starvation)
+        List<Integer> candidates = new ArrayList<>();
 
-        // 4. Mid-range SOUL_DASH -> chains straight into SWORD_CLEAVE
-        if (this.dashCooldown <= 0 && dist >= 6.0D && dist <= 22.0D && this.random.nextFloat() < (p2 ? 0.65F : 0.50F)) {
-            this.dashCooldown = p2 ? 110 : 160;
-            Vec3 flat = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
-            this.dashDir = flat.lengthSqr() > 0.01 ? flat.normalize() : getForwardVec();
-            this.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.2F, 0.7F);
-            startAction(STATE_SOUL_DASH, null);
-            return;
+        if (this.wraithCooldown <= 0 && countActiveWraiths() < 4) {
+            addWeighted(candidates, STATE_SUMMON_WRAITHS, p2 ? 4 : 3);
         }
-
-        // 5. Close-range Greatsword Cleave
-        if (dist <= 5.6D && this.random.nextFloat() < 0.72F) {
-            startAction(STATE_SWORD_CLEAVE, "sword_cleave");
-            return;
+        if (p2 && this.barrageCooldown <= 0) {
+            addWeighted(candidates, STATE_STAR_BARRAGE, 3);
         }
+        if (this.dashCooldown <= 0 && dist >= 5.5D && dist <= 22.0D) {
+            addWeighted(candidates, STATE_SOUL_DASH, p2 ? 4 : 3);
+        }
+        if (dist <= 5.8D) {
+            addWeighted(candidates, STATE_SWORD_CLEAVE, 5);
+        }
+        addWeighted(candidates, STATE_DUAL_VOLLEY, dist > 4.5D ? (p2 ? 4 : 3) : 1);
+        if (dist <= 20.0D) {
+            addWeighted(candidates, STATE_STAFF_LASER, 3);
+        }
+        addWeighted(candidates, STATE_FIRE_SKULL, 2);
+        addWeighted(candidates, STATE_WITHER_SKULL, 2);
 
-        // 6. Ranged mix
-        float roll = this.random.nextFloat();
-        if (roll < (p2 ? 0.42F : 0.30F)) {
-            startAction(STATE_DUAL_VOLLEY, "fire_skull_cast");
-        } else if (roll < 0.68F) {
-            startAction(STATE_STAFF_LASER, "staff_laser_chant");
-        } else if (roll < 0.84F) {
-            startAction(STATE_FIRE_SKULL, "fire_skull_cast");
-        } else {
-            startAction(STATE_WITHER_SKULL, "wither_skull_cast");
+        int chosen = candidates.get(this.random.nextInt(candidates.size()));
+        if (chosen == this.lastPickedSkill && candidates.size() > 1) {
+            chosen = candidates.get(this.random.nextInt(candidates.size()));
+        }
+        this.lastPickedSkill = chosen;
+
+        switch (chosen) {
+            case STATE_SUMMON_WRAITHS -> {
+                this.wraithCooldown = p2 ? 240 : 320;
+                startAction(STATE_SUMMON_WRAITHS, "ranged_shield");
+            }
+            case STATE_STAR_BARRAGE -> {
+                this.barrageCooldown = 190;
+                startAction(STATE_STAR_BARRAGE, "ranged_shield");
+            }
+            case STATE_SOUL_DASH -> {
+                this.dashCooldown = p2 ? 110 : 160;
+                Vec3 flat = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
+                this.dashDir = flat.lengthSqr() > 0.01 ? flat.normalize() : getForwardVec();
+                this.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.2F, 0.7F);
+                startAction(STATE_SOUL_DASH, null);
+            }
+            case STATE_SWORD_CLEAVE -> startAction(STATE_SWORD_CLEAVE, "sword_cleave");
+            case STATE_DUAL_VOLLEY -> startAction(STATE_DUAL_VOLLEY, "fire_skull_cast");
+            case STATE_STAFF_LASER -> startAction(STATE_STAFF_LASER, "staff_laser_chant");
+            case STATE_FIRE_SKULL -> startAction(STATE_FIRE_SKULL, "fire_skull_cast");
+            case STATE_WITHER_SKULL -> startAction(STATE_WITHER_SKULL, "wither_skull_cast");
+            default -> startAction(STATE_FIRE_SKULL, "fire_skull_cast");
         }
     }
 
@@ -450,8 +540,29 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             case STATE_STAGGER -> {
                 if (this.level() instanceof ServerLevel sl && this.attackTimer % 4 == 0) {
                     sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 2.0, this.getZ(), 5, 0.5, 0.6, 0.5, 0.02);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 2.2, this.getZ(), 4, 0.6, 0.5, 0.6, 0.04);
                 }
-                if (this.attackTimer >= 24) finishAction(16);
+                if (this.attackTimer >= this.staggerDuration) finishAction(16);
+            }
+            case STATE_SUMMON_WRAITHS -> {
+                if (this.attackTimer == 1) {
+                    String line = WRAITH_CHANTS[this.random.nextInt(WRAITH_CHANTS.length)];
+                    broadcastNearby(Component.literal("[幽冥骨皇] ")
+                            .withStyle(this.isPhaseTwo() ? ChatFormatting.DARK_PURPLE : ChatFormatting.AQUA)
+                            .append(Component.literal("“" + line + "”").withStyle(ChatFormatting.GRAY)), false);
+                    sendBossBubble(line, 75);
+                    this.playSound(SoundEvents.EVOKER_PREPARE_SUMMON, 1.8F, 0.68F);
+                }
+                if (this.level() instanceof ServerLevel sl && this.attackTimer < 22 && this.attackTimer % 3 == 0) {
+                    double r = 1.4D + (this.attackTimer / 22.0D) * 2.2D;
+                    spawnGroundRing(sl, this.position(), r, ParticleTypes.SOUL_FIRE_FLAME, 18);
+                    sl.sendParticles(ParticleTypes.SOUL, this.getX(), this.getY() + 2.0D, this.getZ(), 5, 0.8, 0.6, 0.8, 0.04);
+                }
+                if (this.attackTimer == 22 && !this.actionFired) {
+                    this.actionFired = true;
+                    summonSpectralWraiths(target);
+                }
+                if (this.attackTimer >= 34) finishAction(cdScale + 6);
             }
             case STATE_ULTIMATE_SKULL -> {
                 // 3.0s INVINCIBLE chant (ticks 1..60) -> spawn colossal skull + 3-tier golden circles & sky beam!
@@ -461,6 +572,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
                                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)), false);
                     broadcastNearby(Component.literal("⚠ 骸颅降临！5秒疾跑逃离半径 26 格法阵！")
                             .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), true);
+                    sendBossBubble("万灵缄默——见识坠落星穹的终焉吧！", 90);
                     this.playSound(SoundEvents.ENDER_DRAGON_GROWL, 2.5F, 0.6F);
                     this.playSound(SoundEvents.EVOKER_PREPARE_SUMMON, 2.2F, 0.55F);
                 }
@@ -498,7 +610,8 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
                 if (this.attackTimer == 1) {
                     String line = SHIELD_CHANTS[this.random.nextInt(SHIELD_CHANTS.length)];
                     broadcastNearby(Component.literal("[幽冥骨皇] ").withStyle(ChatFormatting.AQUA)
-                            .append(Component.literal(line).withStyle(ChatFormatting.WHITE)), false);
+                            .append(Component.literal("“" + line + "”").withStyle(ChatFormatting.WHITE)), false);
+                    sendBossBubble(line, 75);
                     this.playSound(SoundEvents.EVOKER_PREPARE_SUMMON, 1.8F, 0.75F);
                 }
                 if (this.level() instanceof ServerLevel sl && this.attackTimer < 28) {
@@ -593,8 +706,20 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
                         sl.sendParticles(ParticleTypes.SOUL, this.getX(), this.getY() + 1.8, this.getZ(), 8, 0.4, 0.9, 0.4, 0.04);
                         sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 1.5, this.getZ(), 6, 0.35, 0.7, 0.35, 0.02);
                     }
+                    AABB dashHitBox = this.getBoundingBox().inflate(1.35D, 0.6D, 1.35D);
+                    for (Player p : this.level().getEntitiesOfClass(Player.class, dashHitBox,
+                            pl -> pl.isAlive() && !pl.isSpectator())) {
+                        if (isPlayerBlockingFacingBoss(p)) {
+                            triggerShieldParryStagger(p, true);
+                            return;
+                        }
+                    }
                     if (target != null && this.distanceTo(target) <= 4.4D) {
                         this.setDeltaMovement(Vec3.ZERO);
+                        if (target instanceof Player p && isPlayerBlockingFacingBoss(p)) {
+                            triggerShieldParryStagger(p, true);
+                            return;
+                        }
                         startAction(STATE_SWORD_CLEAVE, "sword_cleave");
                         return;
                     }
@@ -634,6 +759,76 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         this.actionFired = false;
         this.secondaryFired = false;
         this.actionCooldown = nextCooldown;
+    }
+
+    private void summonSpectralWraiths(LivingEntity target) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        int existing = countActiveWraiths();
+        int desired = this.isPhaseTwo() ? 3 : 2;
+        int toSpawn = Math.min(desired, Math.max(0, 4 - existing));
+        if (toSpawn <= 0) return;
+
+        this.playSound(SoundEvents.EVOKER_CAST_SPELL, 1.8F, 0.72F);
+        this.playSound(SoundEvents.VEX_CHARGE, 1.8F, 0.85F);
+        spawnGroundRing(sl, this.position(), 3.6D, ParticleTypes.SOUL_FIRE_FLAME, 32);
+
+        for (int i = 0; i < toSpawn; i++) {
+            Vex vex = EntityType.VEX.create(this.level());
+            if (vex == null) continue;
+            double angle = (Math.PI * 2.0D / toSpawn) * i + this.random.nextDouble() * 0.6D;
+            double sx = this.getX() + Math.cos(angle) * 2.6D;
+            double sy = this.getY() + 1.8D + this.random.nextDouble() * 0.6D;
+            double sz = this.getZ() + Math.sin(angle) * 2.6D;
+
+            vex.moveTo(sx, sy, sz, this.getYRot(), 0.0F);
+            vex.setOwner(this);
+            vex.setBoundOrigin(this.blockPosition());
+            vex.setLimitedLife(20 * 28);
+            vex.getPersistentData().putBoolean(TAG_NETHER_WRAITH, true);
+
+            vex.setCustomName(Component.literal("冥火死灵")
+                    .withStyle(this.isPhaseTwo() ? ChatFormatting.DARK_PURPLE : ChatFormatting.AQUA));
+            vex.setCustomNameVisible(true);
+
+            AttributeInstance maxHp = vex.getAttribute(Attributes.MAX_HEALTH);
+            if (maxHp != null) {
+                maxHp.setBaseValue(14.0D);
+            }
+            vex.setHealth(14.0F);
+
+            AttributeInstance atk = vex.getAttribute(Attributes.ATTACK_DAMAGE);
+            if (atk != null) {
+                atk.setBaseValue(5.0D);
+            }
+
+            vex.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            vex.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+
+            if (target != null && target.isAlive()) {
+                vex.setTarget(target);
+            }
+
+            this.level().addFreshEntity(vex);
+            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, sx, sy + 0.3D, sz, 22, 0.35, 0.35, 0.35, 0.08);
+            sl.sendParticles(ParticleTypes.SOUL, sx, sy + 0.3D, sz, 10, 0.25, 0.25, 0.25, 0.04);
+        }
+        broadcastNearby(Component.literal("✦ 幽冥骨皇唤出了冥火死灵！")
+                .withStyle(this.isPhaseTwo() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA), true);
+    }
+
+    private void clearSummonedWraiths() {
+        if (this.level().isClientSide) return;
+        ServerLevel sl = (this.level() instanceof ServerLevel s) ? s : null;
+        for (Vex vex : this.level().getEntitiesOfClass(Vex.class, this.getBoundingBox().inflate(64.0D),
+                v -> v.getPersistentData().getBoolean(TAG_NETHER_WRAITH))) {
+            if (sl != null) {
+                sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, vex.getX(), vex.getY() + 0.4D, vex.getZ(),
+                        12, 0.25, 0.25, 0.25, 0.04);
+                sl.sendParticles(ParticleTypes.SOUL, vex.getX(), vex.getY() + 0.4D, vex.getZ(),
+                        6, 0.2, 0.2, 0.2, 0.03);
+            }
+            vex.discard();
+        }
     }
 
     private void performBlinkAmbush(LivingEntity target) {
@@ -738,7 +933,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         if (!dealDamage) return;
         AABB search = new AABB(origin, origin.add(dir.scale(maxDist))).inflate(1.3D);
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, search,
-                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity))) {
+                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity) && !isSummonedWraith(en))) {
             Vec3 toE = e.getBoundingBox().getCenter().subtract(origin);
             double proj = toE.dot(dir);
             if (proj < 0.0D || proj > maxDist) continue;
@@ -789,12 +984,20 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
 
         AABB box = this.getBoundingBox().inflate(5.5D, 2.2D, 5.5D);
         double minCos = Math.cos(Math.toRadians(58.0D));
+        List<LivingEntity> hitTargets = new ArrayList<>();
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, box,
-                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity))) {
+                en -> en != this && en.isAlive() && !(en instanceof NetherSovereignEntity) && !isSummonedWraith(en))) {
             Vec3 flat = new Vec3(e.getX() - this.getX(), 0.0D, e.getZ() - this.getZ());
             double d = flat.length();
             if (d > 5.6D) continue;
             if (d > 0.2D && flat.normalize().dot(forward) < minCos) continue;
+            if (e instanceof Player player && isPlayerBlockingFacingBoss(player)) {
+                triggerShieldParryStagger(player, false);
+                return;
+            }
+            hitTargets.add(e);
+        }
+        for (LivingEntity e : hitTargets) {
             e.hurt(this.damageSources().mobAttack(this), this.isPhaseTwo() ? 19.0F : 16.0F);
             e.addEffect(new MobEffectInstance(MobEffects.WITHER, 120, 1));
             e.setSecondsOnFire(4);
@@ -814,6 +1017,10 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
                 sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.2D, this.getZ(), 8, 1.0, 1.0, 1.0, 0.12);
             }
             return false;
+        }
+        // Stagger vulnerability window (+25% damage taken)
+        if (this.getAttackState() == STATE_STAGGER) {
+            amount *= 1.25F;
         }
         boolean isProjectile = source.is(DamageTypeTags.IS_PROJECTILE);
         boolean isMelee = source.getDirectEntity() instanceof LivingEntity && !isProjectile;
@@ -907,6 +1114,12 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             sl.sendParticles(particle, center.x + Math.cos(a) * radius, center.y + 0.25, center.z + Math.sin(a) * radius,
                     1, 0.0, 0.02, 0.0, 0.0);
         }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        clearSummonedWraiths();
+        super.die(source);
     }
 
     @Override

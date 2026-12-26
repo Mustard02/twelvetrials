@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses.entity;
 
+import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -75,6 +78,12 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     public static final int STATE_TAIL_WHIP = 4;
     public static final int STATE_CHAIN_ORB = 5;
     public static final int STATE_EEL_DISCHARGE = 6;
+    public static final int STATE_STUNNED = 7;
+
+    private static final int OVERLOAD_STUN_TICKS = 40;   // 2.0s 过载短路虚弱硬直
+    private static final int SEA_MINE_LIFE_TICKS = 160;  // 8.0s 浮游雷矿倒计时
+    private static final int SPEECH_COLOR_P1 = 0x3CE0FF;
+    private static final int SPEECH_COLOR_P2 = 0x9B6BFF;
 
     private static final int STUN_DURATION_TICKS = 20;   // 1.0s 麻痹僵直
     private static final int STUN_IMMUNITY_TICKS = 100;  // 5.0s 防连控免疫冷却
@@ -106,6 +115,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     private int stormCooldown = 115;
     private int surgeCooldown = 95;
     private int orbCooldown = 55;
+    private int tailCooldown = 40;
     private boolean actionFired = false;
     private boolean phaseTwoAnnounced = false;
     private float orbitAngle = 0.0F;
@@ -122,11 +132,13 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         Vec3 pos;
         Vec3 vel;
         int life;
+        int age;
 
         ThunderOrb(Vec3 pos, Vec3 vel, int life) {
             this.pos = pos;
             this.vel = vel;
             this.life = life;
+            this.age = 0;
         }
     }
 
@@ -194,6 +206,22 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     }
 
     @Override
+    public void setCustomName(Component name) {
+        super.setCustomName(name);
+        if (!isPhaseTwo()) {
+            this.bossEvent.setName(this.getDisplayName());
+        }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && this.getActionState() == STATE_STUNNED) {
+            amount *= 1.25F;
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override
     public void travel(Vec3 travelVector) {
         if (this.isEffectiveAi() || this.isControlledByLocalInstance()) {
             this.move(MoverType.SELF, this.getDeltaMovement());
@@ -210,15 +238,17 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         super.customServerAiStep();
         float hpRatio = this.getHealth() / this.getMaxHealth();
         this.bossEvent.setProgress(hpRatio);
-        this.bossEvent.setName(this.getDisplayName());
 
         if (!phaseTwoAnnounced && hpRatio <= 0.5F) {
             phaseTwoAnnounced = true;
             this.entityData.set(DATA_PHASE_TWO, true);
+            this.bossEvent.setColor(BossEvent.BossBarColor.PURPLE);
+            this.bossEvent.setName(Component.literal("雷鳞守卫者 · 怒海狂雷"));
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 2.2F, 0.78F);
             broadcastNearby(Component.literal("⚡ 雷鳞守卫者引动怒海雷暴：「深海狂雷，万钧降临！」")
-                    .withStyle(ChatFormatting.AQUA));
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            emitSpeechBubble("怒海狂雷，听吾号令——万钧深渊，降临！", 85);
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.8, this.getZ(),
                         45, 2.2, 1.5, 2.2, 0.25);
@@ -231,6 +261,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         if (stormCooldown > 0) stormCooldown--;
         if (surgeCooldown > 0) surgeCooldown--;
         if (orbCooldown > 0) orbCooldown--;
+        if (tailCooldown > 0) tailCooldown--;
 
         // 常驻电弧尾迹 + 水下高速气泡流粒子
         if (this.tickCount % 4 == 0 && this.level() instanceof ServerLevel sl) {
@@ -254,8 +285,11 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 target = nearest;
             } else {
                 this.setTarget(null);
-                if (getActionState() != STATE_SWIM) {
+                if (getActionState() != STATE_SWIM && getActionState() != STATE_STUNNED) {
                     endAction(20);
+                } else if (getActionState() == STATE_STUNNED) {
+                    handleActiveAction(null);
+                    return;
                 }
                 // 待机轻缓悬浮
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.85D));
@@ -263,7 +297,9 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             }
         }
 
-        faceTargetSmooth(target);
+        if (getActionState() != STATE_STUNNED) {
+            faceTargetSmooth(target);
+        }
 
         if (getActionState() != STATE_SWIM) {
             handleActiveAction(target);
@@ -277,48 +313,96 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             return;
         }
 
-        double distSq = this.distanceToSqr(target);
+        chooseNextSkill(target, this.distanceToSqr(target));
+    }
 
-        // 1. 电鳗式周身 360° 高压放电（水下导电范围更大，近中距离核心招牌技）
+    /**
+     * 加权候选池技能选择：收集当前距离与冷却均满足的全部技能按权重随机轮换，
+     * 避免前序技能长期饿死天雷召临、雷霆奔涌或浮游雷矿等技能。
+     */
+    private void chooseNextSkill(LivingEntity target, double distSq) {
+        List<Integer> candidates = new ArrayList<>();
+
+        // 1. 电鳗式周身 360° 高压放电（水下导电范围更大、权重更高）
         double eelRangeSq = this.isInWater() ? 144.0D : 90.25D;
         if (eelCooldown <= 0 && distSq <= eelRangeSq) {
-            startAction(STATE_EEL_DISCHARGE);
-            eelCooldown = isPhaseTwo() ? 115 : 155;
-            return;
+            candidates.add(STATE_EEL_DISCHARGE);
+            if (this.isInWater()) {
+                candidates.add(STATE_EEL_DISCHARGE);
+            }
         }
         // 2. 近身 360° 电弧扫尾
-        if (distSq <= 36.0D && this.random.nextFloat() < 0.45F) {
-            startAction(STATE_TAIL_WHIP);
-            return;
+        if (tailCooldown <= 0 && distSq <= 36.0D) {
+            candidates.add(STATE_TAIL_WHIP);
+            if (distSq <= 20.25D) {
+                candidates.add(STATE_TAIL_WHIP);
+            }
         }
         // 3. 嘴部持续喷吐雷电龙息（17 格可追踪龙息锥 + 麻痹僵直）
         if (breathCooldown <= 0 && distSq <= 360.0D) {
-            Vec3 mouth = getMouthPos();
-            Vec3 aim = target.getEyePosition().subtract(mouth);
-            lockedBeamDir = aim.lengthSqr() > 1e-4 ? aim.normalize() : this.getLookAngle();
-            startAction(STATE_LIGHTNING_BREATH);
-            breathCooldown = isPhaseTwo() ? 120 : 165;
-            return;
+            candidates.add(STATE_LIGHTNING_BREATH);
+            candidates.add(STATE_LIGHTNING_BREATH);
         }
         // 4. 天雷召临（落雷预警环 + 麻痹僵直）
         if (stormCooldown <= 0 && distSq <= 625.0D) {
-            prepareStormTargets(target);
-            startAction(STATE_STORM_CALL);
-            stormCooldown = isPhaseTwo() ? 175 : 235;
-            return;
+            candidates.add(STATE_STORM_CALL);
+            candidates.add(STATE_STORM_CALL);
         }
-        // 5. 雷霆奔涌（高速带电冲刺反风筝）
+        // 5. 雷霆奔涌（高速带电冲刺反风筝，可撞墙/举盾反制触发过载短路硬直）
         if (surgeCooldown <= 0 && distSq >= 49.0D && distSq <= 676.0D) {
-            Vec3 to = target.getEyePosition().subtract(this.getEyePosition());
-            this.surgeDir = to.lengthSqr() > 1e-4 ? to.normalize() : this.getLookAngle();
-            startAction(STATE_THUNDER_SURGE);
-            surgeCooldown = isPhaseTwo() ? 145 : 195;
+            candidates.add(STATE_THUNDER_SURGE);
+            candidates.add(STATE_THUNDER_SURGE);
+        }
+        // 6. 连锁雷球 -> 浮游带电雷矿（3 枚可提前射爆的 8 秒雷矿）
+        if (orbCooldown <= 0 && distSq <= 784.0D && activeOrbs.size() <= 3) {
+            candidates.add(STATE_CHAIN_ORB);
+            candidates.add(STATE_CHAIN_ORB);
+        }
+
+        if (candidates.isEmpty()) {
             return;
         }
-        // 6. 连锁雷球（3 枚缓速追踪电球）
-        if (orbCooldown <= 0 && distSq <= 784.0D) {
-            startAction(STATE_CHAIN_ORB);
-            orbCooldown = isPhaseTwo() ? 110 : 145;
+
+        int chosen = candidates.get(this.random.nextInt(candidates.size()));
+        switch (chosen) {
+            case STATE_EEL_DISCHARGE -> {
+                startAction(STATE_EEL_DISCHARGE);
+                eelCooldown = isPhaseTwo() ? 115 : 155;
+                emitSpeechBubble(
+                        isPhaseTwo() ? "万伏怒流，荡尽海域——高压放电！" : "深渊雷鳞，周身导电——退避三舍！",
+                        75
+                );
+            }
+            case STATE_TAIL_WHIP -> {
+                startAction(STATE_TAIL_WHIP);
+                tailCooldown = isPhaseTwo() ? 75 : 105;
+            }
+            case STATE_LIGHTNING_BREATH -> {
+                Vec3 mouth = getMouthPos();
+                Vec3 aim = target.getEyePosition().subtract(mouth);
+                lockedBeamDir = aim.lengthSqr() > 1e-4 ? aim.normalize() : this.getLookAngle();
+                startAction(STATE_LIGHTNING_BREATH);
+                breathCooldown = isPhaseTwo() ? 120 : 165;
+            }
+            case STATE_STORM_CALL -> {
+                prepareStormTargets(target);
+                startAction(STATE_STORM_CALL);
+                stormCooldown = isPhaseTwo() ? 175 : 235;
+                emitSpeechBubble(
+                        isPhaseTwo() ? "狂澜覆天，五雷齐诛——无可遁逃！" : "苍穹借雷，归于沧溟——天雷召临！",
+                        75
+                );
+            }
+            case STATE_THUNDER_SURGE -> {
+                Vec3 to = target.getEyePosition().subtract(this.getEyePosition());
+                this.surgeDir = to.lengthSqr() > 1e-4 ? to.normalize() : this.getLookAngle();
+                startAction(STATE_THUNDER_SURGE);
+                surgeCooldown = isPhaseTwo() ? 140 : 185;
+            }
+            case STATE_CHAIN_ORB -> {
+                startAction(STATE_CHAIN_ORB);
+                orbCooldown = isPhaseTwo() ? 120 : 160;
+            }
         }
     }
 
@@ -491,7 +575,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                             6, 0.9, 0.6, 0.9, 0.08);
                 }
             } else if (actionTimer <= 20) {
-                // 高速带电冲刺！（水下突刺更加迅猛）
+                // 高速带电冲刺！（水下突刺更加迅猛；撞墙或遭面向举盾格挡会触发过载短路硬直）
                 double surgeSpd = this.isInWater()
                         ? (isPhaseTwo() ? 1.80D : 1.60D)
                         : (isPhaseTwo() ? 1.55D : 1.35D);
@@ -506,14 +590,41 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, hitBox,
                         e -> e != this && e.isAlive() && !hitThisAction.contains(e.getUUID()))) {
                     hitThisAction.add(victim.getUUID());
+                    if (victim instanceof Player player && isPlayerBlockingFacingThis(player)) {
+                        player.getUseItem().hurtAndBreak(6, player, p -> p.broadcastBreakEvent(p.getUsedItemHand()));
+                        this.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.5F, 0.85F);
+                        enterOverloadStun(true);
+                        return;
+                    }
                     victim.hurt(this.damageSources().lightningBolt(), 10.0F);
                     victim.push(surgeDir.x * 0.9D, 0.38D, surgeDir.z * 0.9D);
                     victim.hurtMarked = true;
                     applyThunderStun(victim);
                 }
+                if ((actionTimer >= 12 && this.horizontalCollision) || isSolidBlockAhead(surgeDir)) {
+                    enterOverloadStun(false);
+                    return;
+                }
             }
             if (actionTimer >= 26) {
                 endAction(26);
+            }
+        } else if (state == STATE_STUNNED) {
+            // 过载短路硬直：停止游动与冲势，持续爆出电弧与黑烟，承受 +25% 伤害
+            this.setDeltaMovement(Vec3.ZERO);
+            if (this.level() instanceof ServerLevel sl && actionTimer % 2 == 0) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.5, this.getZ(),
+                        8, 1.25, 0.85, 1.25, 0.08);
+                sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.6, this.getZ(),
+                        5, 1.0, 0.75, 1.0, 0.03);
+            }
+            if (actionTimer == 14 || actionTimer == 28) {
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 0.9F, 1.55F);
+            }
+            if (actionTimer >= OVERLOAD_STUN_TICKS) {
+                endAction(24);
             }
         } else if (state == STATE_TAIL_WHIP) {
             this.setDeltaMovement(this.getDeltaMovement().scale(0.7D));
@@ -714,6 +825,61 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         }
     }
 
+    private boolean isPlayerBlockingFacingThis(Player player) {
+        if (!player.isBlocking()) {
+            return false;
+        }
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 toBoss = this.getEyePosition().subtract(player.getEyePosition());
+        Vec3 flatLook = new Vec3(look.x, 0.0D, look.z);
+        Vec3 flatToBoss = new Vec3(toBoss.x, 0.0D, toBoss.z);
+        if (flatLook.lengthSqr() < 1e-4 || flatToBoss.lengthSqr() < 1e-4) {
+            return true;
+        }
+        return flatLook.normalize().dot(flatToBoss.normalize()) > 0.15D
+                || look.normalize().dot(toBoss.normalize()) > 0.15D;
+    }
+
+    private boolean isSolidBlockAhead(Vec3 dir) {
+        Vec3 center = this.position().add(0.0D, 1.35D, 0.0D);
+        double[] probeDists = {1.75D, 2.30D};
+        double[] yOffsets = {0.0D, 0.55D};
+        for (double d : probeDists) {
+            for (double yo : yOffsets) {
+                Vec3 probe = center.add(dir.scale(d)).add(0.0D, yo, 0.0D);
+                BlockPos bp = BlockPos.containing(probe);
+                if (!this.level().getBlockState(bp).getCollisionShape(this.level(), bp).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void enterOverloadStun(boolean shielded) {
+        startAction(STATE_STUNNED);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.7F, 0.72F);
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 1.4F, 1.65F);
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.5, this.getZ(),
+                    34, 1.5, 1.0, 1.5, 0.18);
+            sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 1.5, this.getZ(),
+                    20, 1.2, 0.9, 1.2, 0.06);
+        }
+        sendActionBarNearby(Component.literal(
+                shielded
+                        ? "⚡ 精准格挡引发雷鳞过载短路！虚弱硬直 2.0s（承受伤害 +25%）"
+                        : "⚡ 猛烈撞击引发雷鳞过载短路！虚弱硬直 2.0s（承受伤害 +25%）"
+        ).withStyle(ChatFormatting.YELLOW));
+        emitSpeechBubble(
+                shielded ? "鳞甲电流逆流……凡铁竟能阻吾雷潮？！" : "雷脉过载短路……深渊岂会折于顽石！",
+                75
+        );
+    }
+
     private void launchThunderOrbs(LivingEntity target) {
         Vec3 mouth = getMouthPos();
         Vec3 baseDir = target.getEyePosition().subtract(mouth);
@@ -723,11 +889,13 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         this.level().playSound(null, mouth.x, mouth.y, mouth.z,
                 SoundEvents.TRIDENT_THROW, SoundSource.HOSTILE, 1.5F, 0.75F);
         for (int i = -1; i <= 1; i++) {
-            double yawOff = i * 0.28D;
+            double yawOff = i * 0.42D;
             double cos = Math.cos(yawOff), sin = Math.sin(yawOff);
-            Vec3 dir = new Vec3(baseDir.x * cos - baseDir.z * sin, baseDir.y, baseDir.x * sin + baseDir.z * cos).normalize();
-            activeOrbs.add(new ThunderOrb(mouth, dir.scale(0.58D), 70));
+            Vec3 dir = new Vec3(baseDir.x * cos - baseDir.z * sin, baseDir.y * 0.65D, baseDir.x * sin + baseDir.z * cos).normalize();
+            activeOrbs.add(new ThunderOrb(mouth, dir.scale(0.32D), SEA_MINE_LIFE_TICKS));
         }
+        sendActionBarNearby(Component.literal("⚡ 浮游带电雷矿已部署！用弓箭或三叉戟可提前安全击爆")
+                .withStyle(ChatFormatting.AQUA));
     }
 
     private void tickActiveOrbs(LivingEntity target) {
@@ -736,42 +904,112 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         while (it.hasNext()) {
             ThunderOrb orb = it.next();
             orb.life--;
-            if (orb.life <= 0) {
-                it.remove();
-                continue;
-            }
-            if (target != null && target.isAlive() && orb.life > 15) {
+            orb.age++;
+
+            // 缓慢浮游追踪（给玩家留出瞄准射击的博弈空间）
+            if (target != null && target.isAlive()) {
                 Vec3 desired = target.getEyePosition().subtract(orb.pos);
                 if (desired.lengthSqr() > 1e-4) {
-                    orb.vel = orb.vel.scale(0.92D).add(desired.normalize().scale(0.065D));
+                    orb.vel = orb.vel.scale(0.93D).add(desired.normalize().scale(0.022D));
+                    double maxSpd = isPhaseTwo() ? 0.24D : 0.19D;
                     double sp = orb.vel.length();
-                    if (sp > 0.65D) orb.vel = orb.vel.normalize().scale(0.65D);
+                    if (sp > maxSpd) orb.vel = orb.vel.normalize().scale(maxSpd);
+                }
+            } else {
+                orb.vel = orb.vel.scale(0.95D);
+            }
+
+            Vec3 nextPos = orb.pos.add(orb.vel.x, orb.vel.y + Math.sin((this.tickCount + orb.age) * 0.18D) * 0.015D, orb.vel.z);
+            BlockPos nextBp = BlockPos.containing(nextPos);
+            if (!sl.getBlockState(nextBp).getCollisionShape(sl, nextBp).isEmpty()) {
+                // 轻触障碍物时反弹减速，防止在海底神殿狭处无故消散
+                orb.vel = orb.vel.scale(-0.45D);
+            } else {
+                orb.pos = nextPos;
+            }
+
+            // 脉动带电雷矿视觉（临近引爆时脉动加速并发出提示音）
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 3, 0.22, 0.22, 0.22, 0.03);
+            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0.08, 0.08, 0.08, 0.01);
+            int pulseInterval = orb.life <= 40 ? 4 : 10;
+            if (orb.age % pulseInterval == 0) {
+                double ringR = orb.life <= 40 ? 0.85D : 0.65D;
+                for (int i = 0; i < 8; i++) {
+                    double a = (Math.PI * 2.0 * i) / 8.0 + orb.age * 0.2D;
+                    sl.sendParticles(ParticleTypes.END_ROD,
+                            orb.pos.x + Math.cos(a) * ringR, orb.pos.y, orb.pos.z + Math.sin(a) * ringR,
+                            1, 0.02, 0.02, 0.02, 0.0);
+                }
+                if (orb.life <= 40) {
+                    sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.HOSTILE, 0.65F, 1.55F + (40 - orb.life) * 0.012F);
                 }
             }
-            orb.pos = orb.pos.add(orb.vel);
-            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 3, 0.16, 0.16, 0.16, 0.03);
-            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0.06, 0.06, 0.06, 0.01);
 
-            // 撞墙消散
-            BlockPos bp = BlockPos.containing(orb.pos);
-            if (!sl.getBlockState(bp).getCollisionShape(sl, bp).isEmpty()) {
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 10, 0.3, 0.3, 0.3, 0.08);
+            // 反制判定：玩家箭矢 / 三叉戟等弹射物命中 1.25 格内可安全击爆雷矿！
+            AABB projBox = new AABB(orb.pos, orb.pos).inflate(1.25D);
+            List<Projectile> hitProjectiles = sl.getEntitiesOfClass(Projectile.class, projBox,
+                    p -> p.isAlive() && p.getOwner() != this);
+            if (!hitProjectiles.isEmpty()) {
+                Projectile breaker = hitProjectiles.get(0);
+                sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5F, 1.35F);
+                sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                        SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.75F, 1.45F);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 22, 0.45, 0.45, 0.45, 0.14);
+                sl.sendParticles(ParticleTypes.END_ROD, orb.pos.x, orb.pos.y, orb.pos.z, 10, 0.35, 0.35, 0.35, 0.08);
+                if (breaker.getOwner() instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.literal("✦ 精准击爆浮游雷矿！安全泄放高压电荷")
+                            .withStyle(ChatFormatting.GREEN), true);
+                }
                 it.remove();
                 continue;
             }
-            // 命中检测
-            AABB hitBox = new AABB(orb.pos, orb.pos).inflate(0.95D);
-            List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class, hitBox,
-                    e -> e != this && e.isAlive());
-            if (!victims.isEmpty()) {
-                LivingEntity victim = victims.get(0);
-                victim.hurt(this.damageSources().lightningBolt(), 7.5F);
-                applyThunderStun(victim);
-                sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
-                        SoundEvents.TRIDENT_HIT, SoundSource.HOSTILE, 1.2F, 1.35F);
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 14, 0.4, 0.4, 0.4, 0.12);
+
+            // 接触目标或倒计时耗尽 -> 2.8 格导电震荡引爆！
+            AABB contactBox = new AABB(orb.pos, orb.pos).inflate(1.05D);
+            boolean contacted = !sl.getEntitiesOfClass(LivingEntity.class, contactBox,
+                    e -> e != this && e.isAlive()).isEmpty();
+            if (contacted || orb.life <= 0) {
+                detonateSeaMine(sl, orb.pos);
                 it.remove();
             }
+        }
+    }
+
+    private void detonateSeaMine(ServerLevel sl, Vec3 pos) {
+        double blastRadius = 2.8D;
+        sl.playSound(null, pos.x, pos.y, pos.z,
+                SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 1.25F, 1.4F);
+        sl.playSound(null, pos.x, pos.y, pos.z,
+                SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 0.75F, 1.45F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.x, pos.y, pos.z, 36, 1.2, 1.2, 1.2, 0.18);
+        sl.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 14, 0.9, 0.9, 0.9, 0.08);
+        for (int i = 0; i < 18; i++) {
+            double a = (Math.PI * 2.0 * i) / 18.0;
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                    pos.x + Math.cos(a) * blastRadius, pos.y, pos.z + Math.sin(a) * blastRadius,
+                    1, 0.06, 0.15, 0.06, 0.04);
+        }
+        if (sl.isWaterAt(BlockPos.containing(pos))) {
+            sl.sendParticles(ParticleTypes.BUBBLE_POP, pos.x, pos.y, pos.z, 20, 1.3, 1.0, 1.3, 0.10);
+        }
+
+        AABB blastBox = new AABB(pos, pos).inflate(blastRadius);
+        for (LivingEntity victim : sl.getEntitiesOfClass(LivingEntity.class, blastBox,
+                e -> e != this && e.isAlive())) {
+            Vec3 victimCenter = victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D);
+            if (victimCenter.distanceToSqr(pos) > blastRadius * blastRadius) {
+                continue;
+            }
+            float dmg = (isPhaseTwo() ? 8.5F : 7.5F) * (victim.isInWater() ? 1.2F : 1.0F);
+            victim.hurt(this.damageSources().lightningBolt(), dmg);
+            applyThunderStun(victim);
+            Vec3 away = victimCenter.subtract(pos);
+            Vec3 flat = new Vec3(away.x, 0.0D, away.z);
+            if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
+            victim.push(flat.x * 0.55D, 0.22D, flat.z * 0.55D);
+            victim.hurtMarked = true;
         }
     }
 
@@ -803,6 +1041,21 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         }
     }
 
+    private int getSpeechBorderColor() {
+        return isPhaseTwo() ? SPEECH_COLOR_P2 : SPEECH_COLOR_P1;
+    }
+
+    private void emitSpeechBubble(String text, int durationTicks) {
+        ModNetwork.sendSpeechBubble(this, text, getSpeechBorderColor(), durationTicks);
+    }
+
+    private void sendActionBarNearby(Component msg) {
+        if (this.level().isClientSide()) return;
+        for (ServerPlayer player : this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(48.0D))) {
+            player.displayClientMessage(msg, true);
+        }
+    }
+
     private void broadcastNearby(Component msg) {
         for (ServerPlayer player : this.bossEvent.getPlayers()) {
             player.sendSystemMessage(msg);
@@ -811,6 +1064,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
 
     @Override
     public void die(DamageSource source) {
+        activeOrbs.clear();
         super.die(source);
         if (!this.level().isClientSide()) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -837,6 +1091,10 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 4, state -> {
             int act = getActionState();
+            if (act == STATE_STUNNED) {
+                // 过载短路硬直无独立动画片段，安全回退游弋/待机姿态
+                return state.setAndContinue(ANIM_SWIM);
+            }
             if (act == STATE_LIGHTNING_BREATH) {
                 return state.setAndContinue(ANIM_BREATH);
             }

@@ -1,8 +1,8 @@
 # Boss 设计文档：疯狂大鸟（Crazy Bird）
 
-![疯狂大鸟概念图](../assets/concepts/05_crazy_bird.jpg)
+![疯狂大鸟概念图](../art/concepts/05_crazy_bird.jpg)
 
-![疯狂大鸟四视角预览](../previews/crazy_bird_v2_preview.png)
+![疯狂大鸟四视角预览](../art/previews/crazy_bird_v2_preview.png)
 
 ---
 

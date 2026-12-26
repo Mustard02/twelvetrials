@@ -134,6 +134,27 @@ public class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.THUNDER_SCALE_GUARDIAN, 0x214D4C, 0x6EEFFF, new Item.Properties())
     );
 
+    public static final RegistryObject<Item> ABYSSAL_ECHO_HEART = ITEMS.register(
+            "abyssal_echo_heart",
+            () -> new Item(new Item.Properties().stacksTo(16).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.abyssal_echo_heart.tooltip")
+                            .withStyle(ChatFormatting.AQUA));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> ABYSSAL_WARDEN_SPAWN_EGG = ITEMS.register(
+            "abyssal_warden_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.ABYSSAL_WARDEN, 0x161920, 0x38D4F0, new Item.Properties())
+    );
+
     public static final RegistryObject<Item> BLOODIED_FEATHER = ITEMS.register(
             "bloodied_feather",
             () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)) {
