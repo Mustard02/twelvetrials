@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_sword"
+    },
+    "title": {
+      "text": "赫拉圣城 · 曙光启程"
+    },
+    "description": {
+      "text": "踏入起始城镇四幕主线故事"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/block/calcite.png"
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

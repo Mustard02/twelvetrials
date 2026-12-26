@@ -40,17 +40,24 @@
 
 ---
 
-## 二、 15 位常驻角色与任务接口
+## 二、 20 位常驻角色与任务接口
+
+> 主线四幕剧情状态机与引导数据包详情见 [`main_story_act1_4_design.md`](main_story_act1_4_design.md)。
 
 | 角色 | 称号 / 职责 | 实体类型 | 坐标 `(X, Y, Z)` | CustomNPCs 对话 / 委托 ID | 后续任务线扩展方向 |
 | --- | --- | --- | --- | --- | --- |
 | **圣裔守望者 · 绯金战神龙姬** | 十二试炼引路人 | `twelvetrials:trial_sentinel` | `(0, 92, -94)` | 模组内置三波试炼 | 主线总控 / 立场随堕化度演变 |
 | **艾琳** | 圣殿侍女 | `customnpcs:customnpc` | `(-5, 90, -73)` | `StartVillage / 301` | 序章接待、补领《冒险日志》 |
-| **铁锤 · 巴洛** | 首席锻造师（铁匠） | `customnpcs:customnpc` | `(-62, 75, 20)` | 对话 `302` / 委托 `301` | 武器锻造、矿材收集、神兵打造 |
+| **铁锤 · 巴洛** | 首席锻造师（铁匠） | `customnpcs:customnpc` | `(-62, 75, 20)` | 对话 `302` / 委托 `301` | 主线第一幕修剑教学 / 神兵打造 |
+| **剑客 · 艾瑞克** | 铁匠铺客人 | `customnpcs:customnpc` | `(-56, 75, 22)` | `StartVillage / 401` | 主线第一幕修剑交付节点 |
+| **父亲 · 亚瑟** | 主角的父亲 | `customnpcs:customnpc` | `(-30, 75, 20)` | `StartVillage / 402` | 主线第一/三幕家庭锚点 |
+| **母亲 · 克拉拉** | 主角的母亲 | `customnpcs:customnpc` | `(-32, 75, 22)` | `StartVillage / 403` | 主线第一/三幕温热干粮锚点 |
+| **养猪的 · 老周** | 猪场主人 | `customnpcs:customnpc` | `(-34, 69, 80)` | `StartVillage / 404` | 主线第一幕野湖采药引导 |
+| **村医 · 梅琳达** | 曙光医馆医师 | `customnpcs:customnpc` | `(31, 75, 20)` | `StartVillage / 405` | 主线第二幕龙娘伤势诊断 |
 | **老林 · 托姆** | 大匠木工师（木匠） | `customnpcs:customnpc` | `(-70, 75, -18)` | 对话 `303` / 委托 `302` | 风车/圣廊修缮、营地扩建 |
 | **老麦穗 · 格雷** | 梯田老农（农夫） | `customnpcs:customnpc` | `(-60, 69, 78)` | 对话 `304` / 委托 `303` | 丰收委托、怪鸟侵扰前置线索 |
 | **玛莎婶** | 牧场与烘焙娘子 | `customnpcs:customnpc` | `(-84, 69, 84)` | `StartVillage / 305` | 畜牧照料、烹饪补给支线 |
-| **塞勒涅** | 星辉炼金师 | `customnpcs:customnpc` | `(-28, 75, -25)` | `StartVillage / 306` | 净化灵药、抗性试剂与炼金线 |
+| **塞勒涅** | 星辉大法师 | `customnpcs:customnpc` | `(-28, 75, -25)` | `StartVillage / 306` | 主线第二幕治愈水晶与侵蚀洞穴 |
 | **酒桶 · 汉克** | 「金杯龙翼」酒馆老板 | `customnpcs:customnpc` | `(58, 75, 19)` | `StartVillage / 307` | 雇佣兵悬赏与全城情报枢纽 |
 | **菲奥娜** | 游吟诗人 | `customnpcs:customnpc` | `(53, 75, 14)` | `StartVillage / 308` | 旧神勇者传说与隐藏线索 |
 | **奥古斯都** | 大档案馆馆长 | `customnpcs:customnpc` | `(64, 75, -19)` | `StartVillage / 309` | 十二试炼典籍考证与圣廊记录 |

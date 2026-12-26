@@ -94,6 +94,9 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         quest_id=301,
         weapon_id="minecraft:iron_pickaxe",
+        extra_options=(
+            ("「【主线】客人的剑已经修好啦！」", 4, "/trigger tt_interact set 1", 5635925),
+        ),
     ),
     NpcSpec(
         npc_id="carpenter",
@@ -148,19 +151,23 @@ TOWN_NPCS: list[NpcSpec] = [
     NpcSpec(
         npc_id="alchemist",
         name="塞勒涅",
-        title="星辉炼金师",
-        role_tag="炼金师 / 药水与秘药任务线",
+        title="星辉大法师",
+        role_tag="大法师 / 治愈水晶与洞穴侵蚀线",
         x=-28, y=75, z=-25, yaw=0.0,
         skin="customnpcs:textures/entity/humanfemale/magestephanie.png",
         dialog_id=306,
-        dialog_title="星辉炼金师 · 秘药工坊",
+        dialog_title="星辉法师塔 · 治愈水晶",
         dialog_text=(
             "嘘……这锅星辉试剂正到凝晶的火候。\n\n"
-            "我听说十二试炼的守护者各有雷霆、幽冥与狂风之毒。"
-            "以后若你在遗迹中采到稀罕草药或魔兽结晶，尽管拿回双塔给我，"
-            "我能调配出保命的净化灵药！"
+            "你是为了那位重伤的龙娘而来吧？普通药草救不了她，\n"
+            "若想炼制『治愈水晶』，请进入塔旁北坡的「侵蚀洞穴」（入口 -32, 75, -47）\n"
+            "收集变异魔物的晶髓材料——顺便留意一下那些异常发光的晶石！"
         ),
         weapon_id="minecraft:glass_bottle",
+        extra_options=(
+            ("「【主线】请告诉我洞穴在哪（接取炼制委托）」", 4, "/trigger tt_interact set 7", 11141375),
+            ("「【主线】我带回了洞穴里的异常晶石与晶髓！」", 4, "/trigger tt_interact set 9", 5636095),
+        ),
     ),
     NpcSpec(
         npc_id="tavern_keeper",
@@ -293,6 +300,102 @@ TOWN_NPCS: list[NpcSpec] = [
             "（后续可在 NPC 魔杖 Role 中直接设为 Trader 开启交易商店！）"
         ),
         walking_range=1,
+    ),
+    # ---- Main Story Act 1-4 Additional NPCs ----
+    NpcSpec(
+        npc_id="bs_customer",
+        name="剑客 · 艾瑞克",
+        title="铁匠铺客人",
+        role_tag="主线第一幕 / 修剑教学交付",
+        x=-56, y=75, z=22, yaw=90.0,
+        skin="customnpcs:textures/entity/humanmale/mercenarysteve.png",
+        dialog_id=401,
+        dialog_title="剑客艾瑞克 · 修剑委托",
+        dialog_text=(
+            "啧，这把老伙计的刃口卷得不成样子了！\n\n"
+            "巴洛说让你去旁边的铁匠补给箱 (-59, 75, 18) 拿上受损铁剑和铁锭，"
+            "在铁砧上修好再交给我——手艺好的话，巴洛还会送你一把新剑！"
+        ),
+        weapon_id="minecraft:iron_sword",
+        walking_range=1,
+        extra_options=(
+            ("「【主线】剑已经修好啦，请收下！」", 4, "/trigger tt_interact set 1", 5635925),
+        ),
+    ),
+    NpcSpec(
+        npc_id="father",
+        name="父亲 · 亚瑟",
+        title="主角的父亲",
+        role_tag="主线第一/三幕 / 温暖家庭锚点",
+        x=-30, y=75, z=20, yaw=90.0,
+        skin="customnpcs:textures/entity/humanmale/townsmansteve.png",
+        dialog_id=402,
+        dialog_title="父亲 · 叮嘱",
+        dialog_text=(
+            "在铁匠铺干完活啦？你这孩子，总算像个大人模样了。\n\n"
+            "听说南谷养猪的老周正急着找你帮忙呢。出门走远路记得带上你娘热好的干粮，"
+            "天黑前一定记得回家吃饭！"
+        ),
+        walking_range=1,
+        extra_options=(
+            ("「【主线】爹，我这就出门帮忙去！」", 4, "/trigger tt_interact set 2", 16766720),
+        ),
+    ),
+    NpcSpec(
+        npc_id="mother",
+        name="母亲 · 克拉拉",
+        title="主角的母亲",
+        role_tag="主线第一/三幕 / 温热干粮锚点",
+        x=-32, y=75, z=22, yaw=90.0,
+        skin="customnpcs:textures/entity/humanfemale/stephanie.png",
+        dialog_id=403,
+        dialog_title="母亲 · 温热的干粮",
+        dialog_text=(
+            "回来啦？来，把这两块刚烤热乎的干粮揣进兜里。\n\n"
+            "不管外面风多大，家里永远有热饭等你……早点回来吃饭啊。"
+        ),
+        walking_range=1,
+        extra_options=(
+            ("「【主线】谢谢娘！（收下温热的干粮）」", 4, "/trigger tt_interact set 2", 16766720),
+        ),
+    ),
+    NpcSpec(
+        npc_id="pig_farmer",
+        name="养猪的 · 老周",
+        title="猪场主人",
+        role_tag="主线第一幕 / 野外采药引导",
+        x=-34, y=69, z=80, yaw=180.0,
+        skin="customnpcs:textures/entity/humanmale/villagersteve2.png",
+        dialog_id=404,
+        dialog_title="老周 · 采药救猪",
+        dialog_text=(
+            "哎哟可算把你盼来了！快醒醒神！\n\n"
+            "猪圈里几头猪病得水米不进，听说出南门往西的野湖边 (-46, 65, 146) 长着能治猪病的蓝色草药。"
+            "那儿最近常有僵尸和小白出没，拿着熟猪肉防身，采完赶紧回来！"
+        ),
+        walking_range=2,
+        extra_options=(
+            ("「【主线】包在我身上！（接取采药委托）」", 4, "/trigger tt_interact set 3", 5636095),
+        ),
+    ),
+    NpcSpec(
+        npc_id="doctor",
+        name="村医 · 梅琳达",
+        title="曙光医馆医师",
+        role_tag="主线第二幕 / 龙娘伤势诊断",
+        x=31, y=75, z=20, yaw=-90.0,
+        skin="customnpcs:textures/entity/humanfemale/doctorstephanie.png",
+        dialog_id=405,
+        dialog_title="村医梅琳达 · 诊断",
+        dialog_text=(
+            "你从林子里背回来的那位姑娘……伤势太古怪了！\n\n"
+            "她的伤口里掺杂着某种从未见过的黑色侵蚀力量，我的普通草药根本无济于事。"
+            "能解开这种咒术的，只有北侧「星辉法师塔」的大法师塞勒涅了，快去求她帮忙！"
+        ),
+        walking_range=1,
+        extra_options=(
+            ("「【主线】我这就去星辉法师塔求救！」", 4, "/trigger tt_interact set 6", 5636095),
+        ),
     ),
 ]
 

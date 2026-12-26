@@ -1,0 +1,7 @@
+kill @e[tag=tt_lake_mob]
+kill @e[tag=tt_cave_mob]
+kill @e[tag=tt_raid_boss]
+kill @e[tag=tt_raid_guard]
+kill @e[tag=tt_enforcer]
+kill @e[tag=tt_wounded_dragon]
+kill @e[tag=tt_story_drop]

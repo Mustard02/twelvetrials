@@ -1,0 +1,14 @@
+execute if score #stage tt_stage matches 0 run function tt_story:start
+execute if score #stage tt_stage matches 1 run function tt_story:enter_stage_2
+execute if score #stage tt_stage matches 2 run function tt_story:enter_stage_3
+execute if score #stage tt_stage matches 3 run function tt_story:enter_stage_4
+execute if score #stage tt_stage matches 4 run function tt_story:enter_stage_5
+execute if score #stage tt_stage matches 5 run function tt_story:cutscene_carry_0
+execute if score #stage tt_stage matches 6 run function tt_story:enter_stage_7
+execute if score #stage tt_stage matches 7 run function tt_story:enter_stage_8
+execute if score #stage tt_stage matches 8 run function tt_story:enter_stage_9
+execute if score #stage tt_stage matches 9 run function tt_story:enter_stage_10
+execute if score #stage tt_stage matches 10 run function tt_story:enter_stage_11
+execute if score #stage tt_stage matches 11 run function tt_story:enter_stage_12
+execute if score #stage tt_stage matches 12 run function tt_story:enter_stage_13
+execute if score #stage tt_stage matches 13 run function tt_story:enter_stage_14

@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "text": "第二幕 · 侵蚀微光"
+    },
+    "description": {
+      "text": "探索北坡洞穴获取异常晶石线索与治愈水晶"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act1_dragon"
+}

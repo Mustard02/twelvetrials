@@ -9,8 +9,9 @@
 | 分类 | 入口 | 说明 |
 | --- | --- | --- |
 | **文档总目录** | [`docs/README.md`](docs/README.md) | 全项目设计文档、配置包与工具总导航 |
-| **剧情 / 双路线系统（初稿）** | [`docs/dual_path_system_design.md`](docs/dual_path_system_design.md) | 堕神线 × 新神线、世界观铁律与三结局（*初始稿，后续将大改*） |
-| **起始村庄（300×300）** | [`docs/start_village_design.md`](docs/start_village_design.md) | 「赫拉圣城 · 曙光试炼镇」分区规划、俯视总图与 15 位 NPC 坐标表 |
+| **起始城镇四幕主线** | [`docs/main_story_act1_4_design.md`](docs/main_story_act1_4_design.md) | 落难龙娘 → 侵蚀洞穴 → 袭村潜行 → 踏上旅途（已落地 `twelvetrials_story` 数据包） |
+| **双路线系统（初稿）** | [`docs/dual_path_system_design.md`](docs/dual_path_system_design.md) | 堕神线 × 新神线、世界观铁律与三结局（*初始稿，后续将大改*） |
+| **起始村庄（300×300）** | [`docs/start_village_design.md`](docs/start_village_design.md) | 「赫拉圣城 · 曙光试炼镇」分区规划、俯视总图与 20 位 NPC 坐标表 |
 | **第一阶段 Boss 设计** | [`docs/stage1_boss_design.md`](docs/stage1_boss_design.md) | 灾厄之王、幽冥骨皇、雷鳞守卫者、深渊监守者 |
 | **疯狂大鸟（支线）设计** | [`docs/crazy_bird_boss_design.md`](docs/crazy_bird_boss_design.md) | 背景故事、13 组动画、技能意象映射与翠羽村双结局 |
 | **整合包 & 起始存档** | [`modpack/README.md`](modpack/README.md) | 成品模组包（`modpack/mods/`）与 300×300 纯净起始存档（[`modpack/saves/Helios_Sanctuary_StartVillage/`](modpack/saves/Helios_Sanctuary_StartVillage/)） |

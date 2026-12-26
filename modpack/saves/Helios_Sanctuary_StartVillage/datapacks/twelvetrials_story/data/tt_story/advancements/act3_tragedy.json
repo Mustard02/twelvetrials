@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:shield"
+    },
+    "title": {
+      "text": "第三幕 · 暗夜破晓"
+    },
+    "description": {
+      "text": "潜行救出龙娘并在南门击退袭击代行者"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act2_crystal"
+}

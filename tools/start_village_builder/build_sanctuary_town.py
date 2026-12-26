@@ -16,6 +16,7 @@ from build_npcs_and_dialogs import (
     build_npc_entity_tag,
     write_customnpcs_data,
 )
+from build_story_datapack import write_story_datapack
 from nbt_anvil import (
     Byte,
     Double,
@@ -817,6 +818,18 @@ def build_mid_town_buildings(cv: VoxelCanvas) -> None:
     cv.add_furnace(-64, 75, 12, kind="blast_furnace", facing="south", lit=True)
     cv.set(-60, 75, 18, cv.sid("minecraft:anvil", facing="east"))
     cv.set(-60, 75, 22, cv.sid("minecraft:smithing_table"))
+    # Pre-stocked Blacksmith tutorial supply chest right beside anvil
+    cv.add_chest(
+        -59, 75, 18, facing="east",
+        items=[
+            (0, "minecraft:iron_sword", 1, {
+                "Damage": Int(180),
+                "display": __import__("nbt_anvil").Compound({"Name": String('{"text":"艾瑞克受损的铁剑","color":"yellow","italic":false}')}),
+            }),
+            (1, "minecraft:iron_ingot", 4, None),
+            (2, "minecraft:bread", 4, None),
+        ],
+    )
     cv.set(-56, 75, 14, cv.sid("minecraft:grindstone", face="floor", facing="south"))
     cv.set(-56, 75, 24, cv.sid("minecraft:water_cauldron", level=3))
     cv.fill(-51, 74, 14, -47, 74, 24, cv.sid("minecraft:cobblestone"))
@@ -1067,6 +1080,130 @@ def build_south_valley_farms_and_riverfront(cv: VoxelCanvas) -> None:
             cv.set(x, 65, z, cv.sid("minecraft:azure_bluet") if (z & 1) else cv.sid("minecraft:blue_orchid"))
 
 
+def build_story_locations(cv: VoxelCanvas, rng: random.Random) -> None:
+    """Dedicated 4-Act Main Story landmarks: Hero's Home, Clinic, Pig Farm, Crystal Cave, Wild Lake, Forest Crash."""
+    # 1. Hero's Home (X=-38..-26, Z=14..26, Y=75) — East front door + West stealth back door!
+    _build_house_shell(
+        cv, -38, 14, -26, 26, 75, 4,
+        wall_mat="minecraft:white_terracotta", corner_mat="minecraft:oak_log",
+        roof_stair="minecraft:spruce_stairs", roof_plank="minecraft:spruce_planks",
+        door_side="east", ridge_axis="z", chimney=True, floor_mat="minecraft:oak_planks",
+    )
+    # West stealth back door opening cleanly toward West lane (X=-45)
+    cv.add_door(-38, 75, 20, wood="spruce", facing="east")
+    cv.fill(-42, 74, 19, -39, 74, 21, cv.sid("minecraft:cobblestone"))
+    cv.fill(-42, 75, 19, -39, 78, 21, cv.sid("minecraft:air"))
+    # Clear space around parents (-30,75,20), (-32,75,22) & dragon sickbed (-35,75,17)
+    cv.fill(-36, 75, 16, -28, 77, 24, cv.sid("minecraft:air"))
+    cv.add_bed(-35, 75, 16, color="white", facing="north")  # Reserved sickbed for wounded Dragon-Girl
+    cv.add_bed(-29, 75, 16, color="yellow", facing="north")
+    cv.add_sign(-25, 75, 20, ["=== 主角之家 ===", "亚瑟 & 克拉拉", "西侧有隐蔽后门", ""], facing="east")
+
+    # 2. Town Clinic「曙光医馆」(X=26..36, Z=14..26, Y=75, faces West toward plaza)
+    _build_house_shell(
+        cv, 26, 14, 36, 26, 75, 4,
+        wall_mat="minecraft:calcite", corner_mat="minecraft:stripped_birch_log",
+        roof_stair="minecraft:prismarine_brick_stairs", roof_plank="minecraft:prismarine_bricks",
+        door_side="west", ridge_axis="z", chimney=False, floor_mat="minecraft:polished_diorite",
+    )
+    cv.fill(28, 75, 16, 34, 77, 24, cv.sid("minecraft:air"))
+    cv.add_bed(34, 75, 17, color="light_blue", facing="east")
+    cv.add_bed(34, 75, 23, color="light_blue", facing="east")
+    cv.set(29, 75, 24, cv.sid("minecraft:water_cauldron", level=3))
+    cv.set(31, 75, 24, cv.sid("minecraft:brewing_stand"))
+    cv.add_sign(25, 75, 20, ["=== 曙光医馆 ===", "村医 · 梅琳达", "", ""], facing="west")
+
+    # 3. Pig Farm「老周养猪场」(X=-44..-26, Z=82..94, floor Y=69)
+    for x in range(-44, -25):
+        for z in range(82, 95):
+            cv.fill_foundation_down(x, 68, z, cv.sid("minecraft:coarse_dirt") if ((x + z) & 2) else cv.sid("minecraft:mud"), 10)
+            cv.fill(x, 69, z, x, 73, z, cv.sid("minecraft:air"))
+            if x in (-44, -26) or z in (82, 94):
+                cv.set(x, 69, z, cv.sid("minecraft:oak_fence"))
+    cv.set(-34, 69, 82, cv.sid("minecraft:oak_fence_gate", facing="south"))
+    cv.set(-39, 69, 88, cv.sid("minecraft:hay_block", axis="y"))
+    cv.set(-30, 69, 88, cv.sid("minecraft:water_cauldron", level=3))
+    # Ensure Pig Farmer (-34, 69, 80) stands on clean cobblestone pad just outside gate
+    for dx in range(-2, 3):
+        for dz in range(-1, 2):
+            cv.fill_foundation_down(-34 + dx, 68, 80 + dz, cv.sid("minecraft:cobblestone"), 10)
+            cv.fill(-34 + dx, 69, 80 + dz, -34 + dx, 73, 80 + dz, cv.sid("minecraft:air"))
+    cv.add_sign(-36, 69, 81, ["=== 老周养猪场 ===", "养猪的 · 老周", "", ""], facing="north")
+    for i, (px, pz) in enumerate([(-40, 85), (-37, 90), (-32, 86), (-29, 91), (-35, 92)]):
+        cv.add_entity(px + 0.5, 69.0, pz + 0.5, build_animal_tag("minecraft:pig", px + 0.5, 69.0, pz + 0.5, float(i * 60), f"story_pig_{i}"))
+
+    # 4. Corrupted Crystal Cave carved beneath North Acropolis cliff (keeps Y=80..84 SOLID under Y=85 terrace!)
+    # Entrance ramp from Y=75 (Z=-47) down to Y=72 (Z=-51)
+    for i in range(5):
+        zz = -47 - i
+        floor_y = 75 - i
+        for xx in range(-34, -29):
+            cv.fill(xx, floor_y, zz, xx, 78, zz, cv.sid("minecraft:air"))
+            cv.set(xx, floor_y - 1, zz, cv.sid("minecraft:deepslate_bricks"))
+    # Main underground chamber X=-39..-26, Z=-50..-66, Y=72..78
+    for x in range(-39, -25):
+        for z in range(-66, -49):
+            for y in range(72, 79):
+                cv.set(x, y, z, cv.sid("minecraft:air"))
+            cv.set(x, 71, z, cv.sid("minecraft:cobbled_deepslate") if ((x + z) & 3) else cv.sid("minecraft:sculk"))
+            cv.set(x, 79, z, cv.sid("minecraft:deepslate"))
+            if x in (-39, -26) or z == -66:
+                cv.fill(x, 72, z, x, 78, z, cv.sid("minecraft:deepslate"))
+    # Glowing Eroded Crystal Cluster Altar at (-32, 72, -63)
+    cv.fill(-34, 71, -64, -30, 71, -61, cv.sid("minecraft:crying_obsidian"))
+    cv.set(-32, 72, -63, cv.sid("minecraft:amethyst_block"))
+    cv.set(-32, 73, -63, cv.sid("minecraft:amethyst_cluster", facing="up"))
+    for dx, dz in [(-2, 0), (2, 0), (0, 2), (-1, -1), (1, -1)]:
+        cv.set(-32 + dx, 72, -63 + dz, cv.sid("minecraft:budding_amethyst") if dz <= 0 else cv.sid("minecraft:amethyst_block"))
+        cv.set(-32 + dx, 73, -63 + dz, cv.sid("minecraft:soul_lantern", hanging=False))
+    # Clear stone arch framing entrance at Z=-46
+    for y in range(75, 80):
+        cv.set(-35, y, -46, cv.sid("minecraft:deepslate_bricks"))
+        cv.set(-29, y, -46, cv.sid("minecraft:deepslate_bricks"))
+    cv.fill(-35, 80, -46, -29, 80, -46, cv.sid("minecraft:deepslate_bricks"))
+    cv.set(-32, 79, -46, cv.sid("minecraft:soul_lantern", hanging=True))
+    cv.add_sign(-35, 75, -45, ["⚠ 侵蚀洞穴", "异常晶石源头", "【第二幕】", ""], facing="south")
+
+    # 5. Wild Lake outside South Gate (X=-58..-34, Z=134..152, water Y=62, herb patch at -46,65,146)
+    lcx, lcz = -46, 143
+    for x in range(-60, -32):
+        for z in range(132, 154):
+            d = math.hypot((x - lcx) / 11.5, (z - lcz) / 8.0)
+            if d < 0.85:
+                cv.fill(x, 60, z, x, 62, z, cv.sid("minecraft:water", level=0))
+                cv.set(x, 59, z, cv.sid("minecraft:sand"))
+                cv.fill(x, 63, z, x, 68, z, cv.sid("minecraft:air"))
+            elif d < 1.1:
+                cv.set(x, 64, z, cv.sid("minecraft:sand") if ((x + z) & 1) else cv.sid("minecraft:grass_block"))
+                cv.fill(x, 65, z, x, 68, z, cv.sid("minecraft:air"))
+    # Herb patch island at (-46, 64..65, 146)
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            cv.fill_foundation_down(-46 + dx, 64, 146 + dz, cv.sid("minecraft:moss_block"), 6)
+            cv.set(-46 + dx, 65, 146 + dz, cv.sid("minecraft:blue_orchid") if (dx + dz) % 2 == 0 else cv.sid("minecraft:air"))
+    cv.add_sign(-44, 65, 144, ["疗猪草药丛", "【第一幕 4/5】", "", ""], facing="north")
+
+    # 6. Forest Crash Site (X=-92..-72, Z=134..152, charred crater at -82, 64, 143)
+    fcx, fcz = -82, 143
+    for x in range(-94, -70):
+        for z in range(132, 154):
+            d = math.hypot(x - fcx, z - fcz)
+            if d < 4.5:
+                cv.set(x, 63, z, cv.sid("minecraft:blackstone") if d > 2.2 else cv.sid("minecraft:crying_obsidian"))
+                cv.fill(x, 64, z, x, 72, z, cv.sid("minecraft:air"))
+            elif d < 7.0:
+                cv.set(x, 63, z, cv.sid("minecraft:coarse_dirt") if rng.random() < 0.7 else cv.sid("minecraft:soul_soil"))
+                cv.fill(x, 64, z, x, 72, z, cv.sid("minecraft:air"))
+    # Dense handcrafted trees encircling crash site
+    for ang_deg in range(0, 360, 40):
+        ang = math.radians(ang_deg)
+        tx = int(round(fcx + math.cos(ang) * 10.5))
+        tz = int(round(fcz + math.sin(ang) * 9.5))
+        if cv.in_bounds(tx, 64, tz):
+            ty = cv.surface_y(tx, tz) + 1
+            cv.place_custom_tree(tx, ty, tz, rng.choice(["dark_oak", "oak", "cypress"]), rng, scale=1.05)
+
+
 def scatter_handcrafted_trees(cv: VoxelCanvas, rng: random.Random) -> None:
     """Place ~65 handcrafted multi-species trees avoiding roads, buildings, river & NPCs."""
     # Sacred Cherry Trees framing North Acropolis & Sanctuary
@@ -1110,6 +1247,14 @@ def scatter_handcrafted_trees(cv: VoxelCanvas, rng: random.Random) -> None:
         if -112 <= tx <= -24 and -48 <= tz <= 44:
             continue
         if 24 <= tx <= 112 and -48 <= tz <= 44:
+            continue
+        if -44 <= tx <= -22 and 12 <= tz <= 30:  # Hero's Home
+            continue
+        if 22 <= tx <= 40 and 12 <= tz <= 30:  # Clinic
+            continue
+        if -48 <= tx <= -24 and 76 <= tz <= 98:  # Pig Farm
+            continue
+        if -38 <= tx <= -26 and -68 <= tz <= -42:  # Cave mouth
             continue
         if -110 <= tx <= -32 and 54 <= tz <= 104:
             continue
@@ -1238,6 +1383,12 @@ def render_topdown_preview(cv: VoxelCanvas, out_path: str) -> None:
         (67, -88, "圣卫演武场", (255, 160, 140)),
         (0, 26, "曙光喷泉广场", (255, 255, 255)),
         (-63, 18, "铁匠坊", (255, 185, 110)),
+        (-32, 20, "主角之家", (255, 230, 140)),
+        (31, 20, "曙光医馆", (150, 255, 200)),
+        (-34, 86, "老周养猪场", (255, 185, 195)),
+        (-32, -55, "侵蚀洞穴(地下)", (200, 130, 255)),
+        (-46, 144, "野湖采药点", (120, 225, 255)),
+        (-82, 143, "林中龙娘坠落点", (255, 110, 110)),
         (-72, -20, "木工坊", (220, 190, 140)),
         (-28, -27, "星辉炼金塔", (210, 160, 255)),
         (58, 18, "金杯龙翼酒馆", (255, 220, 140)),
@@ -1325,16 +1476,18 @@ def main() -> None:
     build_mid_town_plaza(cv)
     build_mid_town_buildings(cv)
     build_south_valley_farms_and_riverfront(cv)
+    build_story_locations(cv, rng)
     scatter_handcrafted_trees(cv, rng)
     report = place_and_verify_npcs(cv)
 
-    print("[6/6] Exporting save, level.dat, CustomNPCs data & preview map...")
+    print("[6/6] Exporting save, level.dat, CustomNPCs data, story datapack & preview map...")
     if os.path.isdir(SAVE_DIR):
         shutil.rmtree(SAVE_DIR)
     os.makedirs(SAVE_DIR, exist_ok=True)
     n_chunks, n_ents = cv.export_world(SAVE_DIR)
     update_level_dat(SAVE_DIR)
     write_customnpcs_data(SAVE_DIR)
+    write_story_datapack(SAVE_DIR)
     render_topdown_preview(cv, OUT_PREVIEW)
     write_town_guide(report)
 

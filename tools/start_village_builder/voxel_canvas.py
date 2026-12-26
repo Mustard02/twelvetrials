@@ -248,9 +248,16 @@ class VoxelCanvas:
         self.set(x, y, z, self.sid(f"minecraft:{color}_bed", facing=facing, part="foot", occupied="false"))
         self.set(x + dx, y, z + dz, self.sid(f"minecraft:{color}_bed", facing=facing, part="head", occupied="false"))
 
-    def add_chest(self, x: int, y: int, z: int, facing: str = "north") -> None:
+    def add_chest(self, x: int, y: int, z: int, facing: str = "north", items: list[tuple[int, str, int, dict | None]] | None = None) -> None:
         self.set(x, y, z, self.sid("minecraft:chest", facing=facing, type="single", waterlogged="false"))
-        self.add_be(x, y, z, "minecraft:chest", {"Items": List(TAG_COMPOUND, [])})
+        item_tags = []
+        if items:
+            for slot, item_id, count, tag_dict in items:
+                entry = {"Slot": Byte(slot), "id": String(item_id), "Count": Byte(count)}
+                if tag_dict:
+                    entry["tag"] = Compound(tag_dict)
+                item_tags.append(Compound(entry))
+        self.add_be(x, y, z, "minecraft:chest", {"Items": List(TAG_COMPOUND, item_tags)})
 
     def add_barrel(self, x: int, y: int, z: int, facing: str = "up") -> None:
         self.set(x, y, z, self.sid("minecraft:barrel", facing=facing, open="false"))
