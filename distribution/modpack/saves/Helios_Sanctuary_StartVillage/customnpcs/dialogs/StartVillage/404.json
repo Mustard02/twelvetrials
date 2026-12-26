@@ -6,7 +6,7 @@
         {
             "OptionSlot": 0,
             "Option": {
-                "DialogCommand": "/trigger tt_interact set 3",
+                "DialogCommand": "/execute as @dp run trigger tt_interact set 3",
                 "Dialog": -1,
                 "Title": "「【主线】包在我身上！（接取采药委托）」",
                 "DialogColor": 5636095,

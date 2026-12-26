@@ -6,7 +6,7 @@
         {
             "OptionSlot": 0,
             "Option": {
-                "DialogCommand": "/trigger tt_interact set 1",
+                "DialogCommand": "/execute as @dp run trigger tt_interact set 1",
                 "Dialog": -1,
                 "Title": "「【主线】客人的剑已经修好啦！」",
                 "DialogColor": 5635925,
@@ -15,6 +15,16 @@
         },
         {
             "OptionSlot": 1,
+            "Option": {
+                "DialogCommand": "/twelvetrials side_quest @dp blacksmith_ore",
+                "Dialog": -1,
+                "Title": "「【委托】接受 / 交付：收集熔炉原料（粗铁×4、煤炭×8）」",
+                "DialogColor": 16766720,
+                "OptionType": 4
+            }
+        },
+        {
+            "OptionSlot": 2,
             "Option": {
                 "DialogCommand": "",
                 "Dialog": -1,
@@ -34,7 +44,7 @@
     "AvailabilityQuest4": 0,
     "ModRev": 18,
     "DecreaseFaction1Points": 0b,
-    "DialogQuest": 301,
+    "DialogQuest": -1,
     "AvailabilityDialog2": 0,
     "OptionFactions1": -1,
     "AvailabilityDayTime": 0,

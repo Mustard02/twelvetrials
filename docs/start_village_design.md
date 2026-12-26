@@ -48,14 +48,14 @@
 | --- | --- | --- | --- | --- | --- |
 | **圣裔守望者 · 绯金战神龙姬** | 十二试炼引路人 | `twelvetrials:trial_sentinel` | `(0, 92, -94)` | 模组内置三波试炼 | 主线总控 / 立场随堕化度演变 |
 | **艾琳** | 圣殿侍女 | `customnpcs:customnpc` | `(-5, 90, -73)` | `StartVillage / 301` | 序章接待、补领《冒险日志》 |
-| **铁锤 · 巴洛** | 首席锻造师（铁匠） | `customnpcs:customnpc` | `(-62, 75, 20)` | 对话 `302` / 委托 `301` | 主线第一幕修剑教学 / 神兵打造 |
+| **铁锤 · 巴洛** | 首席锻造师（铁匠） | `customnpcs:customnpc` | `(-62, 75, 20)` | 对话 `302` / 统一委托 `blacksmith_ore` | 主线第一幕修剑教学 / 神兵打造 |
 | **剑客 · 艾瑞克** | 铁匠铺客人 | `customnpcs:customnpc` | `(-56, 75, 22)` | `StartVillage / 401` | 主线第一幕修剑交付节点 |
 | **父亲 · 亚瑟** | 主角的父亲 | `customnpcs:customnpc` | `(-30, 75, 20)` | `StartVillage / 402` | 主线第一/三幕家庭锚点 |
 | **母亲 · 克拉拉** | 主角的母亲 | `customnpcs:customnpc` | `(-32, 75, 22)` | `StartVillage / 403` | 主线第一/三幕温热干粮锚点 |
 | **养猪的 · 老周** | 猪场主人 | `customnpcs:customnpc` | `(-34, 69, 80)` | `StartVillage / 404` | 主线第一幕野湖采药引导 |
 | **村医 · 梅琳达** | 曙光医馆医师 | `customnpcs:customnpc` | `(31, 75, 20)` | `StartVillage / 405` | 主线第二幕龙娘伤势诊断 |
-| **老林 · 托姆** | 大匠木工师（木匠） | `customnpcs:customnpc` | `(-70, 75, -18)` | 对话 `303` / 委托 `302` | 风车/圣廊修缮、营地扩建 |
-| **老麦穗 · 格雷** | 梯田老农（农夫） | `customnpcs:customnpc` | `(-60, 69, 78)` | 对话 `304` / 委托 `303` | 丰收委托、怪鸟侵扰前置线索 |
+| **老林 · 托姆** | 大匠木工师（木匠） | `customnpcs:customnpc` | `(-70, 75, -18)` | 对话 `303` / 统一委托 `carpenter_wood` | 风车/圣廊修缮、营地扩建 |
+| **老麦穗 · 格雷** | 梯田老农（农夫） | `customnpcs:customnpc` | `(-60, 69, 78)` | 对话 `304` / 统一委托 `farmer_wheat` | 丰收委托、怪鸟侵扰前置线索 |
 | **玛莎婶** | 牧场与烘焙娘子 | `customnpcs:customnpc` | `(-84, 69, 84)` | `StartVillage / 305` | 畜牧照料、烹饪补给支线 |
 | **塞勒涅** | 星辉大法师 | `customnpcs:customnpc` | `(-28, 75, -25)` | `StartVillage / 306` | 主线第二幕治愈水晶与侵蚀洞穴 |
 | **酒桶 · 汉克** | 「金杯龙翼」酒馆老板 | `customnpcs:customnpc` | `(58, 75, 19)` | `StartVillage / 307` | 雇佣兵悬赏与全城情报枢纽 |
@@ -78,7 +78,7 @@
 
 ### 2. 编辑 NPC 与任务线
 - **可视化编辑**：切换创造模式取出 **NPC Wand（NPC 魔杖）**，右键任意 CustomNPC 即可修改对话树、任务、阵营、商店（Role → Trader）、装备与巡逻路线。
-- **批量文件编辑**：直接编辑存档内 `customnpcs/dialogs/StartVillage/301..314.json` 和 `customnpcs/quests/StartVillage/301..303.json`（原有 `TwelveTrials/` 对话包也已一并附带）。
+- **批量文件编辑**：直接编辑存档内 `customnpcs/dialogs/StartVillage/301..314.json`、`401..405.json`（仅负责 NPC 对话界面；全部城镇委托已统一归入 `twelvetrials` `[J]` 冒险日志，通过 `/twelvetrials side_quest @dp <id>` 接取/交付）。
 
 ### 3. 通过脚本重建存档
 源码位于 [`tools/start_village_builder/`](../tools/start_village_builder/)（`nbt_anvil.py`、`voxel_canvas.py`、`build_npcs_and_dialogs.py`、`build_sanctuary_town.py`）：

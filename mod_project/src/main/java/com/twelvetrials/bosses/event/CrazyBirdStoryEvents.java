@@ -5,6 +5,7 @@ import com.twelvetrials.bosses.entity.CrazyBirdEntity;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.network.QuestSyncPacket;
 import com.twelvetrials.bosses.quest.QuestSnapshot;
+import com.twelvetrials.bosses.quest.VillageQuests;
 import com.twelvetrials.bosses.registry.ModItems;
 import com.twelvetrials.bosses.world.CrazyBirdVillageBuilder;
 import net.minecraft.ChatFormatting;
@@ -70,6 +71,9 @@ public class CrazyBirdStoryEvents {
     public static final String NBT_DIVINITY_TREE_MASK = "twelvetrials_divinity_tree_mask";
     public static final String NBT_FALLEN_DUEL_MODE = "twelvetrials_fallen_duel_mode";
     public static final String NBT_MAIN_STORY_STAGE = "twelvetrials_main_story_stage";
+    public static final String NBT_VILLAGE_ACCEPTED_MASK = "twelvetrials_village_accepted_mask";
+    public static final String NBT_VILLAGE_COMPLETED_MASK = "twelvetrials_village_completed_mask";
+    private static final String NBT_VILLAGE_PROG_HASH = "twelvetrials_village_prog_hash";
 
     private enum Role { FU, LI, ZHAO, WANG, GENERIC }
 
@@ -131,6 +135,8 @@ public class CrazyBirdStoryEvents {
         newData.putInt(NBT_DIVINITY_TREE_MASK, oldData.getInt(NBT_DIVINITY_TREE_MASK));
         newData.putBoolean(NBT_FALLEN_DUEL_MODE, oldData.getBoolean(NBT_FALLEN_DUEL_MODE));
         newData.putInt(NBT_MAIN_STORY_STAGE, oldData.getInt(NBT_MAIN_STORY_STAGE));
+        newData.putInt(NBT_VILLAGE_ACCEPTED_MASK, oldData.getInt(NBT_VILLAGE_ACCEPTED_MASK));
+        newData.putInt(NBT_VILLAGE_COMPLETED_MASK, oldData.getInt(NBT_VILLAGE_COMPLETED_MASK));
     }
 
     public static boolean refreshRelicMask(ServerPlayer player) {
@@ -175,6 +181,7 @@ public class CrazyBirdStoryEvents {
             tracked = activeMainQuestId(mainStage);
             data.putString(NBT_TRACKED_QUEST, tracked);
         }
+        int[] vProg = VillageQuests.computeProgressArray(player);
         return new QuestSnapshot(
                 data.getInt(NBT_BIRD_STORY_STAGE),
                 data.getBoolean(NBT_INSPECTED_POT),
@@ -197,7 +204,10 @@ public class CrazyBirdStoryEvents {
                 data.contains(NBT_EQUIPPED_BOSS_BIT) ? data.getInt(NBT_EQUIPPED_BOSS_BIT) : -1,
                 data.getInt(NBT_DIVINITY_TREE_MASK),
                 data.getBoolean(NBT_FALLEN_DUEL_MODE),
-                mainStage
+                mainStage,
+                data.getInt(NBT_VILLAGE_ACCEPTED_MASK),
+                data.getInt(NBT_VILLAGE_COMPLETED_MASK),
+                vProg[0], vProg[1], vProg[2], vProg[3]
         );
     }
 
@@ -253,19 +263,39 @@ public class CrazyBirdStoryEvents {
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         if (player.tickCount % 10 != 0 || player.getServer() == null) return;
-        Scoreboard sb = player.getServer().getScoreboard();
-        Objective obj = sb.getObjective("tt_stage");
-        if (obj == null || !sb.hasPlayerScore("#stage", obj)) return;
-        int sbStage = sb.getOrCreatePlayerScore("#stage", obj).getScore();
-        if (sbStage == 0) {
-            Advancement fin = player.getServer().getAdvancements().getAdvancement(new ResourceLocation("tt_story", "act4_journey"));
-            if (fin != null && player.getAdvancements().getOrStartProgress(fin).isDone()) {
-                sbStage = 15;
+        boolean needSync = false;
+        CompoundTag data = player.getPersistentData();
+
+        // 1. Live sync for accepted-but-incomplete village side quests
+        int accepted = data.getInt(NBT_VILLAGE_ACCEPTED_MASK);
+        int completed = data.getInt(NBT_VILLAGE_COMPLETED_MASK);
+        if ((accepted & ~completed) != 0) {
+            int hash = VillageQuests.progressHash(VillageQuests.computeProgressArray(player));
+            if (!data.contains(NBT_VILLAGE_PROG_HASH) || data.getInt(NBT_VILLAGE_PROG_HASH) != hash) {
+                data.putInt(NBT_VILLAGE_PROG_HASH, hash);
+                needSync = true;
             }
         }
-        int cur = player.getPersistentData().getInt(NBT_MAIN_STORY_STAGE);
-        if (sbStage != cur && (sbStage > 0 || cur == 0)) {
-            setMainStoryStage(player, sbStage, true);
+
+        // 2. Sync scoreboard-driven main story stage (twelvetrials_story datapack)
+        Scoreboard sb = player.getServer().getScoreboard();
+        Objective obj = sb.getObjective("tt_stage");
+        if (obj != null && sb.hasPlayerScore("#stage", obj)) {
+            int sbStage = sb.getOrCreatePlayerScore("#stage", obj).getScore();
+            if (sbStage == 0) {
+                Advancement fin = player.getServer().getAdvancements().getAdvancement(new ResourceLocation("tt_story", "act4_journey"));
+                if (fin != null && player.getAdvancements().getOrStartProgress(fin).isDone()) {
+                    sbStage = 15;
+                }
+            }
+            int cur = data.getInt(NBT_MAIN_STORY_STAGE);
+            if (sbStage != cur && (sbStage > 0 || cur == 0)) {
+                setMainStoryStage(player, sbStage, true);
+                return;
+            }
+        }
+        if (needSync) {
+            syncQuestToPlayer(player);
         }
     }
 

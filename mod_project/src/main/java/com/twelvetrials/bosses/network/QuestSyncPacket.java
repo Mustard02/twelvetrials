@@ -50,6 +50,12 @@ public class QuestSyncPacket {
         buf.writeVarInt(s.divinityTreeMask());
         buf.writeBoolean(s.fallenDuelMode());
         buf.writeVarInt(s.mainStoryStage());
+        buf.writeVarInt(s.villageAcceptedMask());
+        buf.writeVarInt(s.villageCompletedMask());
+        buf.writeVarInt(s.rawIronCount());
+        buf.writeVarInt(s.coalCount());
+        buf.writeVarInt(s.oakLogCount());
+        buf.writeVarInt(s.wheatCount());
         buf.writeVarInt(msg.toastType);
         buf.writeUtf(msg.toastTitle, 128);
         buf.writeUtf(msg.toastSubtitle, 128);
@@ -78,6 +84,12 @@ public class QuestSyncPacket {
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readBoolean(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
                 buf.readVarInt()
         );
         int toastType = buf.readVarInt();

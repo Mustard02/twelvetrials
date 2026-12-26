@@ -30,7 +30,13 @@ public record QuestSnapshot(
         int equippedBossBit,
         int divinityTreeMask,
         boolean fallenDuelMode,
-        int mainStoryStage
+        int mainStoryStage,
+        int villageAcceptedMask,
+        int villageCompletedMask,
+        int rawIronCount,
+        int coalCount,
+        int oakLogCount,
+        int wheatCount
 ) {
     public static final int RELIC_WAR_GOD_BELT = 0;
     public static final int RELIC_NETHER_STAR = 1;
@@ -45,7 +51,8 @@ public record QuestSnapshot(
             false, false, false,
             0, 0,
             0, 0, 0, 0, -1, 0, false,
-            0
+            0,
+            0, 0, 0, 0, 0, 0
     );
 
     public int relicCount() {
@@ -84,6 +91,24 @@ public record QuestSnapshot(
         return (divinityTreeMask & (1 << bit)) != 0;
     }
 
+    public boolean isVillageAccepted(int bit) {
+        return (villageAcceptedMask & (1 << bit)) != 0;
+    }
+
+    public boolean isVillageCompleted(int bit) {
+        return (villageCompletedMask & (1 << bit)) != 0;
+    }
+
+    public int villageProgressForSlot(int slot) {
+        return switch (slot) {
+            case 0 -> rawIronCount;
+            case 1 -> coalCount;
+            case 2 -> oakLogCount;
+            case 3 -> wheatCount;
+            default -> 0;
+        };
+    }
+
     public QuestSnapshot withTrackedQuest(String questId) {
         return new QuestSnapshot(
                 birdStage, inspectedPot, talkedLi, talkedZhao, talkedWang, birdEnding, ending1Unlocked, ending2Unlocked,
@@ -91,7 +116,9 @@ public record QuestSnapshot(
                 killedIllagerKing, killedNetherSovereign, killedThunderScale,
                 relicMask, eggsCleared,
                 devouredMask, purifiedMask, pendingFateMask, beastLoad, equippedBossBit, divinityTreeMask, fallenDuelMode,
-                mainStoryStage
+                mainStoryStage,
+                villageAcceptedMask, villageCompletedMask,
+                rawIronCount, coalCount, oakLogCount, wheatCount
         );
     }
 }

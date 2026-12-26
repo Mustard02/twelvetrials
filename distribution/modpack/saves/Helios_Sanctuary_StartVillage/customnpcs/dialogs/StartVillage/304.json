@@ -6,6 +6,16 @@
         {
             "OptionSlot": 0,
             "Option": {
+                "DialogCommand": "/twelvetrials side_quest @dp farmer_wheat",
+                "Dialog": -1,
+                "Title": "「【委托】接受 / 交付：新麦收割（小麦×12）」",
+                "DialogColor": 16766720,
+                "OptionType": 4
+            }
+        },
+        {
+            "OptionSlot": 1,
+            "Option": {
                 "DialogCommand": "",
                 "Dialog": -1,
                 "Title": "「我明白了，谢谢！」",
@@ -24,7 +34,7 @@
     "AvailabilityQuest4": 0,
     "ModRev": 18,
     "DecreaseFaction1Points": 0b,
-    "DialogQuest": 303,
+    "DialogQuest": -1,
     "AvailabilityDialog2": 0,
     "OptionFactions1": -1,
     "AvailabilityDayTime": 0,

@@ -92,10 +92,10 @@ TOWN_NPCS: list[NpcSpec] = [
             "高炉里的黑曜精铁刚好见底，你要是真想踏上试炼之路，"
             "先把矿石和煤炭筹齐，我给你锻一把趁手的开山刃！"
         ),
-        quest_id=301,
         weapon_id="minecraft:iron_pickaxe",
         extra_options=(
-            ("「【主线】客人的剑已经修好啦！」", 4, "/trigger tt_interact set 1", 5635925),
+            ("「【主线】客人的剑已经修好啦！」", 4, "/execute as @dp run trigger tt_interact set 1", 5635925),
+            ("「【委托】接受 / 交付：收集熔炉原料（粗铁×4、煤炭×8）」", 4, "/twelvetrials side_quest @dp blacksmith_ore", 16766720),
         ),
     ),
     NpcSpec(
@@ -113,8 +113,10 @@ TOWN_NPCS: list[NpcSpec] = [
             "你要是手头有闲余的橡木原木和木板，顺道帮老头子搭把手，"
             "将来你的试炼营地和坐骑马厩，我都给你包圆了！"
         ),
-        quest_id=302,
         weapon_id="minecraft:iron_axe",
+        extra_options=(
+            ("「【委托】接受 / 交付：修缮圣城木材（橡木原木×16）」", 4, "/twelvetrials side_quest @dp carpenter_wood", 16766720),
+        ),
     ),
     NpcSpec(
         npc_id="elder_farmer",
@@ -130,8 +132,10 @@ TOWN_NPCS: list[NpcSpec] = [
             "可最近山谷里的庄稼总被怪鸟和野兔糟蹋，磨坊那头又催着交新麦。"
             "年轻的勇士，方便帮老汉割一捆上好的小麦来吗？"
         ),
-        quest_id=303,
         weapon_id="minecraft:iron_hoe",
+        extra_options=(
+            ("「【委托】接受 / 交付：新麦收割（小麦×12）」", 4, "/twelvetrials side_quest @dp farmer_wheat", 16766720),
+        ),
     ),
     NpcSpec(
         npc_id="farmwife",
@@ -165,8 +169,8 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         weapon_id="minecraft:glass_bottle",
         extra_options=(
-            ("「【主线】请告诉我洞穴在哪（接取炼制委托）」", 4, "/trigger tt_interact set 7", 11141375),
-            ("「【主线】我带回了洞穴里的异常晶石与晶髓！」", 4, "/trigger tt_interact set 9", 5636095),
+            ("「【主线】请告诉我洞穴在哪（接取炼制委托）」", 4, "/execute as @dp run trigger tt_interact set 7", 11141375),
+            ("「【主线】我带回了洞穴里的异常晶石与晶髓！」", 4, "/execute as @dp run trigger tt_interact set 9", 5636095),
         ),
     ),
     NpcSpec(
@@ -319,7 +323,7 @@ TOWN_NPCS: list[NpcSpec] = [
         weapon_id="minecraft:iron_sword",
         walking_range=1,
         extra_options=(
-            ("「【主线】剑已经修好啦，请收下！」", 4, "/trigger tt_interact set 1", 5635925),
+            ("「【主线】剑已经修好啦，请收下！」", 4, "/execute as @dp run trigger tt_interact set 1", 5635925),
         ),
     ),
     NpcSpec(
@@ -338,7 +342,7 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         walking_range=1,
         extra_options=(
-            ("「【主线】爹，我这就出门帮忙去！」", 4, "/trigger tt_interact set 2", 16766720),
+            ("「【主线】爹，我这就出门帮忙去！」", 4, "/execute as @dp run trigger tt_interact set 2", 16766720),
         ),
     ),
     NpcSpec(
@@ -356,7 +360,7 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         walking_range=1,
         extra_options=(
-            ("「【主线】谢谢娘！（收下温热的干粮）」", 4, "/trigger tt_interact set 2", 16766720),
+            ("「【主线】谢谢娘！（收下温热的干粮）」", 4, "/execute as @dp run trigger tt_interact set 2", 16766720),
         ),
     ),
     NpcSpec(
@@ -375,7 +379,7 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         walking_range=2,
         extra_options=(
-            ("「【主线】包在我身上！（接取采药委托）」", 4, "/trigger tt_interact set 3", 5636095),
+            ("「【主线】包在我身上！（接取采药委托）」", 4, "/execute as @dp run trigger tt_interact set 3", 5636095),
         ),
     ),
     NpcSpec(
@@ -394,7 +398,7 @@ TOWN_NPCS: list[NpcSpec] = [
         ),
         walking_range=1,
         extra_options=(
-            ("「【主线】我这就去星辉法师塔求救！」", 4, "/trigger tt_interact set 6", 5636095),
+            ("「【主线】我这就去星辉法师塔求救！」", 4, "/execute as @dp run trigger tt_interact set 6", 5636095),
         ),
     ),
 ]
@@ -623,7 +627,7 @@ def _format_dialog_snbt(spec: NpcSpec) -> str:
         '    "AvailabilityQuest4": 0,\n'
         '    "ModRev": 18,\n'
         '    "DecreaseFaction1Points": 0b,\n'
-        f'    "DialogQuest": {spec.quest_id},\n'
+        '    "DialogQuest": -1,\n'
         '    "AvailabilityDialog2": 0,\n'
         '    "OptionFactions1": -1,\n'
         '    "AvailabilityDayTime": 0,\n'
@@ -663,75 +667,13 @@ def _format_dialog_snbt(spec: NpcSpec) -> str:
     )
 
 
-def _format_quest_snbt(qid: int, completer: str, title: str, text: str, complete_text: str, items: list[tuple[str, int]], xp: int, reward_items: list[tuple[str, int]]) -> str:
-    req_lines = []
-    for slot, (item_id, cnt) in enumerate(items):
-        req_lines.append(
-            f'            {{"Slot": {slot}b, "id": "{item_id}", "Count": {cnt}b}}'
-        )
-    rew_lines = []
-    for slot, (item_id, cnt) in enumerate(reward_items):
-        rew_lines.append(
-            f'            {{"Slot": {slot}b, "id": "{item_id}", "Count": {cnt}b}}'
-        )
-    req_block = ",\n".join(req_lines)
-    rew_block = ",\n".join(rew_lines)
-    return (
-        "{\n"
-        f'    "Id": {qid},\n'
-        f'    "CompleterNpc": {json.dumps(completer, ensure_ascii=False)},\n'
-        '    "NextQuestId": -1,\n'
-        '    "RandomReward": 0b,\n'
-        '    "QuestRepeat": 0,\n'
-        '    "QuestCompletion": 0,\n'
-        '    "IgnoreNBT": 0b,\n'
-        f'    "Title": {_cnpc_quote(title)},\n'
-        f'    "Text": {_cnpc_quote(_wrap_cjk_dialog(text))},\n'
-        '    "QuestFactionPoints": {\n'
-        '        "DecreaseFaction1Points": 0b,\n'
-        '        "DecreaseFaction2Points": 0b,\n'
-        '        "OptionFaction1Points": 100,\n'
-        '        "OptionFactions1": -1,\n'
-        '        "OptionFactions2": -1,\n'
-        '        "OptionFaction2Points": 100\n'
-        '    },\n'
-        f'    "RewardExp": {xp},\n'
-        '    "QuestCommand": "",\n'
-        '    "ModRev": 18,\n'
-        '    "Type": 0,\n'
-        '    "QuestMail": {\n'
-        '        "Sender": "",\n'
-        '        "BeenRead": 0b,\n'
-        '        "Message": {},\n'
-        '        "MailItems": [],\n'
-        '        "MailQuest": -1,\n'
-        '        "TimePast": 0L,\n'
-        '        "Time": 0L,\n'
-        '        "Subject": ""\n'
-        '    },\n'
-        '    "Rewards": {\n'
-        '        "NpcMiscInv": [\n'
-        f"{rew_block}\n"
-        '        ]\n'
-        '    },\n'
-        '    "Items": {\n'
-        '        "NpcMiscInv": [\n'
-        f"{req_block}\n"
-        '        ]\n'
-        '    },\n'
-        '    "LeaveItems": 0b,\n'
-        f'    "CompleteText": {_cnpc_quote(_wrap_cjk_dialog(complete_text))},\n'
-        '    "NextQuestTitle": "",\n'
-        '    "IgnoreDamage": 0b\n'
-        "}\n"
-    )
-
-
 def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelvetrials\distribution\modpack\customnpcs") -> None:
     dlg_dir = os.path.join(save_dir, "customnpcs", "dialogs", "StartVillage")
-    qst_dir = os.path.join(save_dir, "customnpcs", "quests", "StartVillage")
+    qst_root = os.path.join(save_dir, "customnpcs", "quests")
     os.makedirs(dlg_dir, exist_ok=True)
-    os.makedirs(qst_dir, exist_ok=True)
+    # Unified quest system: remove any legacy CustomNPCs native quest files
+    if os.path.isdir(qst_root):
+        shutil.rmtree(qst_root)
 
     for spec in TOWN_NPCS:
         if spec.is_dragon_girl:
@@ -740,49 +682,11 @@ def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelve
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(_format_dialog_snbt(spec))
 
-    # 3 Starter Quest Templates for Blacksmith, Carpenter, Elder Farmer
-    starter_quests = [
-        (
-            301,
-            "铁锤 · 巴洛",
-            "铁匠委托 · 收集熔炉原料",
-            "首席锻造师巴洛的高炉需要补充燃料与铁矿，帮他收集 4 块生铁和 8 块煤炭吧。",
-            "干得漂亮！拿着这把铁剑和绿宝石，下次带稀有素材回来，我给你锻造神兵！",
-            [("minecraft:raw_iron", 4), ("minecraft:coal", 8)],
-            120,
-            [("minecraft:iron_sword", 1), ("minecraft:emerald", 3)],
-        ),
-        (
-            302,
-            "老林 · 托姆",
-            "木匠委托 · 修缮圣城木材",
-            "大匠木工师托姆正在修缮风车与圣廊，请带给他 16 根橡木原木。",
-            "上好的橡木！收下这些木盾和食物，随时欢迎回来接新的建设计划。",
-            [("minecraft:oak_log", 16)],
-            100,
-            [("minecraft:shield", 1), ("minecraft:cooked_beef", 6)],
-        ),
-        (
-            303,
-            "老麦穗 · 格雷",
-            "农夫委托 · 新麦收割",
-            "梯田老农格雷需要 12 捆小麦送到磨坊，帮他收割并交付吧。",
-            "真是金灿灿的好收成！这篮面包和绿宝石是全村的一点心意。",
-            [("minecraft:wheat", 12)],
-            90,
-            [("minecraft:bread", 12), ("minecraft:emerald", 2)],
-        ),
-    ]
-    for q in starter_quests:
-        with open(os.path.join(qst_dir, f"{q[0]}.json"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(_format_quest_snbt(*q))
-
-    # Copy existing TwelveTrials dialogs/quests so both packs coexist cleanly
+    # Copy existing TwelveTrials dialogs only (all quests live in twelvetrials [J] journal)
     if os.path.isdir(existing_pack_dir):
-        for sub in ("dialogs", "quests"):
-            src = os.path.join(existing_pack_dir, sub, "TwelveTrials")
-            dst = os.path.join(save_dir, "customnpcs", sub, "TwelveTrials")
-            if os.path.isdir(src):
-                if os.path.isdir(dst):
-                    shutil.rmtree(dst)
-                shutil.copytree(src, dst)
+        src = os.path.join(existing_pack_dir, "dialogs", "TwelveTrials")
+        dst = os.path.join(save_dir, "customnpcs", "dialogs", "TwelveTrials")
+        if os.path.isdir(src):
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)

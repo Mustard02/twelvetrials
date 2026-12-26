@@ -5,10 +5,12 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.fate.BossFate;
+import com.twelvetrials.bosses.quest.VillageQuests;
 import com.twelvetrials.bosses.world.CrazyBirdVillageBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -109,6 +111,32 @@ public class ModCommands {
                                     CrazyBirdStoryEvents.setMainStoryStage(player, st, true);
                                     return 1;
                                 })))
+                .then(Commands.literal("side_quest")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("questId", StringArgumentType.word())
+                                        .executes(ctx -> {
+                                            ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+                                            String qid = StringArgumentType.getString(ctx, "questId");
+                                            return VillageQuests.interact(target, qid) ? 1 : 0;
+                                        })))
+                        .then(Commands.argument("questId", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String qid = StringArgumentType.getString(ctx, "questId");
+                                    return VillageQuests.interact(player, qid) ? 1 : 0;
+                                })))
+                .then(Commands.literal("reset_village_quests")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            CompoundTag data = player.getPersistentData();
+                            data.putInt(CrazyBirdStoryEvents.NBT_VILLAGE_ACCEPTED_MASK, 0);
+                            data.putInt(CrazyBirdStoryEvents.NBT_VILLAGE_COMPLETED_MASK, 0);
+                            CrazyBirdStoryEvents.syncQuestToPlayer(player);
+                            player.sendSystemMessage(Component.literal("[十二试炼] ")
+                                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                                    .append(Component.literal("城镇支线委托进度已重置！").withStyle(ChatFormatting.YELLOW)));
+                            return 1;
+                        }))
                 .then(Commands.literal("reset_fate")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();

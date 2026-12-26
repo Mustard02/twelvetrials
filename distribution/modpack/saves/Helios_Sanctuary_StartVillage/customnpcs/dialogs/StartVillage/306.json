@@ -6,7 +6,7 @@
         {
             "OptionSlot": 0,
             "Option": {
-                "DialogCommand": "/trigger tt_interact set 7",
+                "DialogCommand": "/execute as @dp run trigger tt_interact set 7",
                 "Dialog": -1,
                 "Title": "「【主线】请告诉我洞穴在哪（接取炼制委托）」",
                 "DialogColor": 11141375,
@@ -16,7 +16,7 @@
         {
             "OptionSlot": 1,
             "Option": {
-                "DialogCommand": "/trigger tt_interact set 9",
+                "DialogCommand": "/execute as @dp run trigger tt_interact set 9",
                 "Dialog": -1,
                 "Title": "「【主线】我带回了洞穴里的异常晶石与晶髓！」",
                 "DialogColor": 5636095,

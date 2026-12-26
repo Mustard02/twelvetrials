@@ -51,6 +51,12 @@ public final class QuestCatalog {
 
     public static QuestWaypoint getWaypointFor(QuestSnapshot s, QuestView q) {
         if (q == null) return null;
+        VillageQuests vq = VillageQuests.byId(q.id());
+        if (vq != null) {
+            return s.isVillageCompleted(vq.bit)
+                    ? null
+                    : new QuestWaypoint(vq.waypointX, vq.waypointY, vq.waypointZ, vq.waypointLabel);
+        }
         int st = s.mainStoryStage();
         return switch (q.id()) {
             case "main_act1" -> switch (st) {
@@ -98,6 +104,11 @@ public final class QuestCatalog {
         if (s.birdStage() >= 1) {
             list.add(buildSideCrazyBird(s, crazyBirdViewedEnding));
         }
+        for (VillageQuests vq : VillageQuests.values()) {
+            if (s.isVillageAccepted(vq.bit) || s.isVillageCompleted(vq.bit)) {
+                list.add(buildVillageQuest(s, vq));
+            }
+        }
         // 试炼悬赏（触发前置进度后才写入日志）
         if (st >= 15 || s.relicCount() > 0) {
             list.add(buildContractRelicVault(s));
@@ -117,6 +128,54 @@ public final class QuestCatalog {
             if (q.id().equals(id)) return q;
         }
         return null;
+    }
+
+    private static QuestView buildVillageQuest(QuestSnapshot s, VillageQuests vq) {
+        boolean done = s.isVillageCompleted(vq.bit);
+        QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
+
+        List<ObjectiveLine> obj = new ArrayList<>();
+        boolean allMet = true;
+        int totalHave = 0;
+        int totalNeed = 0;
+        for (VillageQuests.ItemReq req : vq.requirements) {
+            int have = done ? req.count() : s.villageProgressForSlot(req.progressSlot());
+            int shown = Math.min(have, req.count());
+            boolean met = done || have >= req.count();
+            if (!met) allMet = false;
+            totalHave += shown;
+            totalNeed += req.count();
+            String line = met
+                    ? "已收集" + req.name() + " (" + req.count() + "/" + req.count() + ")"
+                    : "收集" + req.name() + "：" + shown + "/" + req.count();
+            obj.add(new ObjectiveLine(line, met, !met));
+        }
+        obj.add(new ObjectiveLine(
+                "返回" + vq.location + " (" + vq.waypointX + ", " + vq.waypointY + ", " + vq.waypointZ + ") 交给" + vq.giver,
+                done,
+                !done && allMet
+        ));
+
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 接取委托", vq.chronicleAccepted));
+        if (done) {
+            ch.add(new ChronicleEntry("贰 · 圆满交付", vq.chronicleCompleted));
+        }
+
+        String prog = done ? "已完成" : (allMet ? "可交付" : totalHave + "/" + totalNeed);
+        return new QuestView(
+                vq.questId,
+                QuestCategory.SIDE,
+                status,
+                vq.title,
+                vq.giver,
+                vq.location,
+                vq.recommendedGear,
+                prog,
+                new ItemStack(vq.iconItem),
+                obj, ch, vq.rewards,
+                false, 0, false, false
+        );
     }
 
     private static QuestView buildMainAct1(QuestSnapshot s) {

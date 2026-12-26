@@ -6,7 +6,7 @@
         {
             "OptionSlot": 0,
             "Option": {
-                "DialogCommand": "/trigger tt_interact set 2",
+                "DialogCommand": "/execute as @dp run trigger tt_interact set 2",
                 "Dialog": -1,
                 "Title": "「【主线】谢谢娘！（收下温热的干粮）」",
                 "DialogColor": 16766720,
