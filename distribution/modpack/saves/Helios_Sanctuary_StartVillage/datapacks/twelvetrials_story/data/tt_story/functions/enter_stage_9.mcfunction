@@ -7,4 +7,4 @@ give @a minecraft:glowstone_dust{display:{Name:'{"text":"暗影晶髓","color":"
 advancement grant @a only tt_story:act2_crystal
 playsound minecraft:block.sculk_shrieker.shriek master @a ~ ~ ~ 0.4 1.6
 
-tellraw @a [{"text": "[发现线索！] ", "color": "dark_purple", "bold": true}, {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物不是自然变异的，而是被某种外来力量强行催熟侵蚀了！快回去交给大法师塞勒涅。 ", "color": "yellow"}, {"text": "[交付材料领水晶]", "color": "aqua", "bold": true, "underlined": true, "clickEvent": {"action": "run_command", "value": "/trigger tt_interact set 9"}, "hoverEvent": {"action": "show_text", "contents": "点击执行"}}]
+tellraw @a [{"text": "[发现线索！] ", "color": "dark_purple", "bold": true}, {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物像是被某种外来力量强行催熟侵蚀了！快回星辉法师塔（-28, 75, -25）与塞勒涅对话交付。", "color": "yellow"}]

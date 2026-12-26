@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses.entity;
 
+import com.twelvetrials.bosses.event.TownDialogueManager;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -242,35 +243,13 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
             return InteractionResult.SUCCESS;
         }
 
-        // 剧情龙娘：绝不触发三波灾厄袭击试炼，改为推进当前主线阶段
+        // 剧情龙娘：绝不触发三波灾厄袭击试炼，统一打开《巫师 3》风分支对话框
         boolean hasStoryTag = this.getTags().contains("tt_wounded_dragon")
                 || this.getTags().contains("tt_story_dragon");
         if (isStoryNpc() || isDowned() || hasStoryTag) {
             setStoryNpc(true);
             if (player instanceof ServerPlayer sp) {
-                int st = readStoryStage();
-                if (st == 5) {
-                    if (this.blockPosition().distSqr(new BlockPos(-35, 75, 17)) < 100.0D) {
-                        runStoryFunction(sp, "tt_story:enter_stage_6");
-                    } else if (readStoryBusy() != 1) {
-                        runStoryFunction(sp, "tt_story:cutscene_carry_0");
-                    }
-                } else if (st >= 6 && st <= 11) {
-                    sp.sendSystemMessage(Component.literal("[昏迷的龙娘] 「……别去……宫殿……好冷……」")
-                            .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-                    sp.sendSystemMessage(Component.literal("[提示] 请按 [J] 查看《冒险日志》继续寻找治疗之法。")
-                            .withStyle(ChatFormatting.AQUA));
-                } else if (st == 12) {
-                    runStoryFunction(sp, "tt_story:enter_stage_13");
-                } else if (st == 13) {
-                    sp.sendSystemMessage(Component.literal("[绯金战神龙姬] 「别分神，先解决南门的灾厄代行者！」")
-                            .withStyle(ChatFormatting.GOLD));
-                } else if (st == 14) {
-                    runStoryFunction(sp, "tt_story:finish_act4");
-                } else {
-                    sp.sendSystemMessage(Component.literal("[绯金战神龙姬] 「按 [J] 查看冒险日志，随时与我同行。」")
-                            .withStyle(ChatFormatting.GOLD));
-                }
+                TownDialogueManager.openDragonDialogue(sp, this, "root");
             }
             return InteractionResult.CONSUME;
         }

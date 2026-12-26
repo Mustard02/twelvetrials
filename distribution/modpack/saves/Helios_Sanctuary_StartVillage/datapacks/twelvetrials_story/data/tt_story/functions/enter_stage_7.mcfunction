@@ -4,4 +4,4 @@ scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 7
 playsound minecraft:entity.villager.no master @a ~ ~ ~ 0.9 1.0
 
-tellraw @a [{"text": "[村医 · 梅琳达] ", "color": "green", "bold": true}, {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔找大法师塞勒涅！」 ", "color": "white"}, {"text": "[前往法师塔]", "color": "aqua", "bold": true, "underlined": true, "clickEvent": {"action": "run_command", "value": "/trigger tt_interact set 7"}, "hoverEvent": {"action": "show_text", "contents": "点击执行"}}]
+tellraw @a [{"text": "[村医 · 梅琳达] ", "color": "green", "bold": true}, {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔（-28, 75, -25）找大法师塞勒涅对话！」", "color": "white"}]

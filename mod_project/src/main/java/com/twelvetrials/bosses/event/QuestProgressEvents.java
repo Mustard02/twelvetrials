@@ -36,7 +36,7 @@ public class QuestProgressEvents {
         String flagKey = null;
         String questTitle = null;
         int fateBossBit = -1;
-        if (entity instanceof IllagerKingEntity) {
+        if (entity instanceof IllagerKingEntity && !entity.getTags().contains("tt_raid_boss")) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_ILLAGER_KING;
             questTitle = "第一试炼：守护龙娘与灾厄之王";
             fateBossBit = 0;

@@ -10,6 +10,9 @@ execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.6 0.1 0
 execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.7 0.05 1.0 2.0 -32 74 -63 0.3 1.2 0.3 0 5
 execute if score #stage tt_stage matches 9 run particle minecraft:dust 0.2 0.95 1.0 1.8 -28 77.5 -25 0.2 1.5 0.2 0 4
 execute if score #stage tt_stage matches 10 run particle minecraft:dust 1.0 0.15 0.15 2.0 0 77 46 0.3 2.5 0.3 0 6
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 -16 76 44 2.0 0.6 0.1 0 3
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 0 76 44 3.5 0.6 0.1 0 5
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 16 76 44 2.0 0.6 0.1 0 3
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 38 0.2 0.1 1.5 0 4
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 26 0.2 0.1 1.5 0 4
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -39 76.5 20 0.2 0.8 0.2 0 4

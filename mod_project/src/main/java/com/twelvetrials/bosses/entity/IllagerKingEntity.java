@@ -1247,7 +1247,7 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     @Override
     public void die(DamageSource source) {
         super.die(source);
-        if (!this.level().isClientSide()) {
+        if (!this.level().isClientSide() && !this.getTags().contains("tt_raid_boss")) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.4F, 0.6F);
             // 仅掉落少量战利品；试炼信物「希波吕忒的战神腰带」由存活的圣裔守望者 NPC 亲手交付

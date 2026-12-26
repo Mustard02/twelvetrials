@@ -9,4 +9,4 @@ summon twelvetrials:trial_sentinel -82 64 143 {CustomName:'{"text":"重伤的龙
 title @a times 5 40 15
 title @a actionbar {"text":"西侧森林深处传来一声巨响！","color":"red","bold":true}
 
-tellraw @a [{"text": "[异变] ", "color": "red", "bold": true}, {"text": "——轰！！森林深处突然传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看！ ", "color": "yellow"}, {"text": "[靠近并带回龙娘]", "color": "red", "bold": true, "underlined": true, "clickEvent": {"action": "run_command", "value": "/trigger tt_interact set 5"}, "hoverEvent": {"action": "show_text", "contents": "点击执行"}}]
+tellraw @a [{"text": "[异变] ", "color": "red", "bold": true}, {"text": "——轰！！西侧森林深处传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看（-82, 64, 143）。", "color": "yellow"}]

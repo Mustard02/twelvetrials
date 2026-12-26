@@ -8,5 +8,6 @@ advancement grant @a only tt_story:root
 weather clear
 time set 1500
 bossbar set tt_story:quest players @a
+bossbar set tt_story:quest visible false
 tp @a -57 75 19 90 0
 function tt_story:enter_stage_1

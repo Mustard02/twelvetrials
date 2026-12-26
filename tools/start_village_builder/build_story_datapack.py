@@ -124,13 +124,7 @@ execute unless score #busy tt_busy matches 0..1 run scoreboard players set #busy
 
     # 4. clear_story_mobs.mcfunction
     _write(os.path.join(fn_dir, "clear_story_mobs.mcfunction"), """
-kill @e[tag=tt_lake_mob]
-kill @e[tag=tt_cave_mob]
-kill @e[tag=tt_raid_boss]
-kill @e[tag=tt_raid_guard]
-kill @e[tag=tt_enforcer]
-kill @e[tag=tt_wounded_dragon]
-kill @e[tag=tt_story_drop]
+twelvetrials scene reset_all_npcs
 """)
 
     # 5. start / next / goto_act* / guide
@@ -145,6 +139,7 @@ advancement grant @a only tt_story:root
 weather clear
 time set 1500
 bossbar set tt_story:quest players @a
+bossbar set tt_story:quest visible false
 tp @a -57 75 19 90 0
 function tt_story:enter_stage_1
 """)
@@ -237,8 +232,7 @@ summon minecraft:skeleton -30 72 -61 {CustomName:'{"text":"侵蚀守窟者","col
 
     _write(os.path.join(fn_dir, "spawn_enforcer_battle.mcfunction"), """
 kill @e[tag=tt_enforcer]
-kill @e[tag=tt_raid_boss]
-kill @e[tag=tt_raid_guard]
+twelvetrials scene boss_retreat
 summon minecraft:vindicator 0 65 114 {CustomName:'{"text":"灾厄代行者 · 血斧卫","color":"red","bold":true}',Tags:["tt_enforcer"],PersistenceRequired:1b,Health:80.0f,Attributes:[{Name:"minecraft:generic.max_health",Base:80.0d},{Name:"minecraft:generic.attack_damage",Base:7.0d}],HandItems:[{id:"minecraft:iron_axe",Count:1b},{}],ArmorItems:[{id:"minecraft:iron_boots",Count:1b},{id:"minecraft:iron_leggings",Count:1b},{id:"minecraft:chainmail_chestplate",Count:1b},{id:"minecraft:iron_helmet",Count:1b}]}
 summon minecraft:pillager -3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
 summon minecraft:pillager 3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
@@ -263,8 +257,7 @@ title @a subtitle {{"text":"铁匠铺打工与修剑教学","color":"yellow"}}
     {"text": "[铁匠 · 巴洛] ", "color": "gold", "bold": True},
     {"text": "「小子，客人艾瑞克嫌剑钝了！我先给了你 5 级锻造经验。从旁边的 ", "color": "white"},
     {"text": "铁匠补给箱 (-59, 75, 18)", "color": "aqua"},
-    {"text": " 拿上受损铁剑、铁锭和干粮，在铁砧修好后交给旁边的艾瑞克！」 ", "color": "white"},
-    _btn("[跳过操作直接交付]", "/trigger tt_interact set 1", "green", "完成铁匠铺教学"),
+    {"text": " 拿上材料在铁砧修好，然后右键艾瑞克或我对话交付！」", "color": "white"},
 ])}
 """)
 
@@ -282,8 +275,7 @@ playsound minecraft:entity.player.levelup master @a ~ ~ ~ 0.7 1.2
 ])}
 {_tellraw_obj([
     {"text": "[铁匠 · 巴洛] ", "color": "gold", "bold": True},
-    {"text": "「这把新铁剑归你了！顺便回家跟你爹娘打声招呼，早点回来吃饭。」 ", "color": "white"},
-    _btn("[回家道别]", "/trigger tt_interact set 2", "aqua"),
+    {"text": "「这把新铁剑归你了！顺便回家（-31, 75, 21）跟你爹娘打声招呼、右键聊聊再出门吧。」", "color": "white"},
 ])}
 """)
 
@@ -300,9 +292,8 @@ playsound minecraft:entity.villager.yes master @a ~ ~ ~ 0.9 1.0
     {"text": "「趁热揣着这两块干粮……出门当心点，早点回来吃饭啊。」", "color": "white"},
 ])}
 {_tellraw_obj([
-    {"text": "[系统提示] ", "color": "gray"},
-    {"text": "养猪的老周 (-34, 69, 80) 似乎正在找你。 ", "color": "yellow"},
-    _btn("[前往接取委托]", "/trigger tt_interact set 3", "aqua"),
+    {"text": "[提示] ", "color": "gray"},
+    {"text": "养猪的老周（-34, 69, 80）似乎正在找你，去和他对话吧。", "color": "yellow"},
 ])}
 """)
 
@@ -317,8 +308,7 @@ playsound minecraft:entity.pig.ambient master @a ~ ~ ~ 0.9 1.0
 {_bar("【第一幕 4/5】出南门前往野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药", "yellow", 4)}
 {_tellraw_obj([
     {"text": "[养猪的 · 老周] ", "color": "gold", "bold": True},
-    {"text": "「猪圈里那几头宝贝病得不轻！快带上熟肉，出南门往西去野湖边采一株蓝色的疗猪草药，路上留神僵尸和小白！」 ", "color": "white"},
-    _btn("[采摘疗猪草药]", "/trigger tt_interact set 4", "aqua"),
+    {"text": "「猪圈里那几头宝贝病得不轻！快带上熟肉，出南门往西去野湖边（-46, 65, 146）击退守怪、采回蓝色疗猪草药！」", "color": "white"},
 ])}
 """)
 
@@ -336,8 +326,7 @@ title @a actionbar {{"text":"西侧森林深处传来一声巨响！","color":"r
 {_bar("【第一幕 5/5】循巨响进入西侧森林坠落点 (-82, 64, 143)", "red", 5)}
 {_tellraw_obj([
     {"text": "[异变] ", "color": "red", "bold": True},
-    {"text": "——轰！！森林深处突然传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看！ ", "color": "yellow"},
-    _btn("[靠近并带回龙娘]", "/trigger tt_interact set 5", "red"),
+    {"text": "——轰！！西侧森林深处传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看（-82, 64, 143）。", "color": "yellow"},
 ])}
 """)
 
@@ -388,8 +377,7 @@ title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":
     {"text": "[提示] ", "color": "aqua", "bold": True},
     {"text": "龙娘昏迷不醒，体表泛着诡异的黑灰。快去广场东侧的 ", "color": "white"},
     {"text": "曙光医馆 (31, 75, 20)", "color": "green"},
-    {"text": " 请医生梅琳达过来看看！ ", "color": "white"},
-    _btn("[请医生诊断]", "/trigger tt_interact set 6", "aqua"),
+    {"text": " 右键医生梅琳达对话求救！", "color": "white"},
 ])}
 """)
 
@@ -402,8 +390,7 @@ playsound minecraft:entity.villager.no master @a ~ ~ ~ 0.9 1.0
 {_bar("【第二幕 2/4】前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", "aqua", 7)}
 {_tellraw_obj([
     {"text": "[村医 · 梅琳达] ", "color": "green", "bold": True},
-    {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔找大法师塞勒涅！」 ", "color": "white"},
-    _btn("[前往法师塔]", "/trigger tt_interact set 7", "aqua"),
+    {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔（-28, 75, -25）找大法师塞勒涅对话！」", "color": "white"},
 ])}
 """)
 
@@ -420,8 +407,7 @@ playsound minecraft:block.amethyst_block.chime master @a ~ ~ ~ 1.0 0.8
     {"text": "[星辉大法师 · 塞勒涅] ", "color": "light_purple", "bold": True},
     {"text": "「若想炼制『治愈水晶』，必须去塔旁北坡的 ", "color": "white"},
     {"text": "侵蚀洞穴 (入口 -32, 75, -47)", "color": "dark_purple"},
-    {"text": " 收集晶髓材料……奇怪，那里的魔物最近像是发了疯一样。」 ", "color": "white"},
-    _btn("[调查洞穴异常晶石]", "/trigger tt_interact set 8", "light_purple"),
+    {"text": " 收集晶髓材料……奇怪，那里的魔物最近像是发了疯一样。」", "color": "white"},
 ])}
 """)
 
@@ -437,8 +423,7 @@ playsound minecraft:block.sculk_shrieker.shriek master @a ~ ~ ~ 0.4 1.6
 {_bar("【第二幕 4/4】回星辉法师塔 (-28, 75, -25) 合成「治愈水晶」", "aqua", 9)}
 {_tellraw_obj([
     {"text": "[发现线索！] ", "color": "dark_purple", "bold": True},
-    {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物不是自然变异的，而是被某种外来力量强行催熟侵蚀了！快回去交给大法师塞勒涅。 ", "color": "yellow"},
-    _btn("[交付材料领水晶]", "/trigger tt_interact set 9", "aqua"),
+    {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物像是被某种外来力量强行催熟侵蚀了！快回星辉法师塔（-28, 75, -25）与塞勒涅对话交付。", "color": "yellow"},
 ])}
 """)
 
@@ -448,6 +433,7 @@ scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 10
 give @a minecraft:nether_star{{display:{{Name:'{{"text":"治愈水晶","color":"aqua","italic":false}}',Lore:['{{"text":"星辉大法师炼制，可驱散龙娘体内的侵蚀。","color":"gray","italic":false}}']}}}} 1
+twelvetrials scene setup_plaza_raid
 weather thunder
 time set 14000
 playsound minecraft:entity.lightning_bolt.thunder master @a ~ ~ ~ 1.0 0.8
@@ -464,11 +450,7 @@ title @a subtitle {{"text":"快拿着治愈水晶赶回村庄！","color":"red"}
     # Dramatic raid cutscene (restrained, emotional tragedy)
     _write(os.path.join(fn_dir, "raid_beat_0.mcfunction"), """
 scoreboard players set #busy tt_busy 1
-kill @e[tag=tt_raid_boss]
-kill @e[tag=tt_raid_guard]
-summon twelvetrials:illager_king 0 75 24 {CustomName:'{"text":"灾厄之王","color":"dark_red","bold":true}',Tags:["tt_raid_boss"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}
-summon minecraft:vindicator -4 75 22 {CustomName:'{"text":"搜查卫兵","color":"red"}',Tags:["tt_raid_guard"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b}
-summon minecraft:vindicator 4 75 22 {CustomName:'{"text":"搜查卫兵","color":"red"}',Tags:["tt_raid_guard"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b}
+twelvetrials scene setup_plaza_raid
 playsound minecraft:event.raid.horn master @a ~ ~ ~ 1.0 0.85
 effect give @a minecraft:darkness 3 0 true
 tellraw @a [{"text":"[灾厄之王] ","color":"dark_red","bold":true},{"text":"「交出从宫殿逃来的那条龙。否则，这镇子今天鸡犬不留！」","color":"red"}]
@@ -481,11 +463,11 @@ schedule function tt_story:raid_beat_2 3s replace
 """)
     _write(os.path.join(fn_dir, "raid_beat_2.mcfunction"), """
 playsound minecraft:entity.iron_golem.damage master @a ~ ~ ~ 0.8 0.5
+twelvetrials scene parents_fall
 title @a times 5 35 15
 title @a title {"text":"「快跑……！」","color":"dark_red","italic":true}
-title @a subtitle {"text":"喊声戛然而止——地上滚落出一块温热的干粮。","color":"gray"}
+title @a subtitle {"text":"喊声戛然而止——父母倒在了冰冷的广场石板上。","color":"gray"}
 tellraw @a [{"text":"[母亲 · 克拉拉] ","color":"light_purple","bold":true},{"text":"「别碰他——！！」 （一阵沉闷的撞击后，广场归于死寂……）","color":"gray","italic":true}]
-summon minecraft:item -1 75 30 {Tags:["tt_story_drop"],Item:{id:"minecraft:bread",Count:1b,tag:{display:{Name:'{"text":"沾尘的温热干粮","color":"gold","italic":false}'}}}}
 schedule function tt_story:raid_beat_3 3s replace
 """)
     _write(os.path.join(fn_dir, "raid_beat_3.mcfunction"), """
@@ -518,8 +500,7 @@ playsound minecraft:block.wooden_door.close master @a ~ ~ ~ 0.8 0.9
 {_bar("【第三幕 3/4】靠近病床 (-35, 75, 17)，用治愈水晶唤醒龙娘！", "gold", 12)}
 {_tellraw_obj([
     {"text": "[主角之家] ", "color": "gold", "bold": True},
-    {"text": "你压低呼吸潜回了家里。赶快用「治愈水晶」唤醒床上的龙娘！ ", "color": "white"},
-    _btn("[使用治愈水晶唤醒龙娘]", "/trigger tt_interact set 12", "gold"),
+    {"text": "你压低呼吸潜回了家里。右键病床上的龙娘，用「治愈水晶」唤醒她！", "color": "white"},
 ])}
 """)
 
@@ -551,6 +532,7 @@ scoreboard players set #stage tt_stage 14
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 14
+twelvetrials scene restore_villagers_dawn
 advancement grant @a only tt_story:act3_tragedy
 weather clear
 time set 23500
@@ -565,10 +547,7 @@ title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
 ])}
 {_tellraw_obj([
     {"text": "[发现共鸣] ", "color": "dark_purple", "bold": True},
-    {"text": "你掏出洞穴里捡到的 ", "color": "white"},
-    {"text": "『异常侵蚀晶石碎片』", "color": "light_purple"},
-    {"text": "——它竟与村口残留的黑暗气息隐隐共鸣！这背后另有推手。 ", "color": "yellow"},
-    _btn("[立下誓言，踏上旅途！]", "/trigger tt_interact set 14", "gold"),
+    {"text": "右键南凯旋门旁的龙娘，与她核对异常侵蚀晶石碎片。", "color": "yellow"},
 ])}
 """)
 
@@ -631,6 +610,9 @@ execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.6 0.1 0
 execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.7 0.05 1.0 2.0 -32 74 -63 0.3 1.2 0.3 0 5
 execute if score #stage tt_stage matches 9 run particle minecraft:dust 0.2 0.95 1.0 1.8 -28 77.5 -25 0.2 1.5 0.2 0 4
 execute if score #stage tt_stage matches 10 run particle minecraft:dust 1.0 0.15 0.15 2.0 0 77 46 0.3 2.5 0.3 0 6
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 -16 76 44 2.0 0.6 0.1 0 3
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 0 76 44 3.5 0.6 0.1 0 5
+execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 16 76 44 2.0 0.6 0.1 0 3
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 38 0.2 0.1 1.5 0 4
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 26 0.2 0.1 1.5 0 4
 execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -39 76.5 20 0.2 0.8 0.2 0 4
@@ -642,28 +624,17 @@ execute if score #stage tt_stage matches 14 run particle minecraft:dust 1.0 0.85
     _write(os.path.join(fn_dir, "checks_10t.mcfunction"), """
 scoreboard players set #tick tt_timer 0
 
-# Stage 2: visit parents home
-execute if score #stage tt_stage matches 2 if entity @a[x=-31,y=75,z=21,distance=..5] run function tt_story:enter_stage_3
-# Stage 3: visit pig farmer
-execute if score #stage tt_stage matches 3 if entity @a[x=-34,y=69,z=80,distance=..5] run function tt_story:enter_stage_4
-# Stage 4: clear lake mobs + approach herbs
+# Stage 4: clear lake mobs + approach herbs (environmental exploration trigger)
 execute if score #stage tt_stage matches 4 unless entity @e[tag=tt_lake_mob] if entity @a[x=-46,y=65,z=146,distance=..5] run function tt_story:enter_stage_5
-# Stage 5: reach wounded dragon in forest -> trigger black screen carry cutscene
-execute if score #stage tt_stage matches 5 unless score #busy tt_busy matches 1 if entity @a[x=-82,y=64,z=143,distance=..5] run function tt_story:cutscene_carry_0
-# Stage 6: visit clinic doctor
-execute if score #stage tt_stage matches 6 if entity @a[x=31,y=75,z=20,distance=..5] run function tt_story:enter_stage_7
-# Stage 7: visit mage tower
-execute if score #stage tt_stage matches 7 if entity @a[x=-28,y=75,z=-25,distance=..5] run function tt_story:enter_stage_8
-# Stage 8: inspect glowing crystal cluster in cave
+# Stage 5: hint only — player must right-click wounded Dragon-Girl to converse & carry home
+execute if score #stage tt_stage matches 5 unless score #busy tt_busy matches 1 if entity @a[x=-82,y=64,z=143,distance=..8] run title @a actionbar {"text":"林中焦坑里倒着一名重伤少女——靠近右键与她对话","color":"gold"}
+# Stage 8: inspect glowing crystal cluster in cave (environmental discovery trigger)
 execute if score #stage tt_stage matches 8 if entity @a[x=-32,y=73,z=-63,distance=..5] run function tt_story:enter_stage_9
-# Stage 9: return to mage tower for crystal
-execute if score #stage tt_stage matches 9 if entity @a[x=-28,y=75,z=-25,distance=..5] run function tt_story:enter_stage_10
-# Stage 10: return to plaza overlook -> trigger raid cutscene
-execute if score #stage tt_stage matches 10 unless score #busy tt_busy matches 1 if entity @a[x=0,y=75,z=46,distance=..9] run function tt_story:raid_beat_0
+# Stage 10: return to plaza overlook (south or north edge) -> trigger raid cutscene
+execute if score #stage tt_stage matches 10 unless score #busy tt_busy matches 1 if entity @a[x=0,y=75,z=46,distance=..10] run function tt_story:raid_beat_0
+execute if score #stage tt_stage matches 10 unless score #busy tt_busy matches 1 if entity @a[x=0,y=75,z=6,distance=..10] run function tt_story:raid_beat_0
 # Stage 11: stealth check + back door
 execute if score #stage tt_stage matches 11 run function tt_story:stealth_check
-# Stage 12: approach dragon sickbed
-execute if score #stage tt_stage matches 12 if entity @a[x=-35,y=75,z=17,distance=..4] run function tt_story:enter_stage_13
 # Stage 13: defeat enforcer squad -> Act 4
 execute if score #stage tt_stage matches 13 unless entity @e[tag=tt_enforcer] run function tt_story:enter_stage_14
 """)

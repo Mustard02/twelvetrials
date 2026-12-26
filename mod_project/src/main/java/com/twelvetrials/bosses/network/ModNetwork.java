@@ -15,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.List;
 
 public class ModNetwork {
-    private static final String PROTOCOL = "6";
+    private static final String PROTOCOL = "7";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TwelveTrialsMod.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -61,6 +61,26 @@ public class ModNetwork {
                 .decoder(PlayerVisualSyncPacket::decode)
                 .consumerMainThread(PlayerVisualSyncPacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(OpenDialoguePacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenDialoguePacket::encode)
+                .decoder(OpenDialoguePacket::decode)
+                .consumerMainThread(OpenDialoguePacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(DialogueChoicePacket.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DialogueChoicePacket::encode)
+                .decoder(DialogueChoicePacket::decode)
+                .consumerMainThread(DialogueChoicePacket::handle)
+                .add();
+    }
+
+    public static void sendOpenDialogue(ServerPlayer player, OpenDialoguePacket packet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    public static void sendDialogueChoice(DialogueChoicePacket packet) {
+        CHANNEL.sendToServer(packet);
     }
 
     public static void sendToPlayer(ServerPlayer player, QuestSyncPacket packet) {

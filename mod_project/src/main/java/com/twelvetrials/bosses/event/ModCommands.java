@@ -130,6 +130,12 @@ public class ModCommands {
                                     String qid = StringArgumentType.getString(ctx, "questId");
                                     return VillageQuests.interact(player, qid) ? 1 : 0;
                                 })))
+                .then(Commands.literal("scene")
+                        .then(Commands.argument("action", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    String action = StringArgumentType.getString(ctx, "action");
+                                    return StorySceneDirector.executeAction(ctx.getSource().getLevel(), action) ? 1 : 0;
+                                })))
                 .then(Commands.literal("reset_village_quests")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();

@@ -6,4 +6,4 @@ give @a minecraft:iron_sword{display:{Name:'{"text":"铁匠赠予的铁剑","col
 playsound minecraft:entity.player.levelup master @a ~ ~ ~ 0.7 1.2
 
 tellraw @a [{"text": "[剑客 · 艾瑞克] ", "color": "green", "bold": true}, {"text": "「手艺越来越稳了！多谢你，小家伙。」", "color": "white"}]
-tellraw @a [{"text": "[铁匠 · 巴洛] ", "color": "gold", "bold": true}, {"text": "「这把新铁剑归你了！顺便回家跟你爹娘打声招呼，早点回来吃饭。」 ", "color": "white"}, {"text": "[回家道别]", "color": "aqua", "bold": true, "underlined": true, "clickEvent": {"action": "run_command", "value": "/trigger tt_interact set 2"}, "hoverEvent": {"action": "show_text", "contents": "点击执行"}}]
+tellraw @a [{"text": "[铁匠 · 巴洛] ", "color": "gold", "bold": true}, {"text": "「这把新铁剑归你了！顺便回家（-31, 75, 21）跟你爹娘打声招呼、右键聊聊再出门吧。」", "color": "white"}]
