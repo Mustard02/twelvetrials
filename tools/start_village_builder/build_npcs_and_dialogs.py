@@ -516,6 +516,51 @@ def build_animal_tag(entity_id: str, x: float, y: float, z: float, yaw: float, s
     })
 
 
+_CJK_PUNCT = set("。！？；，、：）》」】")
+
+
+def _char_visual_width(ch: str) -> float:
+    return 1.0 if ord(ch) > 0x7F else 0.55
+
+
+def _wrap_cjk_dialog(text: str, max_units: int = 24) -> str:
+    """Wrap CJK dialog lines cleanly using raw LF newlines (CustomNPCs requirement)."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    out_lines: list[str] = []
+    for raw_line in normalized.split("\n"):
+        if not raw_line:
+            out_lines.append("")
+            continue
+        remaining = raw_line
+        while remaining:
+            width = 0.0
+            fit_idx = len(remaining)
+            last_punct = -1
+            for i, ch in enumerate(remaining):
+                w = _char_visual_width(ch)
+                if width + w > max_units:
+                    fit_idx = i
+                    break
+                width += w
+                if ch in _CJK_PUNCT and width >= 9.0:
+                    last_punct = i + 1
+            if fit_idx >= len(remaining):
+                out_lines.append(remaining)
+                break
+            cut = last_punct if last_punct > 0 else max(1, fit_idx)
+            if last_punct <= 0 and cut < len(remaining) and remaining[cut] in _CJK_PUNCT and cut > 1:
+                cut -= 1
+            out_lines.append(remaining[:cut])
+            remaining = remaining[cut:]
+    return "\n".join(out_lines)
+
+
+def _cnpc_quote(text: str) -> str:
+    """Quote a string matching CustomNPCs NBTJsonUtil.quoteAndEscape (raw LF kept)."""
+    escaped = text.replace("\r\n", "\n").replace("\r", "\n").replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
 def _format_dialog_snbt(spec: NpcSpec) -> str:
     options = []
     slot = 0
@@ -542,8 +587,8 @@ def _format_dialog_snbt(spec: NpcSpec) -> str:
         },
     })
 
-    text_esc = json.dumps(spec.dialog_text, ensure_ascii=False)
-    title_esc = json.dumps(spec.dialog_title, ensure_ascii=False)
+    text_esc = _cnpc_quote(_wrap_cjk_dialog(spec.dialog_text))
+    title_esc = _cnpc_quote(spec.dialog_title)
     opts_lines = []
     for o in options:
         op = o["Option"]
@@ -551,9 +596,9 @@ def _format_dialog_snbt(spec: NpcSpec) -> str:
             "        {\n"
             f'            "OptionSlot": {o["OptionSlot"]},\n'
             "            \"Option\": {\n"
-            f'                "DialogCommand": {json.dumps(op["DialogCommand"], ensure_ascii=False)},\n'
+            f'                "DialogCommand": {_cnpc_quote(op["DialogCommand"])},\n'
             f'                "Dialog": {op["Dialog"]},\n'
-            f'                "Title": {json.dumps(op["Title"], ensure_ascii=False)},\n'
+            f'                "Title": {_cnpc_quote(op["Title"])},\n'
             f'                "DialogColor": {op["DialogColor"]},\n'
             f'                "OptionType": {op["OptionType"]}\n'
             "            }\n"
@@ -640,8 +685,8 @@ def _format_quest_snbt(qid: int, completer: str, title: str, text: str, complete
         '    "QuestRepeat": 0,\n'
         '    "QuestCompletion": 0,\n'
         '    "IgnoreNBT": 0b,\n'
-        f'    "Title": {json.dumps(title, ensure_ascii=False)},\n'
-        f'    "Text": {json.dumps(text, ensure_ascii=False)},\n'
+        f'    "Title": {_cnpc_quote(title)},\n'
+        f'    "Text": {_cnpc_quote(_wrap_cjk_dialog(text))},\n'
         '    "QuestFactionPoints": {\n'
         '        "DecreaseFaction1Points": 0b,\n'
         '        "DecreaseFaction2Points": 0b,\n'
@@ -675,14 +720,14 @@ def _format_quest_snbt(qid: int, completer: str, title: str, text: str, complete
         '        ]\n'
         '    },\n'
         '    "LeaveItems": 0b,\n'
-        f'    "CompleteText": {json.dumps(complete_text, ensure_ascii=False)},\n'
+        f'    "CompleteText": {_cnpc_quote(_wrap_cjk_dialog(complete_text))},\n'
         '    "NextQuestTitle": "",\n'
         '    "IgnoreDamage": 0b\n'
         "}\n"
     )
 
 
-def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelvetrials\modpack\customnpcs") -> None:
+def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelvetrials\distribution\modpack\customnpcs") -> None:
     dlg_dir = os.path.join(save_dir, "customnpcs", "dialogs", "StartVillage")
     qst_dir = os.path.join(save_dir, "customnpcs", "quests", "StartVillage")
     os.makedirs(dlg_dir, exist_ok=True)
@@ -692,7 +737,7 @@ def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelve
         if spec.is_dragon_girl:
             continue
         path = os.path.join(dlg_dir, f"{spec.dialog_id}.json")
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(_format_dialog_snbt(spec))
 
     # 3 Starter Quest Templates for Blacksmith, Carpenter, Elder Farmer
@@ -729,7 +774,7 @@ def write_customnpcs_data(save_dir: str, existing_pack_dir: str = r"a:\MC\twelve
         ),
     ]
     for q in starter_quests:
-        with open(os.path.join(qst_dir, f"{q[0]}.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(qst_dir, f"{q[0]}.json"), "w", encoding="utf-8", newline="\n") as f:
             f.write(_format_quest_snbt(*q))
 
     # Copy existing TwelveTrials dialogs/quests so both packs coexist cleanly

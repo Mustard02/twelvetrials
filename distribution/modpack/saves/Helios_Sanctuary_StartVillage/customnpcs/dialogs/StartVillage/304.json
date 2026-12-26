@@ -41,7 +41,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "瞧瞧这三层石砌梯田，都是咱镇子祖祖辈辈攒下的命根子。\n\n可最近山谷里的庄稼总被怪鸟和野兔糟蹋，磨坊那头又催着交新麦。年轻的勇士，方便帮老汉割一捆上好的小麦来吗？",
+    "DialogText": "瞧瞧这三层石砌梯田，
+都是咱镇子祖祖辈辈攒下的命根子。
+
+可最近山谷里的庄稼总被怪鸟和野兔糟蹋，
+磨坊那头又催着交新麦。年轻的勇士，
+方便帮老汉割一捆上好的小麦来吗？",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

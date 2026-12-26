@@ -7,7 +7,8 @@
     "QuestCompletion": 0,
     "IgnoreNBT": 0b,
     "Title": "农夫委托 · 新麦收割",
-    "Text": "梯田老农格雷需要 12 捆小麦送到磨坊，帮他收割并交付吧。",
+    "Text": "梯田老农格雷需要 12 捆小麦送到磨坊，
+帮他收割并交付吧。",
     "QuestFactionPoints": {
         "DecreaseFaction1Points": 0b,
         "DecreaseFaction2Points": 0b,
@@ -42,7 +43,8 @@
         ]
     },
     "LeaveItems": 0b,
-    "CompleteText": "真是金灿灿的好收成！这篮面包和绿宝石是全村的一点心意。",
+    "CompleteText": "真是金灿灿的好收成！
+这篮面包和绿宝石是全村的一点心意。",
     "NextQuestTitle": "",
     "IgnoreDamage": 0b
 }

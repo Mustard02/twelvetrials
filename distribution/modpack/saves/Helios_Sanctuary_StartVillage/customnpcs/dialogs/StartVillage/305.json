@@ -41,7 +41,11 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "哎哟，小伙子/姑娘风尘仆仆的，快歇歇脚！\n\n羊圈和牛棚的干草昨晚刚补齐，等新磨的面粉送过来，我就给你烤热乎乎的蜂蜜麦包。要是看到乱跑的小鸡，帮我往圈里赶赶！",
+    "DialogText": "哎哟，小伙子/姑娘风尘仆仆的，快歇歇脚！
+
+羊圈和牛棚的干草昨晚刚补齐，等新磨的面粉送过来，
+我就给你烤热乎乎的蜂蜜麦包。要是看到乱跑的小鸡，
+帮我往圈里赶赶！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

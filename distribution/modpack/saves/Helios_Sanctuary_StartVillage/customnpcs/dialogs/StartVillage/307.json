@@ -41,7 +41,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "欢迎光临「金杯龙翼」酒馆！炉火正旺，麦酒刚启封！\n\n镇上大大小小的传闻、雇佣兵的悬赏、还有商队从北境带回来的秘闻，全都要先经过我这方橡木吧台。想知道下一个试炼在哪儿？常来找我喝酒准没错！",
+    "DialogText": "欢迎光临「金杯龙翼」酒馆！炉火正旺，麦酒刚启封！
+
+镇上大大小小的传闻、雇佣兵的悬赏、
+还有商队从北境带回来的秘闻，
+全都要先经过我这方橡木吧台。
+想知道下一个试炼在哪儿？常来找我喝酒准没错！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

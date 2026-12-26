@@ -41,7 +41,13 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "哎呀，难得见到气度不凡的新面孔！\n\n中层广场的四座商摊全归晨曦商会统筹。无论你是想把冒险战利品变现，还是打听哪支商队在荒野失联了，都可以来找我——（后续可在 NPC 魔杖 Role 中直接设为 Trader 开启交易商店！）",
+    "DialogText": "哎呀，难得见到气度不凡的新面孔！
+
+中层广场的四座商摊全归晨曦商会统筹。
+无论你是想把冒险战利品变现，
+还是打听哪支商队在荒野失联了，
+都可以来找我——（后续可在 NPC 魔杖 Role 中直
+接设为 Trader 开启交易商店！）",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

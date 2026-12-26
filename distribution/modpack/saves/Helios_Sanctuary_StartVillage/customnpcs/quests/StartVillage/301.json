@@ -7,7 +7,8 @@
     "QuestCompletion": 0,
     "IgnoreNBT": 0b,
     "Title": "铁匠委托 · 收集熔炉原料",
-    "Text": "首席锻造师巴洛的高炉需要补充燃料与铁矿，帮他收集 4 块生铁和 8 块煤炭吧。",
+    "Text": "首席锻造师巴洛的高炉需要补充燃料与铁矿，
+帮他收集 4 块生铁和 8 块煤炭吧。",
     "QuestFactionPoints": {
         "DecreaseFaction1Points": 0b,
         "DecreaseFaction2Points": 0b,
@@ -43,7 +44,8 @@
         ]
     },
     "LeaveItems": 0b,
-    "CompleteText": "干得漂亮！拿着这把铁剑和绿宝石，下次带稀有素材回来，我给你锻造神兵！",
+    "CompleteText": "干得漂亮！拿着这把铁剑和绿宝石，
+下次带稀有素材回来，我给你锻造神兵！",
     "NextQuestTitle": "",
     "IgnoreDamage": 0b
 }

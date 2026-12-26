@@ -82,17 +82,32 @@ public final class QuestCatalog {
 
     public static List<QuestView> buildAll(QuestSnapshot s, int crazyBirdViewedEnding) {
         List<QuestView> list = new ArrayList<>();
-        // 全新四幕起始城镇主线（已替换旧版主线）
+        int st = s.mainStoryStage();
+        // 全新四幕起始城镇主线（逐步解锁、逐步书写）
         list.add(buildMainAct1(s));
-        list.add(buildMainAct2(s));
-        list.add(buildMainAct3(s));
-        list.add(buildMainAct4(s));
-        // 支线任务
-        list.add(buildSideCrazyBird(s, crazyBirdViewedEnding));
-        // 试炼悬赏
-        list.add(buildContractRelicVault(s));
-        list.add(buildContractEggBuster(s));
-        list.add(buildContractDualFate(s));
+        if (st >= 6) {
+            list.add(buildMainAct2(s));
+        }
+        if (st >= 10) {
+            list.add(buildMainAct3(s));
+        }
+        if (st >= 14) {
+            list.add(buildMainAct4(s));
+        }
+        // 支线任务（接取后才写入日志）
+        if (s.birdStage() >= 1) {
+            list.add(buildSideCrazyBird(s, crazyBirdViewedEnding));
+        }
+        // 试炼悬赏（触发前置进度后才写入日志）
+        if (st >= 15 || s.relicCount() > 0) {
+            list.add(buildContractRelicVault(s));
+        }
+        if (s.birdStage() >= 2 || s.eggsCleared() > 0) {
+            list.add(buildContractEggBuster(s));
+        }
+        if (s.ending1Unlocked() || s.ending2Unlocked()) {
+            list.add(buildContractDualFate(s));
+        }
         return list;
     }
 
@@ -108,34 +123,68 @@ public final class QuestCatalog {
         int st = s.mainStoryStage();
         boolean done = st >= 6;
         QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
-        List<ObjectiveLine> obj = List.of(
-                new ObjectiveLine("在铁匠铺补给箱 (-59, 75, 18) 拿剑并于铁砧修复，交给客人艾瑞克", st >= 2, st <= 1),
-                new ObjectiveLine("回主角之家 (-31, 75, 21) 向父母道别并收下「温热的干粮」", st >= 3, st == 2),
-                new ObjectiveLine("前往南谷老周养猪场 (-34, 69, 80) 接取采药委托", st >= 4, st == 3),
-                new ObjectiveLine("出南门至野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药", st >= 5, st == 4),
-                new ObjectiveLine("循巨响进入西侧森林坠落点 (-82, 64, 143)，救回重伤的龙娘", st >= 6, st == 5)
-        );
-        List<ChronicleEntry> ch = List.of(
-                new ChronicleEntry("序章 · 平静日常",
-                        "你在赫拉圣城的铁匠铺打工，帮客人艾瑞克修复钝掉的铁剑；看着你长大的铁匠巴洛赠予了你一把新剑。临行前，母亲把两块温热的干粮塞进你的行囊，叮嘱你早点回家吃饭。"),
-                new ChronicleEntry(st >= 5 ? "异变 · 林中坠星" : "委托 · 野湖采药",
-                        st >= 5
-                                ? "刚采下疗猪草药，西侧森林深处骤然响起震耳巨响。你在焦黑的陨坑中发现了一位化为人形、重伤昏迷的龙娘，她只留下了断续气音：「……别去……宫殿……」。"
-                                : "养猪的老周急需南门外野湖边的蓝色草药来治病猪。一路留神湖边出没的腐化怪物。")
-        );
-        List<ItemStack> rewards = List.of(
-                new ItemStack(Items.IRON_SWORD),
-                new ItemStack(Items.BREAD, 2),
-                new ItemStack(Items.BLACKSTONE)
-        );
-        String prog = done ? "已达成" : (st == 0 ? "待开启" : "步骤 " + Math.min(5, st) + "/5");
+
+        String title = st >= 5 ? "第一幕：平静日常与林中坠星" : "第一幕：赫拉圣城的清晨";
+        String giver = st <= 1 ? "铁匠巴洛"
+                : (st == 2 ? "父母"
+                : (st == 3 || st == 4 ? "养猪老周" : "铁匠巴洛 · 养猪老周"));
+        String location = st <= 1 ? "炽焰锻造坊"
+                : (st == 2 ? "主角之家"
+                : (st == 3 ? "南谷养猪场"
+                : (st == 4 ? "南门外野湖" : "西侧森林坠落点")));
+
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("在铁匠铺补给箱 (-59, 75, 18) 拿剑并于铁砧修复，交给客人艾瑞克", st >= 2, st <= 1));
+        if (st >= 2) {
+            obj.add(new ObjectiveLine("回主角之家 (-31, 75, 21) 向父母道别", st >= 3, st == 2));
+        }
+        if (st >= 3) {
+            obj.add(new ObjectiveLine("前往南谷老周养猪场 (-34, 69, 80) 接取委托", st >= 4, st == 3));
+        }
+        if (st >= 4) {
+            obj.add(new ObjectiveLine("出南门至野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药", st >= 5, st == 4));
+        }
+        if (st >= 5) {
+            obj.add(new ObjectiveLine("循巨响进入西侧森林坠落点 (-82, 64, 143)，查探林中异变", st >= 6, st == 5));
+        }
+
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("序 · 铁匠铺打工",
+                st >= 2
+                        ? "你在赫拉圣城的铁匠铺打工，帮客人艾瑞克修复了钝掉的铁剑；看着你长大的铁匠巴洛赠予了你一把初始铁剑。"
+                        : "清晨的铁匠铺里炉火正旺，客人艾瑞克正抱怨他的铁剑钝了。先从补给箱拿剑，在铁砧上修好交给他吧。"));
+        if (st >= 2) {
+            ch.add(new ChronicleEntry("壹 · 临行道别",
+                    st >= 3
+                            ? "临行前，母亲把两块温热的干粮塞进你的行囊，叮嘱你早点回家吃饭。"
+                            : "忙完铁匠铺的活计，先回主角之家向父母打个招呼再出门吧。"));
+        }
+        if (st >= 3) {
+            ch.add(new ChronicleEntry("贰 · 老周的委托",
+                    st >= 4
+                            ? "养猪的老周急需南门外野湖边的蓝色草药来治病猪，他再三叮嘱你留神湖边出没的怪物。"
+                            : "南谷养猪场的老周似乎有急事找你，过去问问看吧。"));
+        }
+        if (st >= 5) {
+            ch.add(new ChronicleEntry("叁 · 林中巨响",
+                    st >= 6
+                            ? "刚采下疗猪草药，西侧森林深处骤然响起震耳巨响。你在焦黑的陨坑中发现了一位化为人形、重伤昏迷的龙娘，她只留下了断续气音：「……别去……宫殿……」，身边掉落着焦黑龙鳞。你连忙将她背回了家。"
+                            : "刚采下疗猪草药，西侧森林深处骤然传来一声震耳巨响！快去坠落点看看发生了什么。"));
+        }
+
+        List<ItemStack> rewards = new ArrayList<>();
+        rewards.add(new ItemStack(Items.IRON_SWORD));
+        if (st >= 3) rewards.add(new ItemStack(Items.BREAD, 2));
+        if (st >= 6) rewards.add(new ItemStack(Items.BLACKSTONE));
+
+        String prog = done ? "已达成" : (st == 0 ? "进行中" : "步骤 " + Math.min(5, st) + "/5");
         return new QuestView(
                 "main_act1",
                 QuestCategory.MAIN,
                 status,
-                "第一幕：平静日常与林中坠星",
-                "铁匠巴洛 / 养猪老周",
-                "铁匠铺 · 主角之家 · 野湖 · 森林",
+                title,
+                giver,
+                location,
                 "初始铁剑 + 干粮",
                 prog,
                 new ItemStack(Items.IRON_SWORD),
@@ -147,33 +196,57 @@ public final class QuestCatalog {
     private static QuestView buildMainAct2(QuestSnapshot s) {
         int st = s.mainStoryStage();
         boolean done = st >= 10;
-        QuestStatus status = done ? QuestStatus.COMPLETED : (st >= 6 ? QuestStatus.ACTIVE : QuestStatus.UNDISCOVERED);
-        List<ObjectiveLine> obj = List.of(
-                new ObjectiveLine("前往曙光医馆 (31, 75, 20) 请村医梅琳达诊断龙娘伤势", st >= 7, st == 6),
-                new ObjectiveLine("前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", st >= 8, st == 7),
-                new ObjectiveLine("进入北坡侵蚀洞穴 (入口 -32, 75, -47) 击退变异怪并调查晶石 (-32, 72, -63)", st >= 9, st == 8),
-                new ObjectiveLine("携晶髓材料返回星辉法师塔合成「治愈水晶」", st >= 10, st == 9)
-        );
-        List<ChronicleEntry> ch = List.of(
-                new ChronicleEntry("卷一 · 无法治愈之伤",
-                        "龙娘体表掺杂着古怪的黑色侵蚀力量，村医梅琳达的普通草药毫无作用，她指引你前往北侧的星辉法师塔求助大法师塞勒涅。"),
-                new ChronicleEntry(st >= 9 ? "线索 · 被催熟的晶蚀" : "探索 · 北坡侵蚀洞穴",
-                        st >= 9
-                                ? "洞穴深处的怪物并非自然变异，体表附着着渗出黑雾的异常晶石碎片——像是被某种外来能量强行催熟侵蚀了。"
-                                : "大法师要求你清理塔旁北坡洞穴中的变异魔物并采集晶髓，用以炼制驱散侵蚀的「治愈水晶」。")
-        );
-        List<ItemStack> rewards = List.of(
-                new ItemStack(Items.AMETHYST_SHARD),
-                new ItemStack(Items.NETHER_STAR)
-        );
-        String prog = done ? "已达成" : (st < 6 ? "未解锁" : "步骤 " + (st - 5) + "/4");
+        QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
+
+        String title = st >= 8 ? "第二幕：求医问药与侵蚀谜团" : "第二幕：求医问药";
+        String giver = st == 6 ? "村医梅琳达" : "大法师塞勒涅";
+        String location = st == 6 ? "曙光医馆"
+                : (st == 7 ? "星辉法师塔" : "星辉法师塔 · 北坡洞穴");
+
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("前往曙光医馆 (31, 75, 20) 请村医梅琳达诊断伤势", st >= 7, st == 6));
+        if (st >= 7) {
+            obj.add(new ObjectiveLine("前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", st >= 8, st == 7));
+        }
+        if (st >= 8) {
+            obj.add(new ObjectiveLine("进入北坡洞穴 (入口 -32, 75, -47) 清理变异魔物并采集晶髓 (-32, 72, -63)", st >= 9, st == 8));
+        }
+        if (st >= 9) {
+            obj.add(new ObjectiveLine("携晶髓材料返回星辉法师塔合成「治愈水晶」", st >= 10, st == 9));
+        }
+
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 古怪的伤势",
+                st >= 7
+                        ? "龙娘体表掺杂着古怪的黑色侵蚀力量，村医梅琳达的普通草药毫无作用，她指引你前往北侧的星辉法师塔求助大法师塞勒涅。"
+                        : "龙娘重伤昏迷在家中床上，伤口周围泛着诡异的气息。快去曙光医馆请村医梅琳达来诊断。"));
+        if (st >= 7) {
+            ch.add(new ChronicleEntry("贰 · 法师塔之托",
+                    st >= 8
+                            ? "大法师要求你清理塔旁北坡洞穴中的变异魔物并采集晶髓，用以炼制驱散侵蚀的「治愈水晶」。"
+                            : "梅琳达也对这种古怪的伤势束手无策，只得前往星辉法师塔求助大法师塞勒涅。"));
+        }
+        if (st >= 9) {
+            ch.add(new ChronicleEntry("叁 · 洞穴里的异常晶石",
+                    "洞穴深处的怪物并非自然变异，体表附着着渗出黑雾的异常晶石碎片——这里的怪物像是被某种外来能量强行催熟、侵蚀了。"));
+        }
+        if (st >= 10) {
+            ch.add(new ChronicleEntry("肆 · 治愈水晶到手",
+                    "大法师塞勒涅以晶髓炼出了「治愈水晶」。就在此时，天空骤然阴沉雷鸣，圣城方向隐隐传来不祥的号角声……"));
+        }
+
+        List<ItemStack> rewards = new ArrayList<>();
+        rewards.add(new ItemStack(Items.AMETHYST_SHARD));
+        if (st >= 10) rewards.add(new ItemStack(Items.NETHER_STAR));
+
+        String prog = done ? "已达成" : "步骤 " + (st - 5) + "/4";
         return new QuestView(
                 "main_act2",
                 QuestCategory.MAIN,
                 status,
-                "第二幕：求医问药与侵蚀谜团",
-                "村医梅琳达 / 大法师塞勒涅",
-                "曙光医馆 · 星辉法师塔 · 侵蚀洞穴",
+                title,
+                giver,
+                location,
                 "铁套 + 盾牌 + 火把",
                 prog,
                 new ItemStack(Items.AMETHYST_SHARD),
@@ -185,33 +258,57 @@ public final class QuestCatalog {
     private static QuestView buildMainAct3(QuestSnapshot s) {
         int st = s.mainStoryStage();
         boolean done = st >= 14;
-        QuestStatus status = done ? QuestStatus.COMPLETED : (st >= 10 ? QuestStatus.ACTIVE : QuestStatus.UNDISCOVERED);
-        List<ObjectiveLine> obj = List.of(
-                new ObjectiveLine("火速赶回曙光广场外缘 (0, 75, 46) 查看袭村异变", st >= 11, st == 10),
-                new ObjectiveLine("避开广场守卫！贴西侧小巷 (X=-45) 潜行至主角之家西后门 (-38, 75, 20)", st >= 12, st == 11),
-                new ObjectiveLine("在病床 (-35, 75, 17) 使用「治愈水晶」唤醒重伤的龙娘", st >= 13, st == 12),
-                new ObjectiveLine("与龙娘在南凯旋门 (0, 65, 115) 击退灾厄代行者", st >= 14, st == 13)
-        );
-        List<ChronicleEntry> ch = List.of(
-                new ChronicleEntry("暗夜 · 广场盘问与惨剧",
-                        "带着治愈水晶刚赶回村口，雷暴已笼罩全城。灾厄之王率兵将村民驱赶至广场逐个盘问龙娘下落——你的父母为掩护众人而倒下，地上只滚落出一块沾尘的温热干粮。"),
-                new ChronicleEntry(st >= 13 ? "反击 · 南门交锋" : "潜行 · 西巷回家",
-                        st >= 13
-                                ? "龙娘终于彻底清醒，告知灾厄之王毁灭宫殿的始末。她在南门与你并肩迎击代行者，灾厄之王冷笑一声后暂时退去。"
-                                : "请沿着罗盘与青色光粒指引绕开广场中央的守卫，贴着西侧墙根从后门悄然回家唤醒龙娘。")
-        );
-        List<ItemStack> rewards = List.of(
-                new ItemStack(Items.SHIELD),
-                new ItemStack(Items.GOLDEN_APPLE, 2)
-        );
-        String prog = done ? "已达成" : (st < 10 ? "未解锁" : "步骤 " + (st - 9) + "/4");
+        QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
+
+        String title = st >= 11 ? "第三幕：暗夜袭村与潜行救人" : "第三幕：村口异变";
+        String giver = st == 10 ? "紧急异变"
+                : (st == 11 ? "危机潜行" : "龙娘");
+        String location = st == 10 ? "曙光广场外缘"
+                : (st == 11 ? "西侧小巷 · 主角之家"
+                : (st == 12 ? "主角之家" : "南凯旋门"));
+
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("火速赶回曙光广场外缘 (0, 75, 46) 查看异变", st >= 11, st == 10));
+        if (st >= 11) {
+            obj.add(new ObjectiveLine("避开广场守卫！贴西侧小巷 (X=-45) 潜行至主角之家西后门 (-38, 75, 20)", st >= 12, st == 11));
+        }
+        if (st >= 12) {
+            obj.add(new ObjectiveLine("在病床 (-35, 75, 17) 使用「治愈水晶」唤醒重伤的龙娘", st >= 13, st == 12));
+        }
+        if (st >= 13) {
+            obj.add(new ObjectiveLine("与龙娘在南凯旋门 (0, 65, 115) 击退灾厄代行者", st >= 14, st == 13));
+        }
+
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 雷暴笼罩圣城",
+                st >= 11
+                        ? "灾厄之王率兵将村民驱赶至广场逐个盘问龙娘下落——你的父母为掩护众人而倒下，地上只滚落出一块沾尘的温热干粮。"
+                        : "带着治愈水晶刚赶回，雷暴与不祥号角已笼罩圣城。快赶往曙光广场外缘查看发生了什么！"));
+        if (st >= 11) {
+            ch.add(new ChronicleEntry("贰 · 潜行归家",
+                    st >= 12
+                            ? "你沿着西侧小巷避开守卫潜回了家中，快用治愈水晶唤醒病床上的龙娘。"
+                            : "广场中央已被灾厄守卫封锁。请沿着罗盘与青色光粒指引绕开守卫，贴着西侧墙根从后门悄然回家。"));
+        }
+        if (st >= 13) {
+            ch.add(new ChronicleEntry("叁 · 龙娘苏醒与南门交锋",
+                    st >= 14
+                            ? "龙娘在南门与你并肩击退了灾厄代行者，灾厄之王冷笑一声后暂时退去。"
+                            : "龙娘彻底清醒，告知灾厄之王毁灭宫殿的始末。她决定与你并肩前往南凯旋门迎击敌人！"));
+        }
+
+        List<ItemStack> rewards = new ArrayList<>();
+        rewards.add(new ItemStack(Items.SHIELD));
+        if (st >= 14) rewards.add(new ItemStack(Items.GOLDEN_APPLE, 2));
+
+        String prog = done ? "已达成" : "步骤 " + (st - 9) + "/4";
         return new QuestView(
                 "main_act3",
                 QuestCategory.MAIN,
                 status,
-                "第三幕：暗夜袭村与潜行救人",
-                "龙娘",
-                "曙光广场 · 西巷 · 主角之家 · 南凯旋门",
+                title,
+                giver,
+                location,
                 "治愈水晶 + 铁剑/盾牌",
                 prog,
                 new ItemStack(Items.SHIELD),
@@ -223,24 +320,27 @@ public final class QuestCatalog {
     private static QuestView buildMainAct4(QuestSnapshot s) {
         int st = s.mainStoryStage();
         boolean done = st >= 15;
-        QuestStatus status = done ? QuestStatus.COMPLETED : (st >= 14 ? QuestStatus.ACTIVE : QuestStatus.UNDISCOVERED);
-        List<ObjectiveLine> obj = List.of(
-                new ObjectiveLine("黎明余波：在南凯旋门 (0, 65, 120) 与龙娘核对异常侵蚀晶石碎片", done, st == 14),
-                new ObjectiveLine("立下誓言，与龙娘离开赫拉圣城踏上追查真相的旅途", done, false)
-        );
-        List<ChronicleEntry> ch = List.of(
-                new ChronicleEntry("尾声 · 隐隐共鸣的晶石",
-                        "黎明照亮残破的街巷。灾厄之王为何突然暴涨力量，龙娘同样不知情；当你掏出洞穴里捡到的异常侵蚀晶石碎片时，它竟与村口残留的暗影气息隐隐共鸣！"),
-                new ChronicleEntry("启程 · 复仇与谜团",
-                        done
-                                ? "为了替父母报仇、查明晶石侵蚀的幕后推手，你与龙娘正式踏上了十二试炼的征程！"
-                                : "回到南凯旋门与龙娘对话，开启接下来的试炼冒险。")
-        );
+        QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
+
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("黎明余波：在南凯旋门 (0, 65, 120) 与龙娘核对异常侵蚀晶石碎片", done, st == 14));
+        if (done) {
+            obj.add(new ObjectiveLine("立下誓言，与龙娘离开赫拉圣城踏上追查真相的旅途", true, false));
+        }
+
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 隐隐共鸣的晶石",
+                "黎明照亮残破的街巷。灾厄之王为何突然暴涨力量，龙娘同样不知情；当你掏出洞穴里捡到的异常侵蚀晶石碎片时，它竟与村口残留的暗影气息隐隐共鸣！"));
+        if (done) {
+            ch.add(new ChronicleEntry("贰 · 踏上复仇与追查之途",
+                    "为了替父母报仇、查明晶石侵蚀的幕后推手，你与龙娘正式踏上了十二试炼的征程！"));
+        }
+
         List<ItemStack> rewards = List.of(
                 new ItemStack(ModItems.TRIAL_JOURNAL.get()),
                 new ItemStack(Items.TOTEM_OF_UNDYING)
         );
-        String prog = done ? "已完结" : (st < 14 ? "未解锁" : "进行中");
+        String prog = done ? "已完结" : "进行中";
         return new QuestView(
                 "main_act4",
                 QuestCategory.MAIN,

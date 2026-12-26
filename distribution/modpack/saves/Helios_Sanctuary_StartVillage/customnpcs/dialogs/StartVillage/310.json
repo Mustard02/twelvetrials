@@ -41,7 +41,11 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "站姿还算挺拔，但眼里的杀气还差得远！\n\n这座下沉式砂石演武场专供试炼候选者磨练身手。等你把武器在巴洛铁匠铺打好、备齐塞勒涅的药水，就来找我领讨伐令，证明你配得上圣城之名！",
+    "DialogText": "站姿还算挺拔，但眼里的杀气还差得远！
+
+这座下沉式砂石演武场专供试炼候选者磨练身手。
+等你把武器在巴洛铁匠铺打好、备齐塞勒涅的药水，
+就来找我领讨伐令，证明你配得上圣城之名！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

@@ -41,7 +41,13 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "站住……哦，是龙姬大人邀请来的候选者！请进，请进！\n\n过前面那座石拱桥，沿着白石大道一路向北，就是集市广场和圣殿高台。最近夜里桥外林子总有不寻常的吼声，天黑前记得回城！",
+    "DialogText": "站住……哦，是龙姬大人邀请来的候选者！请进，
+请进！
+
+过前面那座石拱桥，沿着白石大道一路向北，
+就是集市广场和圣殿高台。
+最近夜里桥外林子总有不寻常的吼声，
+天黑前记得回城！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

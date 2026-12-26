@@ -51,7 +51,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "啧，这把老伙计的刃口卷得不成样子了！\n\n巴洛说让你去旁边的铁匠补给箱 (-59, 75, 18) 拿上受损铁剑和铁锭，在铁砧上修好再交给我——手艺好的话，巴洛还会送你一把新剑！",
+    "DialogText": "啧，这把老伙计的刃口卷得不成样子了！
+
+巴洛说让你去旁边的铁匠补给箱 (-59, 75, 18) 拿
+上受损铁剑和铁锭，
+在铁砧上修好再交给我——手艺好的话，
+巴洛还会送你一把新剑！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

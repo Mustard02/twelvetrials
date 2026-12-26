@@ -41,7 +41,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "听听这水轮吱呀呀转动的声响，只要星光溪不断流，全镇就有新鲜面粉！\n\n不过上游的水闸偶尔会被漂来的枯木卡住，要是以后忙不过来，还得请勇士顺路帮我清理一下河道。",
+    "DialogText": "听听这水轮吱呀呀转动的声响，只要星光溪不断流，
+全镇就有新鲜面粉！
+
+不过上游的水闸偶尔会被漂来的枯木卡住，
+要是以后忙不过来，
+还得请勇士顺路帮我清理一下河道。",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

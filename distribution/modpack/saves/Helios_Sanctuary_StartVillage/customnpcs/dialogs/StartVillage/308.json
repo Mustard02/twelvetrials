@@ -41,7 +41,11 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "♪ 绯金之翼掠过晨曦，十二盏灯塔等待归人……\n\n旅人，你可知道？每一尊被称作「试炼守卫」的古老巨兽，千年前都曾是试图拯救这座圣城的英雄。当你击败它们时，请慎重倾听内心真正的选择。",
+    "DialogText": "♪ 绯金之翼掠过晨曦，十二盏灯塔等待归人……
+
+旅人，你可知道？每一尊被称作「试炼守卫」
+的古老巨兽，千年前都曾是试图拯救这座圣城的英雄。
+当你击败它们时，请慎重倾听内心真正的选择。",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

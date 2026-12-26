@@ -51,7 +51,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "哎哟可算把你盼来了！快醒醒神！\n\n猪圈里几头猪病得水米不进，听说出南门往西的野湖边 (-46, 65, 146) 长着能治猪病的蓝色草药。那儿最近常有僵尸和小白出没，拿着熟猪肉防身，采完赶紧回来！",
+    "DialogText": "哎哟可算把你盼来了！快醒醒神！
+
+猪圈里几头猪病得水米不进，
+听说出南门往西的野湖边 (-46, 65, 146) 长着能治
+猪病的蓝色草药。那儿最近常有僵尸和小白出没，
+拿着熟猪肉防身，采完赶紧回来！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

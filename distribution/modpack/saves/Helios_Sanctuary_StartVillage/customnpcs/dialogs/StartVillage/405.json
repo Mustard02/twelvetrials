@@ -51,7 +51,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "你从林子里背回来的那位姑娘……伤势太古怪了！\n\n她的伤口里掺杂着某种从未见过的黑色侵蚀力量，我的普通草药根本无济于事。能解开这种咒术的，只有北侧「星辉法师塔」的大法师塞勒涅了，快去求她帮忙！",
+    "DialogText": "你从林子里背回来的那位姑娘……伤势太古怪了！
+
+她的伤口里掺杂着某种从未见过的黑色侵蚀力量，
+我的普通草药根本无济于事。能解开这种咒术的，
+只有北侧「星辉法师塔」的大法师塞勒涅了，
+快去求她帮忙！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

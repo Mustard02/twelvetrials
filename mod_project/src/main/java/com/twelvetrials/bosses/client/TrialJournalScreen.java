@@ -331,6 +331,11 @@ public class TrialJournalScreen extends Screen {
             renderLeftPane(g, allQuests, snap, contentTop, contentBot, mouseX, mouseY);
             if (selected != null) {
                 renderRightPane(g, selected, snap, contentTop, contentBot, mouseX, mouseY);
+            } else {
+                int rx = guiX + leftW + 10;
+                int rw = guiW - leftW - 22;
+                int midY = (contentTop + contentBot) / 2 - 4;
+                g.drawCenteredString(this.font, "§7尚未记下此类任务，去与镇民交谈或探索世界吧", rx + rw / 2, midY, COL_TEXT_MUTED);
             }
         }
 

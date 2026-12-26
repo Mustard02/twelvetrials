@@ -51,7 +51,11 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "在铁匠铺干完活啦？你这孩子，总算像个大人模样了。\n\n听说南谷养猪的老周正急着找你帮忙呢。出门走远路记得带上你娘热好的干粮，天黑前一定记得回家吃饭！",
+    "DialogText": "在铁匠铺干完活啦？你这孩子，总算像个大人模样了。
+
+听说南谷养猪的老周正急着找你帮忙呢。
+出门走远路记得带上你娘热好的干粮，
+天黑前一定记得回家吃饭！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

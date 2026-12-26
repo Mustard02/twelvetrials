@@ -41,7 +41,12 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "请放轻脚步，这里的羊皮卷比整座城墙还要古老。\n\n西侧山巅的「十二试炼圣廊」共有十二座空白基座。每当你取回一件试炼信物，不妨带回来给我记录——我们终会拼出远古灾厄的完整真相！",
+    "DialogText": "请放轻脚步，这里的羊皮卷比整座城墙还要古老。
+
+西侧山巅的「十二试炼圣廊」共有十二座空白基座。
+每当你取回一件试炼信物，
+不妨带回来给我记录——我们终会拼出远古灾厄的完整
+真相！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

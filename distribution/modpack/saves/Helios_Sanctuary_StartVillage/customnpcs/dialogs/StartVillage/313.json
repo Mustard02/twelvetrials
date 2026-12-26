@@ -41,7 +41,11 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "嘘，别把鱼群吓跑了……\n\n你别看星光溪现在风平浪静，顺着水往东南入海口走，雷雨夜能看见海面闪着青白色的电光——老辈人都说，那是「雷鳞守卫者」在深海神庙里巡游呢！",
+    "DialogText": "嘘，别把鱼群吓跑了……
+
+你别看星光溪现在风平浪静，顺着水往东南入海口走，
+雷雨夜能看见海面闪着青白色的电光——老辈人都说，
+那是「雷鳞守卫者」在深海神庙里巡游呢！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,

@@ -7,7 +7,8 @@
     "QuestCompletion": 0,
     "IgnoreNBT": 0b,
     "Title": "木匠委托 · 修缮圣城木材",
-    "Text": "大匠木工师托姆正在修缮风车与圣廊，请带给他 16 根橡木原木。",
+    "Text": "大匠木工师托姆正在修缮风车与圣廊，
+请带给他 16 根橡木原木。",
     "QuestFactionPoints": {
         "DecreaseFaction1Points": 0b,
         "DecreaseFaction2Points": 0b,
@@ -42,7 +43,8 @@
         ]
     },
     "LeaveItems": 0b,
-    "CompleteText": "上好的橡木！收下这些木盾和食物，随时欢迎回来接新的建设计划。",
+    "CompleteText": "上好的橡木！收下这些木盾和食物，
+随时欢迎回来接新的建设计划。",
     "NextQuestTitle": "",
     "IgnoreDamage": 0b
 }

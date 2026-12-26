@@ -7,7 +7,10 @@
     "QuestCompletion": 0,
     "IgnoreNBT": 0b,
     "Title": "第二试炼 · 调查翠羽村异象",
-    "Text": "翠羽村最近频频遭到神秘巨鸟捣乱：农人锅里被丢了白色排泄物、麦田被啄烂、鸡圈被拆散。\n请收集现场散落的线索物品并回报老农福伯。",
+    "Text": "翠羽村最近频频遭到神秘巨鸟捣乱：
+农人锅里被丢了白色排泄物、麦田被啄烂、
+鸡圈被拆散。
+请收集现场散落的线索物品并回报老农福伯。",
     "QuestFactionPoints": {
         "DecreaseFaction1Points": 0b,
         "DecreaseFaction2Points": 0b,
@@ -56,7 +59,8 @@
         ]
     },
     "LeaveItems": 1b,
-    "CompleteText": "老农福伯认出了这些巨大的羽毛与蛋壳，你在泥土里摸到了「沾血的飞羽」……",
+    "CompleteText": "老农福伯认出了这些巨大的羽毛与蛋壳，
+你在泥土里摸到了「沾血的飞羽」……",
     "NextQuestTitle": "第二试炼 · 讨伐疯狂大鸟",
     "IgnoreDamage": 0b
 }

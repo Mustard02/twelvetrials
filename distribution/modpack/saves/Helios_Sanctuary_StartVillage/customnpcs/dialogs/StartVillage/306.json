@@ -61,7 +61,14 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "嘘……这锅星辉试剂正到凝晶的火候。\n\n你是为了那位重伤的龙娘而来吧？普通药草救不了她，\n若想炼制『治愈水晶』，请进入塔旁北坡的「侵蚀洞穴」（入口 -32, 75, -47）\n收集变异魔物的晶髓材料——顺便留意一下那些异常发光的晶石！",
+    "DialogText": "嘘……这锅星辉试剂正到凝晶的火候。
+
+你是为了那位重伤的龙娘而来吧？普通药草救不了她，
+若想炼制『治愈水晶』，
+请进入塔旁北坡的「侵蚀洞穴」
+（入口 -32, 75, -47）
+收集变异魔物的晶髓材料——顺便留意一下那些异常发
+光的晶石！",
     "AvailabilityQuest4Id": -1,
     "AvailabilityQuest3Id": -1,
     "AvailabilityQuest2Id": -1,
