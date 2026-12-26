@@ -49,6 +49,7 @@ public class QuestSyncPacket {
         buf.writeVarInt(s.equippedBossBit());
         buf.writeVarInt(s.divinityTreeMask());
         buf.writeBoolean(s.fallenDuelMode());
+        buf.writeVarInt(s.mainStoryStage());
         buf.writeVarInt(msg.toastType);
         buf.writeUtf(msg.toastTitle, 128);
         buf.writeUtf(msg.toastSubtitle, 128);
@@ -76,7 +77,8 @@ public class QuestSyncPacket {
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),
-                buf.readBoolean()
+                buf.readBoolean(),
+                buf.readVarInt()
         );
         int toastType = buf.readVarInt();
         String toastTitle = buf.readUtf(128);

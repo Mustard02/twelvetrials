@@ -1,11 +1,13 @@
 scoreboard players set #stage tt_stage 6
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 6
 bossbar set tt_story:quest name {"text": "【第二幕 1/4】龙娘已安置家中，前往曙光医馆 (31, 75, 20) 请教医生", "color": "aqua", "bold": true}
 bossbar set tt_story:quest color aqua
 bossbar set tt_story:quest max 14
 bossbar set tt_story:quest value 6
 bossbar set tt_story:quest visible true
+bossbar set tt_story:quest visible false
 title @a times 10 50 15
 title @a title {"text":"第二幕：求医与谜团","color":"aqua","bold":true}
 title @a subtitle {"text":"拜访村医梅琳达，寻找治疗之法","color":"white"}

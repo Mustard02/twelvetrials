@@ -100,10 +100,11 @@
 
 ## 快速测试
 
-1. 前置需求：Minecraft `1.20.1` + Forge `47.4.32`（`>= 47`）+ **GeckoLib `4.8.6`**（`>= 4.4`）+ **CustomNPCs-Unofficial**（起始圣城 NPC 需要）。
-2. 将 **`modpack/mods/`** 下的全部 `.jar`（含内置《十二试炼 · 冒险日志》、双路线系统与最新剧情的 `twelvetrials-0.6.1.jar`）放入 `.minecraft/mods/`。
-3. 将 `modpack/saves/Helios_Sanctuary_StartVillage/` 复制到 `.minecraft/saves/`，进入单人存档 **「赫拉圣城 · 起始试炼镇」** 即可体验 300×300 起始村庄与 15 位 NPC。
-4. 进游戏按 **`J`** 打开《十二试炼 · 冒险日志》，在创造标签页「赫拉克勒斯的12试炼」获取刷怪蛋，或使用常用指令：
+1. 前置需求：Minecraft `1.20.1` + Forge `47.4.32`（`>= 47`）+ **GeckoLib `4.8.6`**（`>= 4.4`）+ **CustomNPCs-Unofficial**（起始圣城 NPC 需要）+ **Xaero 小地图 & 世界地图**（已内置于 `modpack/mods/`）。
+2. 将 **`modpack/mods/`** 下的全部 `.jar`（含已将四幕主线整合进冒险日志与罗盘指引的最新 `twelvetrials-0.6.1.jar`）放入 `.minecraft/mods/`。
+3. 将 `modpack/saves/Helios_Sanctuary_StartVillage/` 复制到 `.minecraft/saves/`，进入单人存档 **「赫拉圣城 · 起始试炼镇」** 即可体验 300×300 起始村庄与 20 位 NPC。
+4. 常用快捷键：**`J`** 冒险日志、**`M`** 世界地图、**`B`** 添加路径点、**`U`** 路径点管理、**`R`/`G`** 神格技能施放与切换。
+5. 创造标签页「赫拉克勒斯的12试炼」可获取刷怪蛋，或使用常用指令：
    - `/twelvetrials build_village`（一键生成翠羽村疯狂大鸟支线场景）
    - `/summon twelvetrials:nether_sovereign ~ ~ ~`
    - `/summon twelvetrials:trial_sentinel ~ ~ ~`（右键开启三波袭击试炼）

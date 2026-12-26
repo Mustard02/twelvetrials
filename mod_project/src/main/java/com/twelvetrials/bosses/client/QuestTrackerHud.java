@@ -27,11 +27,15 @@ public class QuestTrackerHud {
         Font font = mc.font;
         QuestSnapshot snap = ClientQuestData.getSnapshot();
 
-        // A. 右上角追踪任务面板（仅在游戏画面无打开界面时显示）
+        // A. 右上角追踪任务面板 + 顶部中央罗盘指引条（仅在游戏画面无打开界面时显示）
         if (mc.screen == null && snap.trackedQuestId() != null && !snap.trackedQuestId().isEmpty()) {
             QuestCatalog.QuestView tracked = QuestCatalog.findById(snap, snap.trackedQuestId(), 0);
             if (tracked != null) {
-                renderTracker(g, font, screenWidth, tracked);
+                QuestCatalog.QuestWaypoint wp = QuestCatalog.getWaypointFor(snap, tracked);
+                renderTracker(g, font, screenWidth, tracked, wp, mc);
+                if (wp != null) {
+                    renderCompassBar(g, font, screenWidth, wp, mc);
+                }
             }
         }
 
@@ -91,8 +95,65 @@ public class QuestTrackerHud {
         }
     }
 
-    private static void renderTracker(GuiGraphics g, Font font, int screenWidth, QuestCatalog.QuestView q) {
-        int boxW = 162;
+    private static void renderCompassBar(GuiGraphics g, Font font, int screenWidth, QuestCatalog.QuestWaypoint wp, Minecraft mc) {
+        if (mc.player == null) return;
+        int barW = 216;
+        int barH = 14;
+        int bx = (screenWidth - barW) / 2;
+        int by = 6;
+        int cx = bx + barW / 2;
+
+        g.fill(bx, by, bx + barW, by + barH, 0x990C1018);
+        g.fill(bx, by, bx + barW, by + 1, 0x88CFA84F);
+        g.fill(bx, by + barH - 1, bx + barW, by + barH, 0x668C6B23);
+        // Center tick notch
+        g.fill(cx, by + 1, cx + 1, by + 4, 0xFFE6BE5A);
+
+        // Minecraft yaw: 0=South, 90=West, 180/-180=North, -90=East
+        float yaw = mc.player.getYRot();
+        String[] dirs = {"南", "西南", "西", "西北", "北", "东北", "东", "东南"};
+        float[] dirYaws = {0f, 45f, 90f, 135f, 180f, -135f, -90f, -45f};
+        float fovHalf = 85.0f;
+
+        for (int i = 0; i < dirs.length; i++) {
+            float diff = wrapDegrees(dirYaws[i] - yaw);
+            if (Math.abs(diff) <= fovHalf) {
+                int tx = cx + (int) ((diff / fovHalf) * (barW / 2.0f - 12));
+                int col = dirs[i].length() == 1 ? 0xFFE8E2D2 : 0xFF8C92A4;
+                g.drawString(font, dirs[i], tx - font.width(dirs[i]) / 2, by + 3, col, false);
+            }
+        }
+
+        // Waypoint bearing & distance
+        double dx = (wp.x() + 0.5) - mc.player.getX();
+        double dy = wp.y() - mc.player.getY();
+        double dz = (wp.z() + 0.5) - mc.player.getZ();
+        int dist = (int) Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(-dx, dz)));
+        float rel = wrapDegrees(targetYaw - yaw);
+        boolean clamped = Math.abs(rel) > fovHalf;
+        float clampedRel = Math.max(-fovHalf, Math.min(fovHalf, rel));
+        int mx = cx + (int) ((clampedRel / fovHalf) * (barW / 2.0f - 8));
+        String marker = clamped ? (rel < 0 ? "◀◆" : "◆▶") : "◆";
+        g.drawString(font, marker, mx - font.width(marker) / 2, by + 3, 0xFFFFD84D, true);
+
+        String elev = dy > 4 ? " ▲" : (dy < -4 ? " ▼" : "");
+        String distText = wp.label() + " · " + dist + "m" + elev;
+        int dw = font.width(distText);
+        g.fill(cx - dw / 2 - 4, by + barH + 1, cx + dw / 2 + 4, by + barH + 11, 0x800C1018);
+        g.drawString(font, distText, cx - dw / 2, by + barH + 2, 0xFFFFE58A, true);
+    }
+
+    private static float wrapDegrees(float deg) {
+        float d = deg % 360.0f;
+        if (d >= 180.0f) d -= 360.0f;
+        if (d < -180.0f) d += 360.0f;
+        return d;
+    }
+
+    private static void renderTracker(GuiGraphics g, Font font, int screenWidth, QuestCatalog.QuestView q,
+                                      QuestCatalog.QuestWaypoint wp, Minecraft mc) {
+        int boxW = 166;
         int rightEdge = screenWidth - 8;
         int x = rightEdge - boxW;
         int y = 10;
@@ -102,7 +163,8 @@ public class QuestTrackerHud {
         List<FormattedCharSequence> objLines = font.split(Component.literal(objText), boxW - 16);
         int shownObjLines = Math.min(2, objLines.size());
 
-        int boxH = 18 + shownObjLines * 10 + 12;
+        int wpExtra = wp != null ? 11 : 0;
+        int boxH = 18 + shownObjLines * 10 + wpExtra + 12;
 
         // 半透明黑曜石底色 + 右侧分类色条 + 顶底金线
         g.fill(x, y, rightEdge, y + boxH, 0x9A0E1119);
@@ -123,8 +185,22 @@ public class QuestTrackerHud {
             oy += 10;
         }
 
+        // 任务指引坐标与实时方向距离
+        if (wp != null && mc.player != null) {
+            double dx = (wp.x() + 0.5) - mc.player.getX();
+            double dy = wp.y() - mc.player.getY();
+            double dz = (wp.z() + 0.5) - mc.player.getZ();
+            int dist = (int) Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
+            float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float rel = wrapDegrees(targetYaw - mc.player.getYRot());
+            String[] arrows = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+            int idx = Math.floorMod(Math.round(rel / 45.0f), 8);
+            String wpLine = arrows[idx] + " " + dist + "m (" + wp.x() + "," + wp.y() + "," + wp.z() + ")";
+            g.drawString(font, font.plainSubstrByWidth(wpLine, boxW - 14), x + 7, oy, 0xFF62E6FF, false);
+        }
+
         // 底部微提示
-        g.drawString(font, "[J] 任务日志", x + 7, y + boxH - 10, 0xFF8C92A4, false);
+        g.drawString(font, "[J]日志 [M]世界地图 [B]标点", x + 7, y + boxH - 10, 0xFF8C92A4, false);
     }
 
     private static void renderToast(GuiGraphics g, Font font, int screenWidth) {
@@ -165,7 +241,7 @@ public class QuestTrackerHud {
         int bannerW = Math.max(196, Math.min(340, maxTextW + 52));
         int bannerH = sub.isEmpty() ? 32 : 42;
         int bx = (screenWidth - bannerW) / 2;
-        int by = 38;
+        int by = 42;
 
         int bgAlpha = Math.max(8, (int) (alpha * 0.78F));
         int lineAlpha = Math.max(8, Math.min(255, alpha));

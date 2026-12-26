@@ -4,9 +4,11 @@
 
 | 文件 | 作用 | 版本 |
 | --- | --- | --- |
-| `twelvetrials-0.6.1.jar` | 赫拉克勒斯的 12 试炼主模组（自定义 Boss、技能、信物、独立冒险日志、`/twelvetrials build_village` 剧情村庄生成器） | `0.6.1` |
+| `twelvetrials-0.6.1.jar` | 赫拉克勒斯的 12 试炼主模组（自定义 Boss、技能、信物、独立冒险日志、四幕主线与顶部罗盘任务指引、`/twelvetrials build_village` 剧情村庄生成器） | `0.6.1` |
 | `geckolib-forge-1.20.1-4.8.6.jar` | GeckoLib 4 动画渲染前置（`twelvetrials` 必需） | `4.8.6` |
 | `CustomNPCs-1.20.1-GBPort-Unofficial-1.20.1.20260227.jar` | CustomNPCs-Unofficial 独立 NPC / 对话树 / 任务 / 阵营 / 商店模组（零额外前置） | `1.20.1.20260227` |
+| `xaerominimap-forge-1.20.1-26.6.0.jar` | Xaero 小地图（左上角实时地图 + 地标路径点，`[B]` 添加标点、`[U]` 路径点管理） | `26.6.0` |
+| `xaeroworldmap-forge-1.20.1-1.47.0.jar` | Xaero 世界地图（`[M]` 打开全屏大地图，与小地图无缝联动） | `1.47.0` |
 
 ## 目录说明
 

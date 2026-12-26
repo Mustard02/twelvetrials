@@ -1,6 +1,7 @@
 scoreboard players set #stage tt_stage 14
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 14
 advancement grant @a only tt_story:act3_tragedy
 weather clear
 time set 23500
@@ -10,6 +11,7 @@ bossbar set tt_story:quest color gold
 bossbar set tt_story:quest max 14
 bossbar set tt_story:quest value 14
 bossbar set tt_story:quest visible true
+bossbar set tt_story:quest visible false
 title @a times 10 60 20
 title @a title {"text":"第四幕：踏上旅途","color":"gold","bold":true}
 title @a subtitle {"text":"复仇与真相的起点","color":"yellow"}

@@ -29,21 +29,23 @@ public record QuestSnapshot(
         int beastLoad,
         int equippedBossBit,
         int divinityTreeMask,
-        boolean fallenDuelMode
+        boolean fallenDuelMode,
+        int mainStoryStage
 ) {
     public static final int RELIC_WAR_GOD_BELT = 0;
     public static final int RELIC_NETHER_STAR = 1;
     public static final int RELIC_THUNDER_CORE = 2;
     public static final int RELIC_BIRD_FEATHER = 3;
 
-    public static final String DEFAULT_TRACKED_QUEST = "main_illager_king";
+    public static final String DEFAULT_TRACKED_QUEST = "main_act1";
 
     public static final QuestSnapshot EMPTY = new QuestSnapshot(
             0, false, false, false, false, 0, false, false,
             DEFAULT_TRACKED_QUEST,
             false, false, false,
             0, 0,
-            0, 0, 0, 0, -1, 0, false
+            0, 0, 0, 0, -1, 0, false,
+            0
     );
 
     public int relicCount() {
@@ -88,7 +90,8 @@ public record QuestSnapshot(
                 questId == null ? "" : questId,
                 killedIllagerKing, killedNetherSovereign, killedThunderScale,
                 relicMask, eggsCleared,
-                devouredMask, purifiedMask, pendingFateMask, beastLoad, equippedBossBit, divinityTreeMask, fallenDuelMode
+                devouredMask, purifiedMask, pendingFateMask, beastLoad, equippedBossBit, divinityTreeMask, fallenDuelMode,
+                mainStoryStage
         );
     }
 }

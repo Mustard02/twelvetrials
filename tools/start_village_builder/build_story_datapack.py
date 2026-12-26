@@ -257,7 +257,9 @@ scoreboard players enable @a tt_interact
 execute as @a[level=..4] run xp set @s 5 levels
 setblock -58 78 19 minecraft:lantern[hanging=true]
 setblock -62 78 22 minecraft:lantern[hanging=true]
+twelvetrials set_main_stage 1
 {_bar("【第一幕 1/5】在铁砧修复受损铁剑，并交给客人艾瑞克 (-56, 75, 22)", "yellow", 1)}
+bossbar set tt_story:quest visible false
 playsound minecraft:block.anvil.use master @a ~ ~ ~ 0.8 1.0
 title @a times 10 50 15
 title @a title {{"text":"第一幕：平静日常","color":"gold","bold":true}}
@@ -275,9 +277,11 @@ title @a subtitle {{"text":"铁匠铺打工与修剑教学","color":"yellow"}}
 scoreboard players set #stage tt_stage 2
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 2
 give @a minecraft:iron_sword{{display:{{Name:'{{"text":"铁匠赠予的铁剑","color":"white","italic":false}}',Lore:['{{"text":"看着你长大的铁匠巴洛赠予的初始武器。","color":"gray","italic":false}}']}}}} 1
 playsound minecraft:entity.player.levelup master @a ~ ~ ~ 0.7 1.2
 {_bar("【第一幕 2/5】回主角之家 (-31, 75, 21) 向父母道别", "yellow", 2)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[剑客 · 艾瑞克] ", "color": "green", "bold": True},
     {"text": "「手艺越来越稳了！多谢你，小家伙。」", "color": "white"},
@@ -293,9 +297,11 @@ playsound minecraft:entity.player.levelup master @a ~ ~ ~ 0.7 1.2
 scoreboard players set #stage tt_stage 3
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 3
 give @a minecraft:bread{{display:{{Name:'{{"text":"温热的干粮","color":"gold","italic":false}}',Lore:['{{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}}']}}}} 2
 playsound minecraft:entity.villager.yes master @a ~ ~ ~ 0.9 1.0
 {_bar("【第一幕 3/5】前往南谷「老周养猪场」(-34, 69, 80) 接取委托", "yellow", 3)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[母亲 · 克拉拉] ", "color": "light_purple", "bold": True},
     {"text": "「趁热揣着这两块干粮……出门当心点，早点回来吃饭啊。」", "color": "white"},
@@ -311,10 +317,12 @@ playsound minecraft:entity.villager.yes master @a ~ ~ ~ 0.9 1.0
 scoreboard players set #stage tt_stage 4
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 4
 give @a minecraft:cooked_porkchop 4
 function tt_story:spawn_lake_encounter
 playsound minecraft:entity.pig.ambient master @a ~ ~ ~ 0.9 1.0
 {_bar("【第一幕 4/5】出南门前往野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药", "yellow", 4)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[养猪的 · 老周] ", "color": "gold", "bold": True},
     {"text": "「猪圈里那几头宝贝病得不轻！快带上熟肉，出南门往西去野湖边采一株蓝色的疗猪草药，路上留神僵尸和小白！」 ", "color": "white"},
@@ -326,6 +334,7 @@ playsound minecraft:entity.pig.ambient master @a ~ ~ ~ 0.9 1.0
 scoreboard players set #stage tt_stage 5
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 5
 give @a minecraft:blue_orchid{{display:{{Name:'{{"text":"疗猪草药","color":"aqua","italic":false}}',Lore:['{{"text":"生长在野湖边，散发清凉的药香。","color":"gray","italic":false}}']}}}} 1
 playsound minecraft:entity.generic.explode master @a ~ ~ ~ 1.0 0.65
 kill @e[tag=tt_wounded_dragon]
@@ -333,6 +342,7 @@ summon twelvetrials:trial_sentinel -82 64 143 {{CustomName:'{{"text":"重伤的�
 title @a times 5 40 15
 title @a actionbar {{"text":"西侧森林深处传来一声巨响！","color":"red","bold":true}}
 {_bar("【第一幕 5/5】循巨响进入西侧森林坠落点 (-82, 64, 143)", "red", 5)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[异变] ", "color": "red", "bold": True},
     {"text": "——轰！！森林深处突然传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看！ ", "color": "yellow"},
@@ -379,7 +389,9 @@ function tt_story:enter_stage_6
 scoreboard players set #stage tt_stage 6
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 6
 {_bar("【第二幕 1/4】龙娘已安置家中，前往曙光医馆 (31, 75, 20) 请教医生", "aqua", 6)}
+bossbar set tt_story:quest visible false
 title @a times 10 50 15
 title @a title {{"text":"第二幕：求医与谜团","color":"aqua","bold":true}}
 title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":"white"}}
@@ -396,8 +408,10 @@ title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":
 scoreboard players set #stage tt_stage 7
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 7
 playsound minecraft:entity.villager.no master @a ~ ~ ~ 0.9 1.0
 {_bar("【第二幕 2/4】前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", "aqua", 7)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[村医 · 梅琳达] ", "color": "green", "bold": True},
     {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔找大法师塞勒涅！」 ", "color": "white"},
@@ -410,9 +424,11 @@ scoreboard players set #stage tt_stage 8
 scoreboard players set #cave_done tt_cave_done 0
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 8
 function tt_story:spawn_cave_encounter
 playsound minecraft:block.amethyst_block.chime master @a ~ ~ ~ 1.0 0.8
 {_bar("【第二幕 3/4】探索北坡侵蚀洞穴 (-32, 73, -60)，清理变异怪并调查晶石", "light_purple", 8)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[星辉大法师 · 塞勒涅] ", "color": "light_purple", "bold": True},
     {"text": "「若想炼制『治愈水晶』，必须去塔旁北坡的 ", "color": "white"},
@@ -426,11 +442,13 @@ playsound minecraft:block.amethyst_block.chime master @a ~ ~ ~ 1.0 0.8
 scoreboard players set #stage tt_stage 9
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 9
 give @a minecraft:amethyst_shard{{display:{{Name:'{{"text":"异常侵蚀晶石碎片","color":"dark_purple","italic":false}}',Lore:['{{"text":"洞穴里的魔物并非自然变异——","color":"gray","italic":false}}','{{"text":"它们像是被某种外来能量强行催熟、侵蚀了。","color":"dark_purple","italic":false}}']}}}} 1
 give @a minecraft:glowstone_dust{{display:{{Name:'{{"text":"暗影晶髓","color":"light_purple","italic":false}}'}}}} 2
 advancement grant @a only tt_story:act2_crystal
 playsound minecraft:block.sculk_shrieker.shriek master @a ~ ~ ~ 0.4 1.6
 {_bar("【第二幕 4/4】回星辉法师塔 (-28, 75, -25) 合成「治愈水晶」", "aqua", 9)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[发现线索！] ", "color": "dark_purple", "bold": True},
     {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物不是自然变异的，而是被某种外来力量强行催熟侵蚀了！快回去交给大法师塞勒涅。 ", "color": "yellow"},
@@ -442,11 +460,13 @@ playsound minecraft:block.sculk_shrieker.shriek master @a ~ ~ ~ 0.4 1.6
 scoreboard players set #stage tt_stage 10
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 10
 give @a minecraft:nether_star{{display:{{Name:'{{"text":"治愈水晶","color":"aqua","italic":false}}',Lore:['{{"text":"星辉大法师炼制，可驱散龙娘体内的侵蚀。","color":"gray","italic":false}}']}}}} 1
 weather thunder
 time set 14000
 playsound minecraft:entity.lightning_bolt.thunder master @a ~ ~ ~ 1.0 0.8
 {_bar("【第三幕 1/4】天空骤变！火速赶回曙光广场外缘 (0, 75, 46)", "red", 10)}
+bossbar set tt_story:quest visible false
 title @a times 10 50 15
 title @a title {{"text":"第三幕：暗夜袭村","color":"dark_red","bold":true}}
 title @a subtitle {{"text":"快拿着治愈水晶赶回村庄！","color":"red"}}
@@ -492,7 +512,9 @@ function tt_story:enter_stage_11
 scoreboard players set #stage tt_stage 11
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 11
 {_bar("【第三幕 2/4】绕开广场！贴西巷 (X=-45) 潜行至主角之家西后门 (-38, 75, 20)", "aqua", 11)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[潜行警示] ", "color": "red", "bold": True},
     {"text": "广场中央正被灾厄之王和卫兵严密搜查！请沿着 ", "color": "white"},
@@ -507,8 +529,10 @@ scoreboard players enable @a tt_interact
 scoreboard players set #stage tt_stage 12
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 12
 playsound minecraft:block.wooden_door.close master @a ~ ~ ~ 0.8 0.9
 {_bar("【第三幕 3/4】靠近病床 (-35, 75, 17)，用治愈水晶唤醒龙娘！", "gold", 12)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[主角之家] ", "color": "gold", "bold": True},
     {"text": "你压低呼吸潜回了家里。赶快用「治愈水晶」唤醒床上的龙娘！ ", "color": "white"},
@@ -520,6 +544,7 @@ playsound minecraft:block.wooden_door.close master @a ~ ~ ~ 0.8 0.9
 scoreboard players set #stage tt_stage 13
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 13
 clear @a minecraft:nether_star 1
 playsound minecraft:block.beacon.activate master @a ~ ~ ~ 1.0 1.2
 particle minecraft:totem_of_undying -35 76 17 0.6 0.8 0.6 0.15 45
@@ -532,6 +557,7 @@ effect give @a minecraft:strength 120 0 true
 function tt_story:spawn_enforcer_battle
 tp @a 0 65 125 180 0
 {_bar("【第三幕 4/4】与龙娘击退南门的灾厄代行者！", "red", 13)}
+bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[灾厄之王] ", "color": "dark_red", "bold": True},
     {"text": "「哼，暂且留着这小破镇子。代行者，拖住他们——我还有要事！」（灾厄之王化作黑雾退去）", "color": "red"},
@@ -542,11 +568,13 @@ tp @a 0 65 125 180 0
 scoreboard players set #stage tt_stage 14
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+twelvetrials set_main_stage 14
 advancement grant @a only tt_story:act3_tragedy
 weather clear
 time set 23500
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.0 1.0
 {_bar("【第四幕 · 尾声】黎明余波：与龙娘核对异常侵蚀晶石碎片", "gold", 14)}
+bossbar set tt_story:quest visible false
 title @a times 10 60 20
 title @a title {{"text":"第四幕：踏上旅途","color":"gold","bold":true}}
 title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
@@ -566,6 +594,7 @@ title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
     _write(os.path.join(fn_dir, "finish_act4.mcfunction"), f"""
 advancement grant @a only tt_story:act4_journey
 scoreboard players set #stage tt_stage 0
+twelvetrials set_main_stage 15
 bossbar set tt_story:quest visible false
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.2 1.1
 {_tellraw_obj([

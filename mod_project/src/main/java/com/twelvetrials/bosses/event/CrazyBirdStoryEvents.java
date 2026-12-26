@@ -24,6 +24,9 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -66,6 +69,7 @@ public class CrazyBirdStoryEvents {
     public static final String NBT_EQUIPPED_BOSS_BIT = "twelvetrials_equipped_boss_bit";
     public static final String NBT_DIVINITY_TREE_MASK = "twelvetrials_divinity_tree_mask";
     public static final String NBT_FALLEN_DUEL_MODE = "twelvetrials_fallen_duel_mode";
+    public static final String NBT_MAIN_STORY_STAGE = "twelvetrials_main_story_stage";
 
     private enum Role { FU, LI, ZHAO, WANG, GENERIC }
 
@@ -126,6 +130,7 @@ public class CrazyBirdStoryEvents {
         newData.putInt(NBT_EQUIPPED_BOSS_BIT, oldData.contains(NBT_EQUIPPED_BOSS_BIT) ? oldData.getInt(NBT_EQUIPPED_BOSS_BIT) : -1);
         newData.putInt(NBT_DIVINITY_TREE_MASK, oldData.getInt(NBT_DIVINITY_TREE_MASK));
         newData.putBoolean(NBT_FALLEN_DUEL_MODE, oldData.getBoolean(NBT_FALLEN_DUEL_MODE));
+        newData.putInt(NBT_MAIN_STORY_STAGE, oldData.getInt(NBT_MAIN_STORY_STAGE));
     }
 
     public static boolean refreshRelicMask(ServerPlayer player) {
@@ -161,9 +166,15 @@ public class CrazyBirdStoryEvents {
 
     public static QuestSnapshot buildSnapshot(ServerPlayer player) {
         CompoundTag data = player.getPersistentData();
+        int mainStage = data.getInt(NBT_MAIN_STORY_STAGE);
         String tracked = data.contains(NBT_TRACKED_QUEST)
                 ? data.getString(NBT_TRACKED_QUEST)
-                : QuestSnapshot.DEFAULT_TRACKED_QUEST;
+                : activeMainQuestId(mainStage);
+        if ("main_illager_king".equals(tracked) || "main_nether_sovereign".equals(tracked)
+                || "main_thunder_scale".equals(tracked) || "main_ascension".equals(tracked)) {
+            tracked = activeMainQuestId(mainStage);
+            data.putString(NBT_TRACKED_QUEST, tracked);
+        }
         return new QuestSnapshot(
                 data.getInt(NBT_BIRD_STORY_STAGE),
                 data.getBoolean(NBT_INSPECTED_POT),
@@ -185,8 +196,77 @@ public class CrazyBirdStoryEvents {
                 data.getInt(NBT_BEAST_LOAD),
                 data.contains(NBT_EQUIPPED_BOSS_BIT) ? data.getInt(NBT_EQUIPPED_BOSS_BIT) : -1,
                 data.getInt(NBT_DIVINITY_TREE_MASK),
-                data.getBoolean(NBT_FALLEN_DUEL_MODE)
+                data.getBoolean(NBT_FALLEN_DUEL_MODE),
+                mainStage
         );
+    }
+
+    public static String activeMainQuestId(int stage) {
+        if (stage <= 5) return "main_act1";
+        if (stage <= 9) return "main_act2";
+        if (stage <= 13) return "main_act3";
+        return "main_act4";
+    }
+
+    public static void setMainStoryStage(ServerPlayer player, int stage, boolean showToast) {
+        int clamped = Math.max(0, Math.min(15, stage));
+        CompoundTag data = player.getPersistentData();
+        int prev = data.getInt(NBT_MAIN_STORY_STAGE);
+        data.putInt(NBT_MAIN_STORY_STAGE, clamped);
+        String nextQuest = activeMainQuestId(clamped);
+        if (clamped > 0 && clamped <= 14) {
+            data.putString(NBT_TRACKED_QUEST, nextQuest);
+        }
+        if (!showToast || clamped == prev) {
+            syncQuestToPlayer(player);
+            return;
+        }
+        int toastType = (clamped == 1 || clamped == 6 || clamped == 10 || clamped == 14) ? 1 : (clamped == 15 ? 3 : 2);
+        String title = switch (nextQuest) {
+            case "main_act1" -> "第一幕：平静日常与林中坠星";
+            case "main_act2" -> "第二幕：求医问药与侵蚀谜团";
+            case "main_act3" -> "第三幕：暗夜袭村与潜行救人";
+            default -> "第四幕：黎明余波与踏上旅途";
+        };
+        String sub = switch (clamped) {
+            case 1 -> "铁匠铺打工：修复受损铁剑并交给艾瑞克";
+            case 2 -> "回主角之家向父母道别";
+            case 3 -> "前往老周养猪场接取采药委托";
+            case 4 -> "出南门去野湖击败守怪并采摘疗猪草药";
+            case 5 -> "循巨响前往西侧森林查看坠落点";
+            case 6 -> "前往曙光医馆请医生梅琳达诊断龙娘";
+            case 7 -> "前往星辉法师塔求助大法师塞勒涅";
+            case 8 -> "探索北坡侵蚀洞穴并调查异常晶石";
+            case 9 -> "回星辉法师塔炼制治愈水晶";
+            case 10 -> "火速赶回曙光广场查看袭村异变";
+            case 11 -> "贴西侧小巷潜行至主角之家西后门";
+            case 12 -> "使用治愈水晶唤醒病床上的龙娘";
+            case 13 -> "与龙娘在南凯旋门击退灾厄代行者";
+            case 14 -> "黎明余波：核对侵蚀晶石碎片";
+            case 15 -> "序章完结 · 踏上十二试炼征途";
+            default -> "主线状态已更新";
+        };
+        syncQuestToPlayer(player, toastType, title, sub);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        if (player.tickCount % 10 != 0 || player.getServer() == null) return;
+        Scoreboard sb = player.getServer().getScoreboard();
+        Objective obj = sb.getObjective("tt_stage");
+        if (obj == null || !sb.hasPlayerScore("#stage", obj)) return;
+        int sbStage = sb.getOrCreatePlayerScore("#stage", obj).getScore();
+        if (sbStage == 0) {
+            Advancement fin = player.getServer().getAdvancements().getAdvancement(new ResourceLocation("tt_story", "act4_journey"));
+            if (fin != null && player.getAdvancements().getOrStartProgress(fin).isDone()) {
+                sbStage = 15;
+            }
+        }
+        int cur = player.getPersistentData().getInt(NBT_MAIN_STORY_STAGE);
+        if (sbStage != cur && (sbStage > 0 || cur == 0)) {
+            setMainStoryStage(player, sbStage, true);
+        }
     }
 
     public static void syncQuestToPlayer(ServerPlayer player) {

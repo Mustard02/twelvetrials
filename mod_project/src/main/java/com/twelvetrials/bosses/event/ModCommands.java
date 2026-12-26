@@ -1,6 +1,7 @@
 package com.twelvetrials.bosses.event;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.fate.BossFate;
@@ -100,6 +101,14 @@ public class ModCommands {
                             FateSystemEvents.handleAction(player, com.twelvetrials.bosses.network.FateActionPacket.ACTION_TOGGLE_FALLEN_DUEL, 0);
                             return 1;
                         }))
+                .then(Commands.literal("set_main_stage")
+                        .then(Commands.argument("stage", IntegerArgumentType.integer(0, 15))
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    int st = IntegerArgumentType.getInteger(ctx, "stage");
+                                    CrazyBirdStoryEvents.setMainStoryStage(player, st, true);
+                                    return 1;
+                                })))
                 .then(Commands.literal("reset_fate")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
