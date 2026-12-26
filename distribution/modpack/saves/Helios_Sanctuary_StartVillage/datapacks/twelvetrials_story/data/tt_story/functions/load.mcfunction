@@ -5,6 +5,9 @@ scoreboard objectives add tt_interact trigger "剧情交互"
 scoreboard objectives add tt_stealth dummy "潜行警戒"
 scoreboard objectives add tt_lake_kills minecraft.killed:minecraft.zombie
 scoreboard objectives add tt_cave_done dummy "洞穴线索"
+fill -28 75 -22 -28 76 -22 minecraft:air
+fill -28 75 -20 -28 76 -20 minecraft:air
+setblock -28 78 -25 minecraft:lantern[hanging=true]
 bossbar add tt_story:quest {"text":"赫拉圣城 · 主线剧情","color":"gold","bold":true}
 bossbar set tt_story:quest players @a
 bossbar set tt_story:quest visible false

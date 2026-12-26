@@ -107,6 +107,9 @@ scoreboard objectives add tt_interact trigger "剧情交互"
 scoreboard objectives add tt_stealth dummy "潜行警戒"
 scoreboard objectives add tt_lake_kills minecraft.killed:minecraft.zombie
 scoreboard objectives add tt_cave_done dummy "洞穴线索"
+fill -28 75 -22 -28 76 -22 minecraft:air
+fill -28 75 -20 -28 76 -20 minecraft:air
+setblock -28 78 -25 minecraft:lantern[hanging=true]
 bossbar add tt_story:quest {{"text":"赫拉圣城 · 主线剧情","color":"gold","bold":true}}
 bossbar set tt_story:quest players @a
 bossbar set tt_story:quest visible false
@@ -236,7 +239,7 @@ twelvetrials scene boss_retreat
 summon minecraft:vindicator 0 65 114 {CustomName:'{"text":"灾厄代行者 · 血斧卫","color":"red","bold":true}',Tags:["tt_enforcer"],PersistenceRequired:1b,Health:80.0f,Attributes:[{Name:"minecraft:generic.max_health",Base:80.0d},{Name:"minecraft:generic.attack_damage",Base:7.0d}],HandItems:[{id:"minecraft:iron_axe",Count:1b},{}],ArmorItems:[{id:"minecraft:iron_boots",Count:1b},{id:"minecraft:iron_leggings",Count:1b},{id:"minecraft:chainmail_chestplate",Count:1b},{id:"minecraft:iron_helmet",Count:1b}]}
 summon minecraft:pillager -3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
 summon minecraft:pillager 3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
-summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 绯金战神龙姬","color":"gold","bold":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:0b,PersistenceRequired:1b}
+summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 绯金战神龙姬","color":"gold","bold":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:0b,StoryFollow:1b,PersistenceRequired:1b}
 """)
 
     # 7. Stage entry functions (1..14)
@@ -385,6 +388,9 @@ title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":
 scoreboard players set #stage tt_stage 7
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
+fill -28 75 -22 -28 76 -22 minecraft:air
+fill -28 75 -20 -28 76 -20 minecraft:air
+setblock -28 78 -25 minecraft:lantern[hanging=true]
 twelvetrials set_main_stage 7
 playsound minecraft:entity.villager.no master @a ~ ~ ~ 0.9 1.0
 {_bar("【第二幕 2/4】前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", "aqua", 7)}
@@ -574,9 +580,6 @@ scoreboard players add #tick tt_timer 1
 # Handle clickable / CustomNPCs triggers
 execute as @a[scores={tt_interact=1..}] run function tt_story:handle_trigger
 
-# Visual waypoint particles every 5 ticks
-execute if score #tick tt_timer matches 5.. run function tt_story:particles_5t
-
 # Proximity / combat checks every 10 ticks
 execute if score #tick tt_timer matches 10.. run function tt_story:checks_10t
 """)
@@ -598,27 +601,7 @@ scoreboard players enable @s tt_interact
 """)
 
     _write(os.path.join(fn_dir, "particles_5t.mcfunction"), """
-execute if score #stage tt_stage matches 1 run particle minecraft:dust 1.0 0.85 0.2 1.8 -59 77 18 0.15 0.7 0.15 0 4
-execute if score #stage tt_stage matches 1 run particle minecraft:dust 0.2 1.0 0.4 1.6 -56 77.5 22 0.1 0.8 0.1 0 3
-execute if score #stage tt_stage matches 2 run particle minecraft:dust 1.0 0.85 0.2 1.8 -31 77.5 21 0.2 1.2 0.2 0 4
-execute if score #stage tt_stage matches 3 run particle minecraft:dust 1.0 0.85 0.2 1.8 -34 71.5 80 0.2 1.4 0.2 0 4
-execute if score #stage tt_stage matches 4 run particle minecraft:dust 0.2 0.9 1.0 1.8 -46 67 146 0.2 2.2 0.2 0 5
-execute if score #stage tt_stage matches 5 run particle minecraft:dust 1.0 0.25 0.2 2.0 -82 67 143 0.35 3.0 0.35 0 6
-execute if score #stage tt_stage matches 6 run particle minecraft:dust 0.2 1.0 0.6 1.8 31 77.5 20 0.2 1.5 0.2 0 4
-execute if score #stage tt_stage matches 7 run particle minecraft:dust 0.8 0.35 1.0 1.8 -28 77.5 -25 0.2 1.5 0.2 0 4
-execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.6 0.1 0.9 1.8 -32 76.5 -47 0.3 1.0 0.3 0 4
-execute if score #stage tt_stage matches 8 run particle minecraft:dust 0.7 0.05 1.0 2.0 -32 74 -63 0.3 1.2 0.3 0 5
-execute if score #stage tt_stage matches 9 run particle minecraft:dust 0.2 0.95 1.0 1.8 -28 77.5 -25 0.2 1.5 0.2 0 4
-execute if score #stage tt_stage matches 10 run particle minecraft:dust 1.0 0.15 0.15 2.0 0 77 46 0.3 2.5 0.3 0 6
-execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 -16 76 44 2.0 0.6 0.1 0 3
-execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 0 76 44 3.5 0.6 0.1 0 5
-execute if score #stage tt_stage matches 10..11 run particle minecraft:dust 1.0 0.15 0.15 1.1 16 76 44 2.0 0.6 0.1 0 3
-execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 38 0.2 0.1 1.5 0 4
-execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -45 75.6 26 0.2 0.1 1.5 0 4
-execute if score #stage tt_stage matches 11 run particle minecraft:dust 0.1 0.95 1.0 1.4 -39 76.5 20 0.2 0.8 0.2 0 4
-execute if score #stage tt_stage matches 12 run particle minecraft:dust 1.0 0.85 0.2 1.8 -35 77 17 0.2 0.7 0.2 0 4
-execute if score #stage tt_stage matches 13 run particle minecraft:dust 1.0 0.25 0.2 2.0 0 67 115 0.4 2.0 0.4 0 5
-execute if score #stage tt_stage matches 14 run particle minecraft:dust 1.0 0.85 0.2 1.8 0 67 120 0.2 1.4 0.2 0 4
+# Waypoint ground particles removed — Compass Bar & Minimap handle navigation
 """)
 
     _write(os.path.join(fn_dir, "checks_10t.mcfunction"), """

@@ -153,6 +153,15 @@ public class TownDialogueManager {
                 runFunction(sp, "tt_story:finish_act4");
                 return;
             }
+            if ("toggle_follow".equals(optionId)) {
+                Entity ent = sp.serverLevel().getEntity(speakerId);
+                if (ent instanceof TrialSentinelEntity dragon && !dragon.isDowned()) {
+                    boolean next = !dragon.isFollowAlly();
+                    dragon.setFollowAlly(next);
+                    openNpcDialogue(sp, speakerId, npcKey, "绯金战神龙姬", next ? "follow_on" : "follow_off");
+                    return;
+                }
+            }
         }
 
         // ---- 2. 主线 NPC 分支推进 ----
@@ -285,8 +294,20 @@ public class TownDialogueManager {
                         opts.add(new OptionEntry("show_shard", "掏出洞穴里捡到的异常侵蚀晶石碎片", 1));
                         opts.add(new OptionEntry("close", "再静静站一会儿", 3));
                     }
+                } else if ("follow_on".equals(nodeId)) {
+                    body = "「放心吧，我的剑与羽翼永远护在你身侧！发现敌对魔物我会自动迎击。」";
+                    opts.add(new OptionEntry("close", "好，我们走！", 3));
+                } else if ("follow_off".equals(nodeId)) {
+                    body = "「明白，我就在这里休整守候。需要我并肩作战时随时来叫我。」";
+                    opts.add(new OptionEntry("close", "你先歇着。", 3));
                 } else {
-                    body = "「十二试炼之路漫长而凶险，按 [J] 翻开冒险日志，随时与我同行。」";
+                    Entity ent = sp.serverLevel().getEntity(speakerId);
+                    boolean following = !(ent instanceof TrialSentinelEntity d) || d.isFollowAlly();
+                    body = following
+                            ? "「十二试炼之路漫长而凶险，我会一直跟随在你身边、与你并肩作战。」"
+                            : "「我正在此处休整待命。准备好继续出发时，随时告诉我。」";
+                    opts.add(new OptionEntry("toggle_follow",
+                            following ? "你先在这里休整驻守" : "请继续与我并肩作战！", 2));
                     opts.add(new OptionEntry("close", "保重。", 3));
                 }
             }

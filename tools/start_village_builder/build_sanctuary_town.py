@@ -869,8 +869,10 @@ def build_mid_town_buildings(cv: VoxelCanvas) -> None:
         for dz in range(-5, 6):
             if math.hypot(dx, dz) <= 5.2:
                 cv.set(acx + dx, 74, acz + dz, cv.sid("minecraft:spruce_planks"))
-    # Door facing South
+    # Door facing South (carve through thick circular stone wall!)
+    cv.fill(acx, 75, acz + 4, acx, 76, acz + 7, cv.sid("minecraft:air"))
     cv.add_door(acx, 75, acz + 6, wood="dark_oak", facing="north")
+    cv.set(acx, 78, acz + 2, cv.sid("minecraft:lantern", hanging=True))
     # Dark prismarine conical spire
     for step in range(9):
         r = max(0, 6.8 - step * 0.85)

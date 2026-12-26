@@ -21,6 +21,8 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.monster.Evoker;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Vex;
@@ -87,6 +90,8 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
             SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_DOWNED =
             SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_FOLLOW_ALLY =
+            SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent protectBar = new ServerBossEvent(
@@ -125,6 +130,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         this.entityData.define(DATA_ATTACK_ANIM_TICKS, 0);
         this.entityData.define(DATA_STORY_NPC, false);
         this.entityData.define(DATA_DOWNED, false);
+        this.entityData.define(DATA_FOLLOW_ALLY, true);
     }
 
     @Override
@@ -156,6 +162,14 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
 
     public void setDowned(boolean downed) {
         this.entityData.set(DATA_DOWNED, downed);
+    }
+
+    public boolean isFollowAlly() {
+        return this.entityData.get(DATA_FOLLOW_ALLY);
+    }
+
+    public void setFollowAlly(boolean follow) {
+        this.entityData.set(DATA_FOLLOW_ALLY, follow);
     }
 
     private int readStoryStage() {
@@ -208,15 +222,6 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
             } else if (st >= 13 && isDowned()) {
                 setDowned(false);
             }
-        }
-
-        if (isDowned() && this.tickCount % 18 == 0 && this.level() instanceof ServerLevel sl) {
-            sl.sendParticles(ParticleTypes.SMOKE,
-                    this.getX(), this.getY() + 0.35, this.getZ(),
-                    2, 0.35, 0.15, 0.35, 0.01);
-            sl.sendParticles(ParticleTypes.ASH,
-                    this.getX(), this.getY() + 0.45, this.getZ(),
-                    2, 0.4, 0.2, 0.4, 0.01);
         }
     }
 
@@ -329,6 +334,12 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
 
         int state = getTrialState();
 
+        // 苏醒后的剧情龙娘：主动追击敌对怪物、挥剑攻击、释放圣光震波护主并跟随玩家
+        if (isStoryNpc() && !isDowned() && !this.isNoAi()) {
+            handleStoryAllyCombat();
+            return;
+        }
+
         // 待机与可领奖提示粒子
         if (this.tickCount % 16 == 0 && this.level() instanceof ServerLevel sl) {
             if (state == STATE_IDLE) {
@@ -399,6 +410,101 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
                         SoundEvents.RAID_HORN.get(), SoundSource.NEUTRAL, 1.6F, 1.15F);
                 broadcastNearby(Component.literal("第 " + currentWave + " 波已击退！守望者略作休整，下一波即将抵达！")
                         .withStyle(ChatFormatting.GREEN));
+            }
+        }
+    }
+
+    private void handleStoryAllyCombat() {
+        if (this.tickCount % 40 == 0 && this.getHealth() < this.getMaxHealth()) {
+            this.heal(1.0F);
+        }
+
+        List<Mob> hostiles = this.level().getEntitiesOfClass(Mob.class,
+                this.getBoundingBox().inflate(24.0D, 12.0D, 24.0D),
+                m -> m.isAlive()
+                        && (m instanceof Monster || m.getTags().contains("tt_enforcer"))
+                        && !m.isInvulnerable()
+                        && !m.getTags().contains("tt_raid_boss")
+                        && !m.getTags().contains("tt_raid_guard")
+                        && !(m instanceof TrialSentinelEntity));
+
+        if (!hostiles.isEmpty()) {
+            Mob target = null;
+            int bestPriority = Integer.MAX_VALUE;
+            double bestDistSq = Double.MAX_VALUE;
+            for (Mob m : hostiles) {
+                int prio = m.getTags().contains("tt_enforcer") ? 0 : (m.getTarget() instanceof Player ? 1 : 2);
+                double dSq = this.distanceToSqr(m);
+                if (prio < bestPriority || (prio == bestPriority && dSq < bestDistSq)) {
+                    bestPriority = prio;
+                    bestDistSq = dSq;
+                    target = m;
+                }
+            }
+            if (target != null) {
+                this.getLookControl().setLookAt(target, 35.0F, 35.0F);
+                this.getNavigation().moveTo(target, 1.32D);
+
+                if (bestDistSq <= 12.25D && defendCooldown <= 0) {
+                    defendCooldown = 20;
+                    this.entityData.set(DATA_ATTACK_ANIM_TICKS, 14);
+                    target.hurt(this.damageSources().mobAttack(this), 8.5F);
+                    Vec3 kb = target.position().subtract(this.position());
+                    Vec3 flat = new Vec3(kb.x, 0, kb.z);
+                    if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
+                    target.push(flat.x * 0.38D, 0.18D, flat.z * 0.38D);
+                    target.hurtMarked = true;
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 0.9F, 1.05F);
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.SWEEP_ATTACK,
+                                (this.getX() + target.getX()) * 0.5,
+                                this.getY() + 1.3,
+                                (this.getZ() + target.getZ()) * 0.5,
+                                1, 0, 0, 0, 0);
+                    }
+                }
+
+                // 圣光守护震波：被围攻或怪物逼近玩家时 AoE 击退并给予玩家短暂再生
+                long closeCount = hostiles.stream().filter(m -> this.distanceToSqr(m) <= 25.0D).count();
+                Player nearPlayer = this.level().getNearestPlayer(this, 12.0D);
+                boolean playerInDanger = nearPlayer != null && hostiles.stream().anyMatch(m -> nearPlayer.distanceToSqr(m) <= 16.0D);
+                if ((closeCount >= 2 || playerInDanger) && pulseCooldown <= 0) {
+                    pulseCooldown = 100;
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.SHIELD_BLOCK, SoundSource.NEUTRAL, 1.1F, 1.25F);
+                    if (this.level() instanceof ServerLevel sl) {
+                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.2, this.getZ(),
+                                22, 1.4, 0.6, 1.4, 0.12);
+                    }
+                    for (Mob h : hostiles) {
+                        if (this.distanceToSqr(h) <= 30.25D) {
+                            h.hurt(this.damageSources().mobAttack(this), 5.0F);
+                            Vec3 kb = h.position().subtract(this.position());
+                            Vec3 flat = new Vec3(kb.x, 0, kb.z);
+                            if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
+                            h.push(flat.x * 0.65D, 0.25D, flat.z * 0.65D);
+                            h.hurtMarked = true;
+                        }
+                    }
+                    if (nearPlayer != null) {
+                        nearPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
+                    }
+                }
+                return;
+            }
+        }
+
+        // 无敌情时按需跟随玩家
+        if (isFollowAlly()) {
+            Player nearest = this.level().getNearestPlayer(this, 32.0D);
+            if (nearest != null) {
+                double dSq = this.distanceToSqr(nearest);
+                if (dSq > 25.0D) {
+                    this.getNavigation().moveTo(nearest, 1.18D);
+                } else if (dSq < 12.25D) {
+                    this.getNavigation().stop();
+                }
             }
         }
     }
@@ -612,6 +718,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("AnchorZ", anchorPos.getZ());
         tag.putBoolean("StoryNpc", isStoryNpc());
         tag.putBoolean("StoryDowned", isDowned());
+        tag.putBoolean("StoryFollow", isFollowAlly());
     }
 
     @Override
@@ -630,6 +737,9 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         }
         if (tag.contains("StoryDowned")) {
             setDowned(tag.getBoolean("StoryDowned"));
+        }
+        if (tag.contains("StoryFollow")) {
+            setFollowAlly(tag.getBoolean("StoryFollow"));
         }
     }
 

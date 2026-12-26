@@ -198,10 +198,8 @@ public final class StorySceneDirector {
             String name = getCustomNpcName(npc);
             if ("父亲 · 亚瑟".equals(name)) {
                 stageCustomNpc(npc, FATHER_X, FATHER_Y, FATHER_Z, 180.0F, 2, false, true);
-                spawnFallParticles(sl, FATHER_X, FATHER_Y, FATHER_Z);
             } else if ("母亲 · 克拉拉".equals(name)) {
                 stageCustomNpc(npc, MOTHER_X, MOTHER_Y, MOTHER_Z, 180.0F, 2, false, true);
-                spawnFallParticles(sl, MOTHER_X, MOTHER_Y, MOTHER_Z);
             }
         }
         // 在父母身旁滚落一块沾尘的温热干粮
@@ -211,11 +209,6 @@ public final class StorySceneDirector {
         drop.addTag("tt_story_drop");
         drop.setDefaultPickUpDelay();
         sl.addFreshEntity(drop);
-    }
-
-    private static void spawnFallParticles(ServerLevel sl, double x, double y, double z) {
-        sl.sendParticles(ParticleTypes.SMOKE, x, y + 0.5, z, 18, 0.4, 0.3, 0.4, 0.03);
-        sl.sendParticles(ParticleTypes.ASH, x, y + 0.6, z, 16, 0.5, 0.3, 0.5, 0.02);
     }
 
     private static void bossRetreat(ServerLevel sl) {
