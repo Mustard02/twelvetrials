@@ -6,12 +6,7 @@ give @a minecraft:nether_star{display:{Name:'{"text":"治愈水晶","color":"aqu
 weather thunder
 time set 14000
 playsound minecraft:entity.lightning_bolt.thunder master @a ~ ~ ~ 1.0 0.8
-bossbar set tt_story:quest name {"text": "【第三幕 1/4】天空骤变！火速赶回曙光广场外缘 (0, 75, 46)", "color": "red", "bold": true}
-bossbar set tt_story:quest color red
-bossbar set tt_story:quest max 14
-bossbar set tt_story:quest value 10
-bossbar set tt_story:quest visible true
-bossbar set tt_story:quest visible false
+
 title @a times 10 50 15
 title @a title {"text":"第三幕：暗夜袭村","color":"dark_red","bold":true}
 title @a subtitle {"text":"快拿着治愈水晶赶回村庄！","color":"red"}

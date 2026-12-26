@@ -76,11 +76,16 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.trial_sentinel.idle");
     private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("animation.trial_sentinel.walk");
     private static final RawAnimation ANIM_ATTACK = RawAnimation.begin().thenPlay("animation.trial_sentinel.attack");
+    private static final RawAnimation ANIM_DOWNED = RawAnimation.begin().thenLoop("animation.trial_sentinel.downed");
 
     private static final EntityDataAccessor<Integer> DATA_TRIAL_STATE =
             SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_ATTACK_ANIM_TICKS =
             SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_STORY_NPC =
+            SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_DOWNED =
+            SynchedEntityData.defineId(TrialSentinelEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent protectBar = new ServerBossEvent(
@@ -117,6 +122,8 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         super.defineSynchedData();
         this.entityData.define(DATA_TRIAL_STATE, STATE_IDLE);
         this.entityData.define(DATA_ATTACK_ANIM_TICKS, 0);
+        this.entityData.define(DATA_STORY_NPC, false);
+        this.entityData.define(DATA_DOWNED, false);
     }
 
     @Override
@@ -132,6 +139,84 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
 
     private void setTrialState(int state) {
         this.entityData.set(DATA_TRIAL_STATE, state);
+    }
+
+    public boolean isStoryNpc() {
+        return this.entityData.get(DATA_STORY_NPC);
+    }
+
+    public void setStoryNpc(boolean storyNpc) {
+        this.entityData.set(DATA_STORY_NPC, storyNpc);
+    }
+
+    public boolean isDowned() {
+        return this.entityData.get(DATA_DOWNED);
+    }
+
+    public void setDowned(boolean downed) {
+        this.entityData.set(DATA_DOWNED, downed);
+    }
+
+    private int readStoryStage() {
+        if (!(this.level() instanceof ServerLevel sl)) return 0;
+        var sb = sl.getServer().getScoreboard();
+        var obj = sb.getObjective("tt_stage");
+        if (obj == null || !sb.hasPlayerScore("#stage", obj)) return 0;
+        return sb.getOrCreatePlayerScore("#stage", obj).getScore();
+    }
+
+    private int readStoryBusy() {
+        if (!(this.level() instanceof ServerLevel sl)) return 0;
+        var sb = sl.getServer().getScoreboard();
+        var obj = sb.getObjective("tt_busy");
+        if (obj == null || !sb.hasPlayerScore("#busy", obj)) return 0;
+        return sb.getOrCreatePlayerScore("#busy", obj).getScore();
+    }
+
+    private void runStoryFunction(ServerPlayer sp, String fnName) {
+        var server = sp.getServer();
+        if (server == null) return;
+        server.getCommands().performPrefixedCommand(
+                server.createCommandSourceStack().withSuppressedOutput(),
+                "function " + fnName
+        );
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) return;
+
+        boolean hasStoryTag = this.getTags().contains("tt_wounded_dragon")
+                || this.getTags().contains("tt_story_dragon");
+        if (hasStoryTag && !isStoryNpc()) {
+            setStoryNpc(true);
+        }
+
+        if (isStoryNpc() || hasStoryTag) {
+            // 防止旧存档误触发的三波袭击卡死主线
+            if (getTrialState() == STATE_ACTIVE) {
+                cleanupRaidersOnFail();
+                setTrialState(STATE_IDLE);
+                this.protectBar.setVisible(false);
+                this.protectBar.removeAllPlayers();
+            }
+            int st = readStoryStage();
+            if (st >= 5 && st <= 12 && !isDowned()) {
+                setDowned(true);
+            } else if (st >= 13 && isDowned()) {
+                setDowned(false);
+            }
+        }
+
+        if (isDowned() && this.tickCount % 18 == 0 && this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.SMOKE,
+                    this.getX(), this.getY() + 0.35, this.getZ(),
+                    2, 0.35, 0.15, 0.35, 0.01);
+            sl.sendParticles(ParticleTypes.ASH,
+                    this.getX(), this.getY() + 0.45, this.getZ(),
+                    2, 0.4, 0.2, 0.4, 0.01);
+        }
     }
 
     @Override
@@ -155,6 +240,39 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         }
         if (this.level().isClientSide()) {
             return InteractionResult.SUCCESS;
+        }
+
+        // 剧情龙娘：绝不触发三波灾厄袭击试炼，改为推进当前主线阶段
+        boolean hasStoryTag = this.getTags().contains("tt_wounded_dragon")
+                || this.getTags().contains("tt_story_dragon");
+        if (isStoryNpc() || isDowned() || hasStoryTag) {
+            setStoryNpc(true);
+            if (player instanceof ServerPlayer sp) {
+                int st = readStoryStage();
+                if (st == 5) {
+                    if (this.blockPosition().distSqr(new BlockPos(-35, 75, 17)) < 100.0D) {
+                        runStoryFunction(sp, "tt_story:enter_stage_6");
+                    } else if (readStoryBusy() != 1) {
+                        runStoryFunction(sp, "tt_story:cutscene_carry_0");
+                    }
+                } else if (st >= 6 && st <= 11) {
+                    sp.sendSystemMessage(Component.literal("[昏迷的龙娘] 「……别去……宫殿……好冷……」")
+                            .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                    sp.sendSystemMessage(Component.literal("[提示] 请按 [J] 查看《冒险日志》继续寻找治疗之法。")
+                            .withStyle(ChatFormatting.AQUA));
+                } else if (st == 12) {
+                    runStoryFunction(sp, "tt_story:enter_stage_13");
+                } else if (st == 13) {
+                    sp.sendSystemMessage(Component.literal("[绯金战神龙姬] 「别分神，先解决南门的灾厄代行者！」")
+                            .withStyle(ChatFormatting.GOLD));
+                } else if (st == 14) {
+                    runStoryFunction(sp, "tt_story:finish_act4");
+                } else {
+                    sp.sendSystemMessage(Component.literal("[绯金战神龙姬] 「按 [J] 查看冒险日志，随时与我同行。」")
+                            .withStyle(ChatFormatting.GOLD));
+                }
+            }
+            return InteractionResult.CONSUME;
         }
 
         int state = getTrialState();
@@ -513,6 +631,8 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         tag.putInt("AnchorX", anchorPos.getX());
         tag.putInt("AnchorY", anchorPos.getY());
         tag.putInt("AnchorZ", anchorPos.getZ());
+        tag.putBoolean("StoryNpc", isStoryNpc());
+        tag.putBoolean("StoryDowned", isDowned());
     }
 
     @Override
@@ -526,11 +646,20 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         if (hasAnchor) {
             anchorPos = new BlockPos(tag.getInt("AnchorX"), tag.getInt("AnchorY"), tag.getInt("AnchorZ"));
         }
+        if (tag.contains("StoryNpc")) {
+            setStoryNpc(tag.getBoolean("StoryNpc"));
+        }
+        if (tag.contains("StoryDowned")) {
+            setDowned(tag.getBoolean("StoryDowned"));
+        }
     }
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 3, state -> {
+            if (isDowned()) {
+                return state.setAndContinue(ANIM_DOWNED);
+            }
             if (this.entityData.get(DATA_ATTACK_ANIM_TICKS) > 0) {
                 return state.setAndContinue(ANIM_ATTACK);
             }

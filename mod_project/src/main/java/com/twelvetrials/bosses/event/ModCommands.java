@@ -106,9 +106,14 @@ public class ModCommands {
                 .then(Commands.literal("set_main_stage")
                         .then(Commands.argument("stage", IntegerArgumentType.integer(0, 15))
                                 .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     int st = IntegerArgumentType.getInteger(ctx, "stage");
-                                    CrazyBirdStoryEvents.setMainStoryStage(player, st, true);
+                                    if (ctx.getSource().getEntity() instanceof ServerPlayer player) {
+                                        CrazyBirdStoryEvents.setMainStoryStage(player, st, true);
+                                    } else {
+                                        for (ServerPlayer p : ctx.getSource().getServer().getPlayerList().getPlayers()) {
+                                            CrazyBirdStoryEvents.setMainStoryStage(p, st, true);
+                                        }
+                                    }
                                     return 1;
                                 })))
                 .then(Commands.literal("side_quest")

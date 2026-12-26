@@ -1,5 +1,5 @@
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -35 75 17 {CustomName:'{"text":"昏迷的龙娘","color":"gold","italic":true}',Tags:["tt_wounded_dragon"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,10.0f]}
+summon twelvetrials:trial_sentinel -35.0 75.56 17.5 {CustomName:'{"text":"昏迷的龙娘","color":"gold","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,0.0f]}
 tp @a -30 75 20 90 0
 effect clear @a minecraft:blindness
 effect clear @a minecraft:slowness

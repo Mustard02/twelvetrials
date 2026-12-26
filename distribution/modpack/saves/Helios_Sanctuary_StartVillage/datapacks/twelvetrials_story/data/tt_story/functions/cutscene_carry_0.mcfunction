@@ -1,6 +1,5 @@
 scoreboard players set #busy tt_busy 1
 effect give @a minecraft:blindness 5 0 true
-effect give @a minecraft:slowness 5 10 true
 title @a times 5 60 15
 title @a title {"text":"……","color":"gray"}
 title @a subtitle {"text":"「……别去……宫殿……」","color":"gold","italic":true}

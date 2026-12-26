@@ -35,13 +35,9 @@ def _btn(label: str, cmd: str, color: str = "aqua", hover: str = "点击执行")
 
 
 def _bar(name: str, color: str = "yellow", value: int = 0, max_val: int = 14) -> str:
-    return "\n".join([
-        f'bossbar set tt_story:quest name {json.dumps({"text": name, "color": color, "bold": True}, ensure_ascii=False)}',
-        f"bossbar set tt_story:quest color {color}",
-        f"bossbar set tt_story:quest max {max_val}",
-        f"bossbar set tt_story:quest value {value}",
-        "bossbar set tt_story:quest visible true",
-    ])
+    # Bossbar replaced by unified [J] Adventure Journal & top-center Compass Bar.
+    # Returning empty string prevents invalid bossbar color parse errors (aqua/gold/light_purple).
+    return ""
 
 
 def _adv(icon: str, title: str, desc: str, parent: str | None = None, frame: str = "task", show_toast: bool = True) -> dict:
@@ -246,7 +242,7 @@ kill @e[tag=tt_raid_guard]
 summon minecraft:vindicator 0 65 114 {CustomName:'{"text":"灾厄代行者 · 血斧卫","color":"red","bold":true}',Tags:["tt_enforcer"],PersistenceRequired:1b,Health:80.0f,Attributes:[{Name:"minecraft:generic.max_health",Base:80.0d},{Name:"minecraft:generic.attack_damage",Base:7.0d}],HandItems:[{id:"minecraft:iron_axe",Count:1b},{}],ArmorItems:[{id:"minecraft:iron_boots",Count:1b},{id:"minecraft:iron_leggings",Count:1b},{id:"minecraft:chainmail_chestplate",Count:1b},{id:"minecraft:iron_helmet",Count:1b}]}
 summon minecraft:pillager -3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
 summon minecraft:pillager 3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
-summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 绯金战神龙姬","color":"gold","bold":true}',Tags:["tt_wounded_dragon"],PersistenceRequired:1b}
+summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 绯金战神龙姬","color":"gold","bold":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:0b,PersistenceRequired:1b}
 """)
 
     # 7. Stage entry functions (1..14)
@@ -259,7 +255,6 @@ setblock -58 78 19 minecraft:lantern[hanging=true]
 setblock -62 78 22 minecraft:lantern[hanging=true]
 twelvetrials set_main_stage 1
 {_bar("【第一幕 1/5】在铁砧修复受损铁剑，并交给客人艾瑞克 (-56, 75, 22)", "yellow", 1)}
-bossbar set tt_story:quest visible false
 playsound minecraft:block.anvil.use master @a ~ ~ ~ 0.8 1.0
 title @a times 10 50 15
 title @a title {{"text":"第一幕：平静日常","color":"gold","bold":true}}
@@ -281,7 +276,6 @@ twelvetrials set_main_stage 2
 give @a minecraft:iron_sword{{display:{{Name:'{{"text":"铁匠赠予的铁剑","color":"white","italic":false}}',Lore:['{{"text":"看着你长大的铁匠巴洛赠予的初始武器。","color":"gray","italic":false}}']}}}} 1
 playsound minecraft:entity.player.levelup master @a ~ ~ ~ 0.7 1.2
 {_bar("【第一幕 2/5】回主角之家 (-31, 75, 21) 向父母道别", "yellow", 2)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[剑客 · 艾瑞克] ", "color": "green", "bold": True},
     {"text": "「手艺越来越稳了！多谢你，小家伙。」", "color": "white"},
@@ -301,7 +295,6 @@ twelvetrials set_main_stage 3
 give @a minecraft:bread{{display:{{Name:'{{"text":"温热的干粮","color":"gold","italic":false}}',Lore:['{{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}}']}}}} 2
 playsound minecraft:entity.villager.yes master @a ~ ~ ~ 0.9 1.0
 {_bar("【第一幕 3/5】前往南谷「老周养猪场」(-34, 69, 80) 接取委托", "yellow", 3)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[母亲 · 克拉拉] ", "color": "light_purple", "bold": True},
     {"text": "「趁热揣着这两块干粮……出门当心点，早点回来吃饭啊。」", "color": "white"},
@@ -322,7 +315,6 @@ give @a minecraft:cooked_porkchop 4
 function tt_story:spawn_lake_encounter
 playsound minecraft:entity.pig.ambient master @a ~ ~ ~ 0.9 1.0
 {_bar("【第一幕 4/5】出南门前往野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药", "yellow", 4)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[养猪的 · 老周] ", "color": "gold", "bold": True},
     {"text": "「猪圈里那几头宝贝病得不轻！快带上熟肉，出南门往西去野湖边采一株蓝色的疗猪草药，路上留神僵尸和小白！」 ", "color": "white"},
@@ -338,11 +330,10 @@ twelvetrials set_main_stage 5
 give @a minecraft:blue_orchid{{display:{{Name:'{{"text":"疗猪草药","color":"aqua","italic":false}}',Lore:['{{"text":"生长在野湖边，散发清凉的药香。","color":"gray","italic":false}}']}}}} 1
 playsound minecraft:entity.generic.explode master @a ~ ~ ~ 1.0 0.65
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -82 64 143 {{CustomName:'{{"text":"重伤的龙娘","color":"red","italic":true}}',Tags:["tt_wounded_dragon"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,20.0f]}}
+summon twelvetrials:trial_sentinel -82 64 143 {{CustomName:'{{"text":"重伤的龙娘","color":"red","italic":true}}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}}
 title @a times 5 40 15
 title @a actionbar {{"text":"西侧森林深处传来一声巨响！","color":"red","bold":true}}
 {_bar("【第一幕 5/5】循巨响进入西侧森林坠落点 (-82, 64, 143)", "red", 5)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[异变] ", "color": "red", "bold": True},
     {"text": "——轰！！森林深处突然传来震耳欲聋的巨响，烟尘直冲树冠！循着西侧光柱过去看看！ ", "color": "yellow"},
@@ -354,7 +345,6 @@ bossbar set tt_story:quest visible false
     _write(os.path.join(fn_dir, "cutscene_carry_0.mcfunction"), """
 scoreboard players set #busy tt_busy 1
 effect give @a minecraft:blindness 5 0 true
-effect give @a minecraft:slowness 5 10 true
 title @a times 5 60 15
 title @a title {"text":"……","color":"gray"}
 title @a subtitle {"text":"「……别去……宫殿……」","color":"gold","italic":true}
@@ -376,7 +366,7 @@ schedule function tt_story:cutscene_carry_3 2s replace
 """)
     _write(os.path.join(fn_dir, "cutscene_carry_3.mcfunction"), """
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -35 75 17 {CustomName:'{"text":"昏迷的龙娘","color":"gold","italic":true}',Tags:["tt_wounded_dragon"],PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,10.0f]}
+summon twelvetrials:trial_sentinel -35.0 75.56 17.5 {CustomName:'{"text":"昏迷的龙娘","color":"gold","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,0.0f]}
 tp @a -30 75 20 90 0
 effect clear @a minecraft:blindness
 effect clear @a minecraft:slowness
@@ -391,7 +381,6 @@ scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 6
 {_bar("【第二幕 1/4】龙娘已安置家中，前往曙光医馆 (31, 75, 20) 请教医生", "aqua", 6)}
-bossbar set tt_story:quest visible false
 title @a times 10 50 15
 title @a title {{"text":"第二幕：求医与谜团","color":"aqua","bold":true}}
 title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":"white"}}
@@ -411,7 +400,6 @@ scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 7
 playsound minecraft:entity.villager.no master @a ~ ~ ~ 0.9 1.0
 {_bar("【第二幕 2/4】前往星辉法师塔 (-28, 75, -25) 求助大法师塞勒涅", "aqua", 7)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[村医 · 梅琳达] ", "color": "green", "bold": True},
     {"text": "「不行……这伤势掺杂着从未见过的侵蚀力量，普通草药毫无用处！快去北边的星辉法师塔找大法师塞勒涅！」 ", "color": "white"},
@@ -428,7 +416,6 @@ twelvetrials set_main_stage 8
 function tt_story:spawn_cave_encounter
 playsound minecraft:block.amethyst_block.chime master @a ~ ~ ~ 1.0 0.8
 {_bar("【第二幕 3/4】探索北坡侵蚀洞穴 (-32, 73, -60)，清理变异怪并调查晶石", "light_purple", 8)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[星辉大法师 · 塞勒涅] ", "color": "light_purple", "bold": True},
     {"text": "「若想炼制『治愈水晶』，必须去塔旁北坡的 ", "color": "white"},
@@ -448,7 +435,6 @@ give @a minecraft:glowstone_dust{{display:{{Name:'{{"text":"暗影晶髓","color
 advancement grant @a only tt_story:act2_crystal
 playsound minecraft:block.sculk_shrieker.shriek master @a ~ ~ ~ 0.4 1.6
 {_bar("【第二幕 4/4】回星辉法师塔 (-28, 75, -25) 合成「治愈水晶」", "aqua", 9)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[发现线索！] ", "color": "dark_purple", "bold": True},
     {"text": "晶石碎片不断渗出微弱的黑雾——这些怪物不是自然变异的，而是被某种外来力量强行催熟侵蚀了！快回去交给大法师塞勒涅。 ", "color": "yellow"},
@@ -466,7 +452,6 @@ weather thunder
 time set 14000
 playsound minecraft:entity.lightning_bolt.thunder master @a ~ ~ ~ 1.0 0.8
 {_bar("【第三幕 1/4】天空骤变！火速赶回曙光广场外缘 (0, 75, 46)", "red", 10)}
-bossbar set tt_story:quest visible false
 title @a times 10 50 15
 title @a title {{"text":"第三幕：暗夜袭村","color":"dark_red","bold":true}}
 title @a subtitle {{"text":"快拿着治愈水晶赶回村庄！","color":"red"}}
@@ -514,7 +499,6 @@ scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 11
 {_bar("【第三幕 2/4】绕开广场！贴西巷 (X=-45) 潜行至主角之家西后门 (-38, 75, 20)", "aqua", 11)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[潜行警示] ", "color": "red", "bold": True},
     {"text": "广场中央正被灾厄之王和卫兵严密搜查！请沿着 ", "color": "white"},
@@ -532,7 +516,6 @@ scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 12
 playsound minecraft:block.wooden_door.close master @a ~ ~ ~ 0.8 0.9
 {_bar("【第三幕 3/4】靠近病床 (-35, 75, 17)，用治愈水晶唤醒龙娘！", "gold", 12)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[主角之家] ", "color": "gold", "bold": True},
     {"text": "你压低呼吸潜回了家里。赶快用「治愈水晶」唤醒床上的龙娘！ ", "color": "white"},
@@ -557,7 +540,6 @@ effect give @a minecraft:strength 120 0 true
 function tt_story:spawn_enforcer_battle
 tp @a 0 65 125 180 0
 {_bar("【第三幕 4/4】与龙娘击退南门的灾厄代行者！", "red", 13)}
-bossbar set tt_story:quest visible false
 {_tellraw_obj([
     {"text": "[灾厄之王] ", "color": "dark_red", "bold": True},
     {"text": "「哼，暂且留着这小破镇子。代行者，拖住他们——我还有要事！」（灾厄之王化作黑雾退去）", "color": "red"},
@@ -574,7 +556,6 @@ weather clear
 time set 23500
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.0 1.0
 {_bar("【第四幕 · 尾声】黎明余波：与龙娘核对异常侵蚀晶石碎片", "gold", 14)}
-bossbar set tt_story:quest visible false
 title @a times 10 60 20
 title @a title {{"text":"第四幕：踏上旅途","color":"gold","bold":true}}
 title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
@@ -691,7 +672,6 @@ execute if score #stage tt_stage matches 13 unless entity @e[tag=tt_enforcer] ru
 # Warn / gently push back if player walks straight into guarded plaza center
 execute if entity @a[x=0,y=75,z=24,distance=..13] run title @a actionbar {"text":"⚠ 被广场守卫发现了！快往西侧小巷 (X=-45) 撤退！","color":"red","bold":true}
 execute if entity @a[x=0,y=75,z=24,distance=..13] run playsound minecraft:entity.pillager.ambient master @a ~ ~ ~ 0.9 0.9
-execute if entity @a[x=0,y=75,z=24,distance=..13] run effect give @a minecraft:slowness 2 1 true
 # Safe arrival at Hero's Home west back door
 execute if entity @a[x=-39,y=75,z=20,distance=..4] run function tt_story:enter_stage_12
 """)
