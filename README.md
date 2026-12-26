@@ -2,6 +2,24 @@
 
 基于 **Minecraft 1.20.1 · Forge 47.4.32 · GeckoLib 4.8.6** 的动作冒险向自定义 Boss 模组与整合包工程。
 
+## 📚 设计文档与资源索引
+
+> 所有策划与世界观文档统一维护在 [`docs/`](docs/README.md) 目录下，方便团队随时查阅与迭代。
+
+| 分类 | 入口 | 说明 |
+| --- | --- | --- |
+| **文档总目录** | [`docs/README.md`](docs/README.md) | 全项目设计文档、配置包与工具总导航 |
+| **剧情 / 双路线系统（初稿）** | [`docs/dual_path_system_design.md`](docs/dual_path_system_design.md) | 堕神线 × 新神线、世界观铁律与三结局（*初始稿，后续将大改*） |
+| **起始村庄（300×300）** | [`docs/start_village_design.md`](docs/start_village_design.md) | 「赫拉圣城 · 曙光试炼镇」分区规划、俯视总图与 15 位 NPC 坐标表 |
+| **第一阶段 Boss 设计** | [`docs/stage1_boss_design.md`](docs/stage1_boss_design.md) | 灾厄之王、幽冥骨皇、雷鳞守卫者、深渊监守者 |
+| **疯狂大鸟（支线）设计** | [`docs/crazy_bird_boss_design.md`](docs/crazy_bird_boss_design.md) | 背景故事、13 组动画、技能意象映射与翠羽村双结局 |
+| **整合包 & 起始存档** | [`modpack/README.md`](modpack/README.md) | 成品模组包（`modpack/mods/`）与 300×300 纯净起始存档（[`modpack/saves/Helios_Sanctuary_StartVillage/`](modpack/saves/Helios_Sanctuary_StartVillage/)） |
+| **CustomNPCs 剧情配置** | [`modpack/customnpcs/README.md`](modpack/customnpcs/README.md) | 预置对话树与任务 JSON 包 |
+| **FTB Quests 任务书配置** | [`ftbquests/README.md`](ftbquests/README.md) | 1.20.1 FTB Quests `.snbt` 任务线 |
+| **起始圣城建造脚本** | [`tools/start_village_builder/`](tools/start_village_builder/) | Python 程序化生成 Anvil 存档与 NPC 配置（含预览图生成） |
+
+![赫拉圣城俯视总图](previews/start_village_map.png)
+
 ## 角色模型与贴图预览（v0.6.1 · `512×512` ComfyUI 明亮高净度材质精修版）
 
 ### 1. 灾厄之王（`twelvetrials:illager_king`）
@@ -53,23 +71,39 @@
 
 ```text
 .
-├── .agents/skills/mc-vivid-art-skill/ # 内置 ComfyUI 明亮生图 & 材质烘焙 Agent Skill
-├── releases/twelvetrials-0.6.1.jar   # 可直接放入 MC 1.20.1 Forge mods 的成品包
-├── previews/                         # Boss/NPC 四视角预览图与高清贴图图集
-│   └── textures/                     # 512×512 贴图与 Glowmask 副本
-├── mod_project/                      # Forge 1.20.1 + GeckoLib 4.8.6 模组源码与资源
-├── models/                           # Blockbench / GeckoLib 模型、贴图、动画 Python 生成脚本
-├── assets/concepts/                  # Boss 与龙娘守望者概念图
-├── assets/materials/                 # ComfyUI 无缝单材质高清母版（10 套）
-├── docs/stage1_boss_design.md        # 第一阶段设计文档
-└── tools/                            # 本地 ComfyUI 辅助绘图脚本
+├── .agents/skills/mc-vivid-art-skill/     # 内置 ComfyUI 明亮生图 & 材质烘焙 Agent Skill
+├── docs/                                  # 全部设计文档总目录（索引见 docs/README.md）
+│   ├── README.md                          # 文档导航索引
+│   ├── dual_path_system_design.md         # 主线/双路线系统设计（堕神线 × 新神线，初稿）
+│   ├── start_village_design.md            # 起始圣城 300×300 与 15 位 NPC 设计文档
+│   ├── stage1_boss_design.md              # 第一阶段 4 Boss 设计文档
+│   └── crazy_bird_boss_design.md          # 疯狂大鸟支线 Boss 设计文档
+├── modpack/                               # 整合包交付目录（含最新模组与起始存档）
+│   ├── mods/                              # 最新 twelvetrials-0.6.1.jar + GeckoLib + CustomNPCs
+│   ├── saves/Helios_Sanctuary_StartVillage/ # 300×300 纯净起始存档（含 15 位 NPC 与对话）
+│   ├── customnpcs/                        # 预置 CustomNPCs 对话与任务包
+│   └── skills/                            # 团队公用 AI Skills（含造境工坊 1.2）
+├── ftbquests/quests/                      # FTB Quests（v13）任务书 .snbt 配置
+├── releases/twelvetrials-0.6.1.jar        # 历史 Release 归档包（最新构建请取 modpack/mods/）
+├── previews/                              # 角色四视角预览图、贴图图集与起始圣城俯视图
+│   ├── start_village_map.png              # 赫拉圣城 300×300 俯视总图
+│   └── textures/                          # 512×512 贴图与 Glowmask 副本
+├── mod_project/                           # Forge 1.20.1 + GeckoLib 4.8.6 模组源码与资源
+├── models/                                # Blockbench / GeckoLib 模型、贴图、动画 Python 生成脚本
+├── assets/concepts/                       # Boss 与龙娘守望者概念图
+├── assets/materials/                      # ComfyUI 无缝单材质高清母版（10 套）
+└── tools/                                 # 辅助绘图与起始圣城建造脚本
+    ├── comfy_draw.py
+    └── start_village_builder/             # 300×300 赫拉圣城 Anvil 存档生成器
 ```
 
 ## 快速测试
 
-1. 前置需求：Minecraft `1.20.1` + Forge `47.4.32` + **GeckoLib `4.8.6`**（`>= 4.4`）。
-2. 将 `releases/twelvetrials-0.6.1.jar` 放入 `.minecraft/mods/`。
-3. 进游戏创造标签页「赫拉克勒斯的12试炼」获取刷怪蛋，或使用指令：
+1. 前置需求：Minecraft `1.20.1` + Forge `47.4.32`（`>= 47`）+ **GeckoLib `4.8.6`**（`>= 4.4`）+ **CustomNPCs-Unofficial**（起始圣城 NPC 需要）。
+2. 将 **`modpack/mods/`** 下的全部 `.jar`（含内置《十二试炼 · 冒险日志》、双路线系统与最新剧情的 `twelvetrials-0.6.1.jar`）放入 `.minecraft/mods/`。
+3. 将 `modpack/saves/Helios_Sanctuary_StartVillage/` 复制到 `.minecraft/saves/`，进入单人存档 **「赫拉圣城 · 起始试炼镇」** 即可体验 300×300 起始村庄与 15 位 NPC。
+4. 进游戏按 **`J`** 打开《十二试炼 · 冒险日志》，在创造标签页「赫拉克勒斯的12试炼」获取刷怪蛋，或使用常用指令：
+   - `/twelvetrials build_village`（一键生成翠羽村疯狂大鸟支线场景）
    - `/summon twelvetrials:nether_sovereign ~ ~ ~`
    - `/summon twelvetrials:trial_sentinel ~ ~ ~`（右键开启三波袭击试炼）
    - `/summon twelvetrials:illager_king ~ ~ ~`

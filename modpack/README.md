@@ -11,6 +11,7 @@
 ## 目录说明
 
 - `mods/` — 可直接复制到任意 `Minecraft 1.20.1 + Forge 47.4.32` `.minecraft/mods/` 的成品模组包。
+- `saves/Helios_Sanctuary_StartVillage/` — **300×300 起始圣城「赫拉圣城 · 曙光试炼镇」纯净独立存档**（含绯金龙娘圣殿、12 试炼圣廊、演武场、铁匠/木匠/炼金工坊、酒馆、档案馆、梯田农庄、水车磨坊及 15 位预置 NPC 与对话/委托模板；详见 [`../docs/start_village_design.md`](../docs/start_village_design.md)）。
 - `skills/` — 团队公用的 AI Skill 目录，仓库根目录 `.agents/skills.json` 已指向本目录，使用 Antigravity 打开本项目时会自动发现并加载其下全部 Skill：
   - `world-construction-prompt/` — **造境工坊 1.2「侵蚀」提示词版**（Minecraft 建筑范围、构图与细节提示词施工；使用限制：仅限非商业用途，不得在《我的世界》中国版中使用、集成或发布）
   - `mc-vivid-art-skill/` — Minecraft 高饱和生动画风美术与贴图烘焙 Skill（含参考文档与 ComfyUI 辅助脚本）
@@ -20,8 +21,9 @@
 
 1. 确保游戏环境为 **Minecraft `1.20.1` + Forge `47.4.32`**。
 2. 将 `modpack/mods/` 下的全部 `.jar` 文件复制到 `.minecraft/mods/`（或对应整合包实例的 `mods/`）目录。
-3. 若使用 CustomNPCs 预置剧情，将 `modpack/customnpcs/dialogs` 与 `modpack/customnpcs/quests` 复制到存档的 `saves/<世界名>/customnpcs/` 下。
-4. 若同时使用 FTB Quests 任务书，可将仓库内的 `ftbquests/quests/` 复制到 `config/ftbquests/quests/`。
+3. 将 `modpack/saves/Helios_Sanctuary_StartVillage/` 复制到 `.minecraft/saves/`，进游戏选择单人存档 **「赫拉圣城 · 起始试炼镇」** 即可体验起始村庄（存档内已内置 `StartVillage` 与 `TwelveTrials` 的 CustomNPCs 对话/任务配置）。
+4. 若新建其他存档并想使用 CustomNPCs 预置剧情，将 `modpack/customnpcs/dialogs` 与 `modpack/customnpcs/quests` 复制到对应存档的 `saves/<世界名>/customnpcs/` 下。
+5. 若同时使用 FTB Quests 任务书，可将仓库内的 `ftbquests/quests/` 复制到 `config/ftbquests/quests/`。
 
 ## 游戏内快速上手
 

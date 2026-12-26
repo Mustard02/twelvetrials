@@ -16,3 +16,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
+
+# Minecraft save runtime files
+session.lock
+level.dat_old
