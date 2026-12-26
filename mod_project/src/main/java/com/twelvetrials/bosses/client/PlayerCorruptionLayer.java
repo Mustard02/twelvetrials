@@ -23,6 +23,7 @@ import org.joml.Matrix4f;
  *  - bit 1 (疯狂大鸟): 背后不对称畸形残羽双翼（随呼吸轻扇）
  *  - bit 2 (幽冥骨皇): 肩背凸出幽蓝发光骨刺
  *  - bit 3 (雷鳞守卫者): 双臂外侧覆满青色电光雷鳞鳍
+ *  - bit 4 (深渊监守者): 头部弯曲黑曜魂青骨角 + 双臂黑曜象牙骨刃虚影
  *  - 纯正新神 (divinity >= 1 && devoured == 0): 头顶浮动金色神圣光环
  *  - 堕落新王对决模式 (fallenDuelMode): 头顶脉动绯红王冠光环
  */
@@ -124,6 +125,56 @@ public class PlayerCorruptionLayer extends RenderLayer<AbstractClientPlayer, Pla
             this.getParentModel().leftArm.translateAndRotate(ps);
             drawBox(vc, ps, 0.17F, 0.04F, -0.06F, 0.24F, 0.36F, 0.06F, 33, 98, 96, 255, packedLight);
             drawBox(vc, ps, 0.22F, 0.10F, -0.03F, 0.27F, 0.30F, 0.03F, 110, 239, 255, 240, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+        }
+
+        // 5. 深渊监守者：黑曜魂青双弯角 + 双臂黑曜象牙骨刃虚影（挂载在 head / leftArm / rightArm）
+        if ((mask & (1 << BossFate.ABYSSAL_WARDEN.bit)) != 0) {
+            // 头部：弯曲黑曜古金双角 + 面甲魂青竖芒
+            ps.pushPose();
+            this.getParentModel().head.translateAndRotate(ps);
+            // 面甲中央克制魂青竖缝
+            drawBox(vc, ps, -0.025F, -0.36F, -0.275F, 0.025F, -0.14F, -0.255F, 56, 212, 240, 235, LightTexture.FULL_BRIGHT);
+            // 左黑曜弯角
+            ps.pushPose();
+            ps.translate(-0.24F, -0.44F, -0.02F);
+            ps.mulPose(Axis.ZP.rotationDegrees(-36.0F));
+            ps.mulPose(Axis.XP.rotationDegrees(-16.0F));
+            drawBox(vc, ps, -0.045F, -0.24F, -0.045F, 0.045F, 0.03F, 0.045F, 24, 28, 36, 255, packedLight);
+            drawBox(vc, ps, -0.05F, -0.06F, -0.05F, 0.05F, -0.01F, 0.05F, 196, 158, 74, 255, packedLight);
+            drawBox(vc, ps, -0.03F, -0.38F, -0.03F, 0.03F, -0.22F, 0.03F, 56, 212, 240, 235, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+            // 右黑曜弯角
+            ps.pushPose();
+            ps.translate(0.24F, -0.44F, -0.02F);
+            ps.mulPose(Axis.ZP.rotationDegrees(36.0F));
+            ps.mulPose(Axis.XP.rotationDegrees(-16.0F));
+            drawBox(vc, ps, -0.045F, -0.24F, -0.045F, 0.045F, 0.03F, 0.045F, 24, 28, 36, 255, packedLight);
+            drawBox(vc, ps, -0.05F, -0.06F, -0.05F, 0.05F, -0.01F, 0.05F, 196, 158, 74, 255, packedLight);
+            drawBox(vc, ps, -0.03F, -0.38F, -0.03F, 0.03F, -0.22F, 0.03F, 56, 212, 240, 235, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+            ps.popPose();
+
+            // 右臂外侧黑曜象牙骨刃
+            ps.pushPose();
+            this.getParentModel().rightArm.translateAndRotate(ps);
+            ps.translate(-0.21F, 0.34F, 0.02F);
+            ps.mulPose(Axis.XP.rotationDegrees(18.0F));
+            drawBox(vc, ps, -0.04F, -0.10F, -0.05F, 0.04F, 0.06F, 0.05F, 196, 158, 74, 255, packedLight);
+            drawBox(vc, ps, -0.035F, 0.04F, -0.04F, 0.035F, 0.42F, 0.03F, 22, 26, 34, 255, packedLight);
+            drawBox(vc, ps, -0.02F, 0.06F, 0.025F, 0.02F, 0.56F, 0.085F, 218, 224, 232, 235, packedLight);
+            drawBox(vc, ps, -0.015F, 0.10F, 0.005F, 0.015F, 0.48F, 0.035F, 56, 212, 240, 235, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+
+            // 左臂外侧黑曜象牙骨刃
+            ps.pushPose();
+            this.getParentModel().leftArm.translateAndRotate(ps);
+            ps.translate(0.21F, 0.34F, 0.02F);
+            ps.mulPose(Axis.XP.rotationDegrees(18.0F));
+            drawBox(vc, ps, -0.04F, -0.10F, -0.05F, 0.04F, 0.06F, 0.05F, 196, 158, 74, 255, packedLight);
+            drawBox(vc, ps, -0.035F, 0.04F, -0.04F, 0.035F, 0.42F, 0.03F, 22, 26, 34, 255, packedLight);
+            drawBox(vc, ps, -0.02F, 0.06F, 0.025F, 0.02F, 0.56F, 0.085F, 218, 224, 232, 235, packedLight);
+            drawBox(vc, ps, -0.015F, 0.10F, 0.005F, 0.015F, 0.48F, 0.035F, 56, 212, 240, 235, LightTexture.FULL_BRIGHT);
             ps.popPose();
         }
 

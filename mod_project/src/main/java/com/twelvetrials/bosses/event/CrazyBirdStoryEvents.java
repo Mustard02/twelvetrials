@@ -241,7 +241,7 @@ public class CrazyBirdStoryEvents {
         Role role = identifyRole(villager);
         CompoundTag data = player.getPersistentData();
         int stage = data.getInt(NBT_BIRD_STORY_STAGE);
-        int corruption = Integer.bitCount(data.getInt(NBT_DEVOURED_MASK) & 0xF);
+        int corruption = Integer.bitCount(data.getInt(NBT_DEVOURED_MASK) & 0x1F);
 
         // 堕化度 >= 3：翠羽村村民惊恐躲避、拒绝对话（顶级 Show, Don't Tell 反馈）
         if (corruption >= 3 && role != Role.GENERIC && stage != 1) {

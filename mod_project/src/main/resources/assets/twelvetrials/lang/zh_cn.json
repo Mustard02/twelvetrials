@@ -7,6 +7,7 @@
   "entity.twelvetrials.crazy_egg": "狂蛋",
   "entity.twelvetrials.bird_droppings": "大鸟排泄物",
   "entity.twelvetrials.thunder_scale_guardian": "雷鳞守卫者",
+  "entity.twelvetrials.abyssal_warden": "深渊监守者",
   "item.twelvetrials.nether_star_remnant": "冥焰星骸",
   "item.twelvetrials.nether_star_remnant.tooltip": "第一试炼信物 · 源自幽冥骨皇",
   "item.twelvetrials.war_god_belt": "希波吕忒的战神腰带",
@@ -27,6 +28,8 @@
   "key.twelvetrials.cycle_fate_skill": "切换堕神/新神技能槽",
   "item.twelvetrials.thunder_scale_core": "雷鳞风暴核",
   "item.twelvetrials.thunder_scale_core.tooltip": "第四试炼信物 · 源自雷鳞守卫者",
+  "item.twelvetrials.abyssal_echo_heart": "渊响之心",
+  "item.twelvetrials.abyssal_echo_heart.tooltip": "第一阶段收官信物 · 源自深渊监守者",
   "item.twelvetrials.bird_droppings": "大鸟排泄物",
   "item.twelvetrials.nether_sovereign_spawn_egg": "幽冥骨皇刷怪蛋",
   "item.twelvetrials.illager_king_spawn_egg": "灾厄之王刷怪蛋",
@@ -34,5 +37,6 @@
   "item.twelvetrials.crazy_bird_spawn_egg": "疯狂大鸟刷怪蛋",
   "item.twelvetrials.crazy_chick_spawn_egg": "狂躁小鸟刷怪蛋",
   "item.twelvetrials.thunder_scale_guardian_spawn_egg": "雷鳞守卫者刷怪蛋",
+  "item.twelvetrials.abyssal_warden_spawn_egg": "深渊监守者刷怪蛋",
   "itemGroup.twelvetrials": "赫拉克勒斯的12试炼"
 }

@@ -1,6 +1,7 @@
 package com.twelvetrials.bosses.registry;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.entity.AbyssalWardenEntity;
 import com.twelvetrials.bosses.entity.BirdDroppingsEntity;
 import com.twelvetrials.bosses.entity.CrazyBirdEntity;
 import com.twelvetrials.bosses.entity.CrazyChickEntity;
@@ -95,6 +96,14 @@ public class ModEntities {
                     .updateInterval(2)
                     .build("thunder_scale_guardian"));
 
+    public static final RegistryObject<EntityType<AbyssalWardenEntity>> ABYSSAL_WARDEN =
+            ENTITIES.register("abyssal_warden", () -> EntityType.Builder
+                    .of(AbyssalWardenEntity::new, MobCategory.MONSTER)
+                    .sized(1.6F, 3.6F)
+                    .clientTrackingRange(96)
+                    .updateInterval(2)
+                    .build("abyssal_warden"));
+
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(NETHER_SOVEREIGN.get(), NetherSovereignEntity.createAttributes().build());
         event.put(ILLAGER_KING.get(), IllagerKingEntity.createAttributes().build());
@@ -103,5 +112,6 @@ public class ModEntities {
         event.put(CRAZY_CHICK.get(), CrazyChickEntity.createAttributes().build());
         event.put(CRAZY_EGG.get(), CrazyEggEntity.createAttributes().build());
         event.put(THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianEntity.createAttributes().build());
+        event.put(ABYSSAL_WARDEN.get(), AbyssalWardenEntity.createAttributes().build());
     }
 }

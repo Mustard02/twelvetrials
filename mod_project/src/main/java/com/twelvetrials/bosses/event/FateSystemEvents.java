@@ -1,6 +1,7 @@
 package com.twelvetrials.bosses.event;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.entity.AbyssalWardenEntity;
 import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.network.FateActionPacket;
 import com.twelvetrials.bosses.network.ModNetwork;
@@ -36,8 +37,11 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -167,7 +171,7 @@ public class FateSystemEvents {
         QuestSnapshot s = CrazyBirdStoryEvents.buildSnapshot(player);
         if (bossBit == -1 && s.divinityCount() > 0) {
             player.getPersistentData().putInt(CrazyBirdStoryEvents.NBT_EQUIPPED_BOSS_BIT, -1);
-        } else if (bossBit >= 0 && bossBit < 4 && s.hasDevoured(bossBit)) {
+        } else if (BossFate.byBit(bossBit) != null && s.hasDevoured(bossBit)) {
             player.getPersistentData().putInt(CrazyBirdStoryEvents.NBT_EQUIPPED_BOSS_BIT, bossBit);
         } else {
             return;
@@ -370,6 +374,31 @@ public class FateSystemEvents {
                     prev = t.position().add(0, 1.0, 0);
                 }
             }
+            case 4 -> { // 深渊监守者：深渊回声震爆（穿透魂青音波光束）
+                Vec3 beamDir = caster.getLookAngle();
+                beamDir = beamDir.lengthSqr() > 1e-4 ? beamDir.normalize() : look;
+                sl.playSound(null, caster.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.3F, 1.05F);
+                ModNetwork.sendSpeechBubble(caster, "「深渊回声震爆！」", 0xFF38D4F0, 65);
+                Vec3 origin = caster.getEyePosition().subtract(0.0, 0.25, 0.0);
+                Set<UUID> hitIds = new HashSet<>();
+                for (int step = 1; step <= 14; step++) {
+                    Vec3 pt = origin.add(beamDir.scale(step * 1.1));
+                    if (step % 2 == 0) {
+                        sl.sendParticles(ParticleTypes.SONIC_BOOM, pt.x, pt.y, pt.z, 1, 0.0, 0.0, 0.0, 0.0);
+                    }
+                    sl.sendParticles(ParticleTypes.SCULK_SOUL, pt.x, pt.y, pt.z, 2, 0.18, 0.18, 0.18, 0.02);
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pt.x, pt.y, pt.z, 3, 0.22, 0.22, 0.22, 0.02);
+                    AABB hit = new AABB(pt.x - 1.15, pt.y - 1.15, pt.z - 1.15, pt.x + 1.15, pt.y + 1.15, pt.z + 1.15);
+                    for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, hit, en -> en != caster && en.isAlive())) {
+                        if (!hitIds.add(e.getUUID())) continue;
+                        if (e instanceof ServerPlayer sp && !shouldHitPlayer(caster, sp)) continue;
+                        e.hurt(caster.damageSources().playerAttack(caster), 15.0F);
+                        e.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0));
+                        e.push(beamDir.x * 0.85, 0.28, beamDir.z * 0.85);
+                        e.hurtMarked = true;
+                    }
+                }
+            }
         }
 
         // 增加「兽性负荷」：若有新神队友在 10 格内共鸣，涨幅 -20%！
@@ -541,6 +570,19 @@ public class FateSystemEvents {
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof AbyssalWardenEntity warden && !warden.level().isClientSide()
+                && warden.level() instanceof ServerLevel sl) {
+            Set<ServerPlayer> recipients = new LinkedHashSet<>();
+            if (event.getSource().getEntity() instanceof ServerPlayer killer) {
+                recipients.add(killer);
+            }
+            for (ServerPlayer nearby : sl.getPlayers(p -> p.distanceToSqr(warden) <= 56.0 * 56.0)) {
+                recipients.add(nearby);
+            }
+            for (ServerPlayer p : recipients) {
+                markPendingFate(p, BossFate.ABYSSAL_WARDEN.bit, true);
+            }
+        }
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {
             QuestSnapshot s = CrazyBirdStoryEvents.buildSnapshot(killer);
             if (s.hasDivinityNode(BossFate.DIV_VALOR)) {

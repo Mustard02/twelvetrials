@@ -3,6 +3,7 @@ package com.twelvetrials.bosses.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.twelvetrials.bosses.TwelveTrialsMod;
+import com.twelvetrials.bosses.entity.AbyssalWardenEntity;
 import com.twelvetrials.bosses.entity.CrazyBirdEntity;
 import com.twelvetrials.bosses.entity.IllagerKingEntity;
 import com.twelvetrials.bosses.entity.NetherSovereignEntity;
@@ -143,11 +144,13 @@ public class EntityBubbleRenderer {
         return entity instanceof CrazyBirdEntity
                 || entity instanceof NetherSovereignEntity
                 || entity instanceof IllagerKingEntity
-                || entity instanceof ThunderScaleGuardianEntity;
+                || entity instanceof ThunderScaleGuardianEntity
+                || entity instanceof AbyssalWardenEntity;
     }
 
     private static float getExtraYOffset(LivingEntity entity) {
         if (entity instanceof ThunderScaleGuardianEntity) return 1.25F;
+        if (entity instanceof AbyssalWardenEntity) return 1.20F;
         if (entity instanceof IllagerKingEntity) return 1.20F;
         if (entity instanceof NetherSovereignEntity) return 1.15F;
         if (entity instanceof CrazyBirdEntity) return 1.05F;
@@ -156,6 +159,7 @@ public class EntityBubbleRenderer {
 
     private static float getBubbleScale(LivingEntity entity) {
         if (entity instanceof ThunderScaleGuardianEntity) return 0.026F;
+        if (entity instanceof AbyssalWardenEntity) return 0.024F;
         if (isBossEntity(entity)) return 0.024F;
         return 0.020F;
     }

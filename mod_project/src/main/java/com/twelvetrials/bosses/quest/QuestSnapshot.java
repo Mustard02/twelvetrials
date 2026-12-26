@@ -55,11 +55,11 @@ public record QuestSnapshot(
     }
 
     public int corruptionCount() {
-        return Integer.bitCount(devouredMask & 0xF);
+        return Integer.bitCount(devouredMask & 0x1F);
     }
 
     public int divinityCount() {
-        return Integer.bitCount(purifiedMask & 0xF);
+        return Integer.bitCount(purifiedMask & 0x1F);
     }
 
     public int availableDivinityPoints() {

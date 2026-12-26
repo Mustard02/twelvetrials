@@ -410,8 +410,9 @@ public class TrialJournalScreen extends Screen {
         g.fill(lx, ly, lx + lw, ly + 22, 0xFF1A1F2E);
         g.fill(lx, ly, lx + 2, ly + 22, 0xFFFF5566);
         g.fill(lx + lw - 2, ly, lx + lw, ly + 22, COL_GOLD_BRIGHT);
-        g.drawString(this.font, "§c堕化 " + corr + "/4", lx + 8, ly + 7, 0xFFFF8899, false);
-        String divStr = "§e神性 " + div + "/4";
+        int totalFates = BossFate.values().length;
+        g.drawString(this.font, "§c堕化 " + corr + "/" + totalFates, lx + 8, ly + 7, 0xFFFF8899, false);
+        String divStr = "§e神性 " + div + "/" + totalFates;
         g.drawString(this.font, divStr, lx + lw - this.font.width(divStr) - 8, ly + 7, COL_GOLD_BRIGHT, false);
         ly += 30;
 
@@ -474,11 +475,12 @@ public class TrialJournalScreen extends Screen {
         ry += 13;
         int cardGap = 6;
         int cw = (rw - cardGap) / 2;
-        int ch = 40;
+        int ch = 32;
+        int rowGap = 4;
         for (int i = 0; i < BossFate.values().length; i++) {
             BossFate f = BossFate.values()[i];
             int cx = rx + (i % 2) * (cw + cardGap);
-            int cy = ry + (i / 2) * (ch + 5);
+            int cy = ry + (i / 2) * (ch + rowGap);
             boolean owned = snap.hasDevoured(f.bit);
             boolean purified = snap.hasPurified(f.bit);
             boolean eq = owned && snap.equippedBossBit() == f.bit;
@@ -490,23 +492,24 @@ public class TrialJournalScreen extends Screen {
             g.fill(cx + 1, cy + 1, cx + cw - 1, cy + ch - 1, bgCol);
 
             String tag = eq ? "§e[已装备] " : (owned ? "§c[已吞噬] " : (purified ? "§a[已净化] " : "§8[未抉择] "));
-            g.drawString(this.font, tag + f.skillName, cx + 6, cy + 5, owned ? 0xFFF2EDE0 : COL_TEXT_MUTED, false);
-            g.drawString(this.font, this.font.plainSubstrByWidth(f.bossName + " · " + f.visualDesc, cw - 12),
-                    cx + 6, cy + 17, owned ? COL_TEXT_SUB : COL_TEXT_MUTED, false);
-            g.drawString(this.font, this.font.plainSubstrByWidth(f.skillDesc, cw - 12),
-                    cx + 6, cy + 28, owned ? 0xFFD9C07A : 0xFF555B6E, false);
+            g.drawString(this.font, tag + f.skillName, cx + 5, cy + 3, owned ? 0xFFF2EDE0 : COL_TEXT_MUTED, false);
+            g.drawString(this.font, this.font.plainSubstrByWidth(f.bossName + " · " + f.visualDesc, cw - 10),
+                    cx + 5, cy + 13, owned ? COL_TEXT_SUB : COL_TEXT_MUTED, false);
+            g.drawString(this.font, this.font.plainSubstrByWidth(f.skillDesc, cw - 10),
+                    cx + 5, cy + 22, owned ? 0xFFD9C07A : 0xFF555B6E, false);
             if (owned) {
                 fateClickBoxes.add(new FateClickBox(cx, cy, cw, ch, FateActionPacket.ACTION_EQUIP_SKILL, f.bit));
             }
         }
-        ry += (ch + 5) * 2 + 8;
+        int fateRows = (BossFate.values().length + 1) / 2;
+        ry += (ch + rowGap) * fateRows + 4;
 
         // 新神圣佑天赋树
         g.drawString(this.font, "§e▍ 新神 · 圣佑天赋树（可用神格点：" + availPts + "）", rx, ry, COL_GOLD_BRIGHT, true);
-        ry += 13;
+        ry += 12;
         int nGap = 6;
         int nw = (rw - nGap * 2) / 3;
-        int nh = 62;
+        int nh = 54;
         for (int n = 0; n < 3; n++) {
             int nx = rx + n * (nw + nGap);
             boolean unlocked = snap.hasDivinityNode(n);
@@ -516,20 +519,20 @@ public class TrialJournalScreen extends Screen {
             g.fill(nx, ry, nx + nw, ry + nh, unlocked ? accent : (canBuy ? COL_GOLD_DIM : 0xFF2B324B));
             g.fill(nx + 1, ry + 1, nx + nw - 1, ry + nh - 1, unlocked ? 0xFF1A282B : (hov ? 0xFF262D42 : 0xFF151924));
 
-            g.drawString(this.font, BossFate.divinityNodeName(n), nx + 5, ry + 5, unlocked ? accent : COL_TEXT_MAIN, false);
-            int dy = ry + 18;
+            g.drawString(this.font, BossFate.divinityNodeName(n), nx + 5, ry + 4, unlocked ? accent : COL_TEXT_MAIN, false);
+            int dy = ry + 15;
             for (FormattedCharSequence seq : this.font.split(Component.literal(BossFate.divinityNodeDesc(n)), nw - 10)) {
-                if (dy + 9 > ry + nh - 14) break;
+                if (dy + 9 > ry + nh - 12) break;
                 g.drawString(this.font, seq, nx + 5, dy, COL_TEXT_SUB, false);
                 dy += 9;
             }
             String st = unlocked ? "§a✔ 已点亮" : (canBuy ? "§e点击点亮 (-1)" : "§8需神格点");
-            g.drawCenteredString(this.font, st, nx + nw / 2, ry + nh - 12, 0xFFFFFFFF);
+            g.drawCenteredString(this.font, st, nx + nw / 2, ry + nh - 11, 0xFFFFFFFF);
             if (canBuy) {
                 fateClickBoxes.add(new FateClickBox(nx, ry, nw, nh, FateActionPacket.ACTION_UNLOCK_DIVINITY, n));
             }
         }
-        ry += nh + 10;
+        ry += nh + 6;
 
         // 联机混队互动提示条
         g.fill(rx, ry, rx + rw, ry + 26, 0xCC1E222F);
