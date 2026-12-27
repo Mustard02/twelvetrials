@@ -1,6 +1,7 @@
 package com.twelvetrials.bosses.entity;
 
 import com.twelvetrials.bosses.event.TownDialogueManager;
+import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
@@ -66,7 +68,7 @@ import java.util.List;
  *   - 波次 1（压制先锋）：2 掠夺者（双侧弩手）+ 2 卫道士（分兵压制玩家与守望者）+ 1 女巫（减益/治疗）。
  *   - 波次 2（立体围攻）：1 唤魔者（尖牙/恼鬼）+ 1 劫掠兽（撞击破阵）+ 2 掠夺者 + 1 卫道士。
  *   - 波次 3（王旗总攻）：1 灾厄之王（200 HP 指挥官）+ 2 掠夺者 + 2 卫道士 + 1 唤魔者 + 1 女巫。
- *   - 防软锁：守望者倒下即判试炼失败并清理本场袭击怪，可重新召唤守望者再次发起。
+ *   - 防软锁：守望者血条耗尽即判试炼失败，自动清除本场所有召唤敌对生物并满血留在原处，随时可再次右键重启试炼。
  *   - 胜利交付：守望者存活且三波全部清空后，右键从她手中领取「希波吕忒的战神腰带」。
  */
 public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
@@ -232,11 +234,72 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        // 避免玩家误伤友方守望者 NPC（创造模式仍可清除）
+        // 允许 /kill 与虚空等无视无敌的伤害正常清除实体
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return super.hurt(source, amount);
+        }
+        // 避免玩家误伤友方守望者 NPC（创造模式仍可测试/清除）
         if (source.getEntity() instanceof Player && !source.isCreativePlayer()) {
             return false;
         }
+        if (this.isInvulnerableTo(source)) {
+            return false;
+        }
+        // 拦截致命伤害：绝不死亡消失！清场召唤敌怪并留在原处等待下一次交互
+        if (!this.level().isClientSide() && this.getHealth() - amount <= 1.0F) {
+            handleTrialFailureReset();
+            return false;
+        }
         return super.hurt(source, amount);
+    }
+
+    private void handleTrialFailureReset() {
+        boolean wasActive = (getTrialState() == STATE_ACTIVE);
+
+        // 1. 满血复位并清除异常状态与仇恨，原地驻守不消失
+        this.setHealth(this.getMaxHealth());
+        this.clearFire();
+        this.removeAllEffects();
+        this.setTarget(null);
+        this.setLastHurtByMob(null);
+        this.setPersistenceRequired();
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        this.hurtMarked = true;
+
+        // 2. 彻底清除本场召唤的灾厄之王、袭击小怪与恼鬼（附带消散烟雾粒子）
+        cleanupRaidersOnFail();
+
+        // 3. 重置试炼状态（已胜利/已领奖状态下保持原状态以免丢奖）
+        this.currentWave = 0;
+        this.interWaveTimer = 0;
+        this.defendCooldown = 0;
+        this.pulseCooldown = 0;
+        if (wasActive || getTrialState() == STATE_IDLE) {
+            this.setTrialState(STATE_IDLE);
+        }
+        this.protectBar.setProgress(1.0F);
+        this.protectBar.setVisible(false);
+
+        // 4. 演出反馈：留在原地并清晰告知玩家可再次右键重开试炼
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.TOTEM_USE, SoundSource.NEUTRAL, 1.0F, 0.85F);
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                    this.getX(), this.getY() + 1.4, this.getZ(),
+                    24, 0.55, 0.65, 0.55, 0.12);
+            sl.sendParticles(ParticleTypes.END_ROD,
+                    this.getX(), this.getY() + 1.6, this.getZ(),
+                    16, 0.5, 0.5, 0.5, 0.05);
+        }
+
+        String bubbleLine = "「试炼失败……我已驱散余孽。整顿后再次右键我重启试炼！」";
+        ModNetwork.sendSpeechBubble(this, bubbleLine, 0xFF7755, 100);
+        if (wasActive) {
+            broadcastNearby(Component.literal("【试炼失败】圣裔守望者血量耗尽，已驱散本场所有敌对袭击怪！她仍在原处静候，整顿后再次右键即可重启试炼。")
+                    .withStyle(ChatFormatting.RED));
+        }
+        this.protectBar.removeAllPlayers();
     }
 
     @Override
@@ -660,10 +723,27 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
     }
 
     private void cleanupRaidersOnFail() {
-        for (Mob m : getTrackedAliveRaiders()) {
+        String myUuid = this.getUUID().toString();
+        AABB anchorArea = new AABB(hasAnchor ? anchorPos : this.blockPosition()).inflate(64.0D, 32.0D, 64.0D);
+        AABB selfArea = this.getBoundingBox().inflate(64.0D, 32.0D, 64.0D);
+        AABB searchArea = anchorArea.minmax(selfArea);
+
+        List<Mob> toRemove = this.level().getEntitiesOfClass(Mob.class, searchArea, m -> {
+            if (m == this || !m.isAlive()) return false;
+            if (m instanceof IllagerKingEntity || m instanceof Vex) return true;
+            String ownerTag = m.getPersistentData().getString(IllagerKingEntity.TAG_TRIAL_OWNER);
+            return myUuid.equals(ownerTag) || !ownerTag.isEmpty();
+        });
+
+        ServerLevel sl = this.level() instanceof ServerLevel serverLevel ? serverLevel : null;
+        for (Mob m : toRemove) {
+            if (sl != null) {
+                sl.sendParticles(ParticleTypes.POOF,
+                        m.getX(), m.getY() + 1.0D, m.getZ(),
+                        10, 0.35D, 0.5D, 0.35D, 0.04D);
+            }
             m.discard();
         }
-        discardNearbyVexes();
     }
 
     private void updateNearbyBarPlayers() {
@@ -689,7 +769,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void die(DamageSource source) {
         if (!this.level().isClientSide() && getTrialState() == STATE_ACTIVE) {
-            broadcastNearby(Component.literal("【试炼失败】圣裔守望者已倒下……袭击怪已散去，重新召唤守望者即可再次发起。")
+            broadcastNearby(Component.literal("【试炼终止】圣裔守望者已离场，本场袭击怪已清除。")
                     .withStyle(ChatFormatting.RED));
             cleanupRaidersOnFail();
         }

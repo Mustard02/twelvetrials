@@ -1,11 +1,16 @@
 package com.twelvetrials.bosses.entity;
 
+import com.mojang.math.Axis;
+import com.mojang.math.Transformation;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -21,25 +26,26 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.entity.projectile.WitherSkull;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -49,7 +55,9 @@ import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 幽冥骨皇 (Nether Sovereign) v0.3.0
@@ -76,6 +84,8 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     public static final int STATE_STAGGER = 9;
     public static final int STATE_ULTIMATE_SKULL = 10;
     public static final int STATE_SUMMON_WRAITHS = 11;
+    public static final int STATE_REFLECT_ORB = 12;
+    public static final int STATE_SOUL_SIPHON = 13;
 
     public static final String TAG_NETHER_WRAITH = "twelvetrials_nether_wraith";
     public static final float SHIELD_MAX_PROJECTILE_HP = 1000.0F;
@@ -124,15 +134,36 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     private int blinkCooldown = 140;
     private int barrageCooldown = 120;
     private int wraithCooldown = 120;
+    private int reflectOrbCooldown = 75;
+    private int siphonCooldown = 140;
     private int staggerDuration = 24;
     private int lastPickedSkill = STATE_IDLE;
     private int kiteCounter = 0;
     private boolean actionFired = false;
     private boolean secondaryFired = false;
     private boolean ultimateUsed = false;
+    private boolean bypassDefensesForRebound = false;
     private Vec3 ultimateTargetPos = Vec3.ZERO;
     private Vec3 lockedLaserDir = new Vec3(0, 0, -1);
     private Vec3 dashDir = new Vec3(0, 0, -1);
+    private final List<SoulReflectOrb> activeReflectOrbs = new ArrayList<>();
+
+    private static final class SoulReflectOrb {
+        Vec3 pos;
+        Vec3 vel;
+        int life;
+        int age = 0;
+        boolean reflected = false;
+        UUID displayUuid;
+        UUID reflectorUuid;
+
+        SoulReflectOrb(Vec3 pos, Vec3 vel, int life, UUID displayUuid) {
+            this.pos = pos;
+            this.vel = vel;
+            this.life = life;
+            this.displayUuid = displayUuid;
+        }
+    }
 
     public NetherSovereignEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -248,12 +279,12 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     }
 
     private static boolean isSummonedWraith(LivingEntity entity) {
-        return entity instanceof Vex vex && vex.getPersistentData().getBoolean(TAG_NETHER_WRAITH);
+        return entity instanceof NetherWraithEntity;
     }
 
     private int countActiveWraiths() {
-        return this.level().getEntitiesOfClass(Vex.class, this.getBoundingBox().inflate(48.0D),
-                v -> v.isAlive() && v.getPersistentData().getBoolean(TAG_NETHER_WRAITH)).size();
+        return this.level().getEntitiesOfClass(NetherWraithEntity.class, this.getBoundingBox().inflate(48.0D),
+                LivingEntity::isAlive).size();
     }
 
     private boolean isPlayerBlockingFacingBoss(Player player) {
@@ -345,6 +376,8 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         if (this.blinkCooldown > 0) this.blinkCooldown--;
         if (this.barrageCooldown > 0) this.barrageCooldown--;
         if (this.wraithCooldown > 0) this.wraithCooldown--;
+        if (this.reflectOrbCooldown > 0) this.reflectOrbCooldown--;
+        if (this.siphonCooldown > 0) this.siphonCooldown--;
 
         int parry = this.getParryFlashTicks();
         if (parry > 0) this.entityData.set(DATA_PARRY_FLASH, parry - 1);
@@ -354,6 +387,9 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         }
 
         LivingEntity target = this.getTarget();
+        if (!this.activeReflectOrbs.isEmpty()) {
+            tickReflectOrbs(target);
+        }
         if (target != null && target.isAlive() && this.distanceTo(target) > 10.0D) {
             this.kiteCounter++;
         } else {
@@ -469,10 +505,10 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             return;
         }
 
-        // 2. Anti-kite Blink Ambush when heavily kited
-        if (this.blinkCooldown <= 0 && (dist > 16.0D || (this.kiteCounter >= 65 && dist > 10.0D))) {
+        // 2. Anti-kite Blink Ambush when extremely far
+        if (this.blinkCooldown <= 0 && dist > 17.5D) {
             performBlinkAmbush(target);
-            this.blinkCooldown = p2 ? 150 : 220;
+            this.blinkCooldown = p2 ? 160 : 230;
             this.kiteCounter = 0;
             startAction(STATE_SWORD_CLEAVE, "sword_cleave");
             return;
@@ -481,6 +517,14 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         // 3. Weighted candidate-pool selection for general combat skills (prevents rigid if-return starvation)
         List<Integer> candidates = new ArrayList<>();
 
+        // 反风筝「幽魂虹吸」：目标连续 6s (120t) 保持 >10 格且 Boss 血量 <92%，可被近战直接打断陷入 1.5s 硬直
+        if (this.siphonCooldown <= 0 && this.kiteCounter >= 120 && this.getHealth() < this.getMaxHealth() * 0.92F) {
+            addWeighted(candidates, STATE_SOUL_SIPHON, 6);
+        }
+        // 高交互「可反弹巨型冥火弹」：玩家近战挥砍或举盾可反弹回骨皇造成 28 破防伤害 + 2.2s 硬直
+        if (this.reflectOrbCooldown <= 0 && dist >= 5.0D && dist <= 26.0D) {
+            addWeighted(candidates, STATE_REFLECT_ORB, p2 ? 5 : 4);
+        }
         if (this.wraithCooldown <= 0 && countActiveWraiths() < 4) {
             addWeighted(candidates, STATE_SUMMON_WRAITHS, p2 ? 4 : 3);
         }
@@ -507,6 +551,15 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         this.lastPickedSkill = chosen;
 
         switch (chosen) {
+            case STATE_SOUL_SIPHON -> {
+                this.siphonCooldown = p2 ? 240 : 300;
+                this.kiteCounter = 0;
+                startAction(STATE_SOUL_SIPHON, "ranged_shield");
+            }
+            case STATE_REFLECT_ORB -> {
+                this.reflectOrbCooldown = p2 ? 150 : 200;
+                startAction(STATE_REFLECT_ORB, "fire_skull_cast");
+            }
             case STATE_SUMMON_WRAITHS -> {
                 this.wraithCooldown = p2 ? 240 : 320;
                 startAction(STATE_SUMMON_WRAITHS, "ranged_shield");
@@ -749,6 +802,60 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
                 }
                 if (this.attackTimer >= 27) finishAction(cdScale);
             }
+            case STATE_REFLECT_ORB -> {
+                Vec3 orbOrigin = getStaffOrbPos();
+                if (this.attackTimer == 1) {
+                    this.playSound(SoundEvents.EVOKER_PREPARE_ATTACK, 1.7F, 0.72F);
+                    sendBossBubble("凝魂为珠——接下这记冥火重弹！", 70);
+                    broadcastNearby(Component.literal("✦ 冥火弹袭来！近战挥砍或举盾可将其反弹回骨皇！")
+                            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
+                }
+                if (this.attackTimer < 18 && this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orbOrigin.x, orbOrigin.y, orbOrigin.z, 6, 0.35, 0.35, 0.35, 0.04);
+                    sl.sendParticles(ParticleTypes.END_ROD, orbOrigin.x, orbOrigin.y, orbOrigin.z, 3, 0.25, 0.25, 0.25, 0.02);
+                }
+                if (this.attackTimer == 18 && !this.actionFired && target != null) {
+                    this.actionFired = true;
+                    launchReflectSoulOrb(target);
+                }
+                if (this.attackTimer >= 28) finishAction(cdScale + 4);
+            }
+            case STATE_SOUL_SIPHON -> {
+                if (this.attackTimer == 1) {
+                    this.playSound(SoundEvents.SCULK_CATALYST_BLOOM, 1.8F, 0.72F);
+                    sendBossBubble("畏缩在远处的凡人啊……便看着幽冥之力缝合吾之圣骸吧！", 80);
+                    broadcastNearby(Component.literal("⚠ 幽冥骨皇正在「幽魂虹吸」回血！立刻近战命中打断！")
+                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD), true);
+                }
+                if (this.attackTimer % 10 == 0 && this.isAlive()) {
+                    this.heal(this.isPhaseTwo() ? 9.0F : 7.0F);
+                    this.playSound(SoundEvents.SCULK_CATALYST_BLOOM, 1.1F, 1.15F);
+                }
+                if (this.attackTimer % 3 == 0 && this.level() instanceof ServerLevel sl) {
+                    Vec3 chest = this.position().add(0.0D, 2.3D, 0.0D);
+                    List<NetherWraithEntity> wraiths = sl.getEntitiesOfClass(NetherWraithEntity.class,
+                            this.getBoundingBox().inflate(32.0D), LivingEntity::isAlive);
+                    for (NetherWraithEntity w : wraiths) {
+                        Vec3 from = w.position().add(0.0D, 0.6D, 0.0D);
+                        for (int s = 1; s <= 6; s++) {
+                            Vec3 p = from.lerp(chest, s / 6.0D);
+                            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.x, p.y, p.z, 1, 0.04, 0.04, 0.04, 0.01);
+                        }
+                    }
+                    for (int i = 0; i < 6; i++) {
+                        double a = (Math.PI * 2.0D * i) / 6.0D + this.attackTimer * 0.14D;
+                        double r = 3.2D - ((this.attackTimer % 18) / 18.0D) * 2.4D;
+                        double y = 0.25D + ((this.attackTimer % 18) / 18.0D) * 2.1D;
+                        sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                                this.getX() + Math.cos(a) * r, this.getY() + y, this.getZ() + Math.sin(a) * r,
+                                1, 0.04, 0.04, 0.04, 0.01);
+                    }
+                    sl.sendParticles(ParticleTypes.SOUL, chest.x, chest.y, chest.z, 3, 0.45, 0.45, 0.45, 0.03);
+                }
+                if (this.attackTimer >= 80 || this.getHealth() >= this.getMaxHealth()) {
+                    finishAction(cdScale + 4);
+                }
+            }
             default -> finishAction(20);
         }
     }
@@ -773,42 +880,23 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         spawnGroundRing(sl, this.position(), 3.6D, ParticleTypes.SOUL_FIRE_FLAME, 32);
 
         for (int i = 0; i < toSpawn; i++) {
-            Vex vex = EntityType.VEX.create(this.level());
-            if (vex == null) continue;
+            NetherWraithEntity wraith = ModEntities.NETHER_WRAITH.get().create(this.level());
+            if (wraith == null) continue;
             double angle = (Math.PI * 2.0D / toSpawn) * i + this.random.nextDouble() * 0.6D;
             double sx = this.getX() + Math.cos(angle) * 2.6D;
             double sy = this.getY() + 1.8D + this.random.nextDouble() * 0.6D;
             double sz = this.getZ() + Math.sin(angle) * 2.6D;
 
-            vex.moveTo(sx, sy, sz, this.getYRot(), 0.0F);
-            vex.setOwner(this);
-            vex.setBoundOrigin(this.blockPosition());
-            vex.setLimitedLife(20 * 28);
-            vex.getPersistentData().putBoolean(TAG_NETHER_WRAITH, true);
-
-            vex.setCustomName(Component.literal("冥火死灵")
-                    .withStyle(this.isPhaseTwo() ? ChatFormatting.DARK_PURPLE : ChatFormatting.AQUA));
-            vex.setCustomNameVisible(true);
-
-            AttributeInstance maxHp = vex.getAttribute(Attributes.MAX_HEALTH);
-            if (maxHp != null) {
-                maxHp.setBaseValue(14.0D);
-            }
-            vex.setHealth(14.0F);
-
-            AttributeInstance atk = vex.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (atk != null) {
-                atk.setBaseValue(5.0D);
-            }
-
-            vex.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-            vex.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            wraith.moveTo(sx, sy, sz, this.getYRot(), 0.0F);
+            wraith.setOwner(this);
+            wraith.setLimitedLife(20 * 28);
+            wraith.getPersistentData().putBoolean(TAG_NETHER_WRAITH, true);
 
             if (target != null && target.isAlive()) {
-                vex.setTarget(target);
+                wraith.setTarget(target);
             }
 
-            this.level().addFreshEntity(vex);
+            this.level().addFreshEntity(wraith);
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, sx, sy + 0.3D, sz, 22, 0.35, 0.35, 0.35, 0.08);
             sl.sendParticles(ParticleTypes.SOUL, sx, sy + 0.3D, sz, 10, 0.25, 0.25, 0.25, 0.04);
         }
@@ -819,16 +907,234 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     private void clearSummonedWraiths() {
         if (this.level().isClientSide) return;
         ServerLevel sl = (this.level() instanceof ServerLevel s) ? s : null;
-        for (Vex vex : this.level().getEntitiesOfClass(Vex.class, this.getBoundingBox().inflate(64.0D),
-                v -> v.getPersistentData().getBoolean(TAG_NETHER_WRAITH))) {
+        for (NetherWraithEntity wraith : this.level().getEntitiesOfClass(NetherWraithEntity.class, this.getBoundingBox().inflate(64.0D),
+                w -> w.getOwnerUuid() == null || this.getUUID().equals(w.getOwnerUuid()))) {
             if (sl != null) {
-                sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, vex.getX(), vex.getY() + 0.4D, vex.getZ(),
+                sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, wraith.getX(), wraith.getY() + 0.4D, wraith.getZ(),
                         12, 0.25, 0.25, 0.25, 0.04);
-                sl.sendParticles(ParticleTypes.SOUL, vex.getX(), vex.getY() + 0.4D, vex.getZ(),
+                sl.sendParticles(ParticleTypes.SOUL, wraith.getX(), wraith.getY() + 0.4D, wraith.getZ(),
                         6, 0.2, 0.2, 0.2, 0.03);
             }
-            vex.discard();
+            wraith.discard();
         }
+    }
+
+    private void launchReflectSoulOrb(LivingEntity target) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        Vec3 origin = getStaffOrbPos();
+        Vec3 aim = target.getEyePosition().subtract(origin);
+        Vec3 dir = aim.lengthSqr() > 1e-4 ? aim.normalize() : getForwardVec();
+
+        UUID displayUuid = null;
+        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(sl);
+        if (display != null) {
+            display.setPos(origin.x, origin.y, origin.z);
+            display.setNoGravity(true);
+            display.setInvulnerable(true);
+            display.noPhysics = true;
+            applyOrbDisplayNbt(display, Blocks.SOUL_LANTERN.defaultBlockState(), 1.15F, 0.0F, 1);
+            sl.addFreshEntity(display);
+            displayUuid = display.getUUID();
+        }
+
+        this.activeReflectOrbs.add(new SoulReflectOrb(origin, dir.scale(0.42D), 140, displayUuid));
+        this.playSound(SoundEvents.WITHER_SHOOT, 1.7F, 0.65F);
+        this.playSound(SoundEvents.BLAZE_SHOOT, 1.5F, 0.7F);
+        sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, origin.x, origin.y, origin.z, 26, 0.45, 0.45, 0.45, 0.12);
+    }
+
+    private static void applyOrbDisplayNbt(Display.BlockDisplay display, BlockState state,
+                                           float scale, float spinDeg, int interpTicks) {
+        CompoundTag tag = display.saveWithoutId(new CompoundTag());
+        tag.put(Display.BlockDisplay.TAG_BLOCK_STATE, NbtUtils.writeBlockState(state));
+        Quaternionf rot = Axis.YP.rotationDegrees(spinDeg).mul(Axis.XP.rotationDegrees(spinDeg * 0.5F));
+        Transformation trans = new Transformation(
+                new Vector3f(-scale * 0.5F, -scale * 0.5F, -scale * 0.5F),
+                rot,
+                new Vector3f(scale, scale, scale),
+                new Quaternionf());
+        Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, trans)
+                .result()
+                .ifPresent(encoded -> tag.put(Display.TAG_TRANSFORMATION, encoded));
+        tag.putInt(Display.TAG_INTERPOLATION_DURATION, interpTicks);
+        tag.putInt(Display.TAG_START_INTERPOLATION, 0);
+        tag.putFloat(Display.TAG_VIEW_RANGE, 1.5F);
+        CompoundTag bright = new CompoundTag();
+        bright.putInt("block", 15);
+        bright.putInt("sky", 15);
+        tag.put(Display.TAG_BRIGHTNESS, bright);
+        display.load(tag);
+    }
+
+    private void tickReflectOrbs(LivingEntity target) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        Iterator<SoulReflectOrb> it = this.activeReflectOrbs.iterator();
+        while (it.hasNext()) {
+            SoulReflectOrb orb = it.next();
+            orb.life--;
+            orb.age++;
+
+            if (!orb.reflected) {
+                if (target != null && target.isAlive()) {
+                    Vec3 desired = target.position().add(0.0D, target.getBbHeight() * 0.6D, 0.0D).subtract(orb.pos);
+                    if (desired.lengthSqr() > 1e-4) {
+                        orb.vel = orb.vel.scale(0.94D).add(desired.normalize().scale(0.028D));
+                        double spd = orb.vel.length();
+                        if (spd > 0.44D) orb.vel = orb.vel.normalize().scale(0.44D);
+                    }
+                }
+            } else {
+                Vec3 bossCenter = this.position().add(0.0D, 2.2D, 0.0D);
+                Vec3 toBoss = bossCenter.subtract(orb.pos);
+                if (toBoss.lengthSqr() > 1e-4) {
+                    orb.vel = toBoss.normalize().scale(1.18D);
+                }
+            }
+
+            orb.pos = orb.pos.add(orb.vel);
+
+            // 更新 3D 展示体位置与旋转
+            if (orb.displayUuid != null) {
+                Entity dispEnt = sl.getEntity(orb.displayUuid);
+                if (dispEnt instanceof Display.BlockDisplay disp && disp.isAlive()) {
+                    disp.setPos(orb.pos.x, orb.pos.y, orb.pos.z);
+                    if (orb.age % 3 == 0) {
+                        applyOrbDisplayNbt(disp,
+                                orb.reflected ? Blocks.SEA_LANTERN.defaultBlockState() : Blocks.SOUL_LANTERN.defaultBlockState(),
+                                orb.reflected ? 1.35F : 1.15F,
+                                (orb.age * 18.0F) % 360.0F, 3);
+                    }
+                }
+            }
+
+            sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orb.pos.x, orb.pos.y, orb.pos.z, orb.reflected ? 8 : 5, 0.35, 0.35, 0.35, 0.04);
+            sl.sendParticles(orb.reflected ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.END_ROD,
+                    orb.pos.x, orb.pos.y, orb.pos.z, orb.reflected ? 6 : 2, 0.3, 0.3, 0.3, 0.04);
+
+            // 未反弹状态：检测玩家近战挥砍 (3.6 格) 或正面举盾 (2.6 格) 反弹
+            if (!orb.reflected) {
+                boolean rebounded = false;
+                for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(orb.pos, orb.pos).inflate(3.6D),
+                        pl -> pl.isAlive() && !pl.isSpectator())) {
+                    Vec3 toOrb = orb.pos.subtract(p.getEyePosition());
+                    double distSq = toOrb.lengthSqr();
+                    if (distSq < 1e-4) continue;
+                    double dot = p.getViewVector(1.0F).normalize().dot(toOrb.normalize());
+
+                    if (p.swinging && distSq <= 3.6D * 3.6D && dot > 0.32D) {
+                        reboundSoulOrb(sl, orb, p, false);
+                        rebounded = true;
+                        break;
+                    }
+                    if (p.isBlocking() && distSq <= 2.6D * 2.6D && dot > 0.18D) {
+                        p.getUseItem().hurtAndBreak(4, p, pl -> pl.broadcastBreakEvent(pl.getUsedItemHand()));
+                        reboundSoulOrb(sl, orb, p, true);
+                        rebounded = true;
+                        break;
+                    }
+                }
+                if (rebounded) {
+                    continue;
+                }
+
+                // 命中玩家或其他敌对目标
+                List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(orb.pos, orb.pos).inflate(1.55D),
+                        e -> e != this && e.isAlive() && !(e instanceof NetherSovereignEntity) && !isSummonedWraith(e)
+                                && !(e instanceof Player p && (p.isCreative() || p.isSpectator())));
+                if (!victims.isEmpty()) {
+                    for (LivingEntity v : victims) {
+                        v.hurt(this.damageSources().indirectMagic(this, this), this.isPhaseTwo() ? 16.0F : 13.0F);
+                        v.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 1));
+                        v.setSecondsOnFire(4);
+                    }
+                    sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.1F, 1.1F);
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orb.pos.x, orb.pos.y, orb.pos.z, 28, 0.8, 0.8, 0.8, 0.15);
+                    discardOrbDisplay(sl, orb);
+                    it.remove();
+                    continue;
+                }
+
+                BlockPos bp = BlockPos.containing(orb.pos);
+                if (orb.life <= 0 || sl.getBlockState(bp).blocksMotion()) {
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, orb.pos.x, orb.pos.y, orb.pos.z, 18, 0.6, 0.6, 0.6, 0.1);
+                    discardOrbDisplay(sl, orb);
+                    it.remove();
+                }
+            } else {
+                // 已反弹状态：高速回击幽冥骨皇
+                Vec3 bossCenter = this.position().add(0.0D, 2.2D, 0.0D);
+                if (orb.pos.distanceToSqr(bossCenter) <= 2.8D * 2.8D) {
+                    Entity reflector = orb.reflectorUuid != null ? sl.getEntity(orb.reflectorUuid) : null;
+                    DamageSource reboundSrc = reflector instanceof LivingEntity le
+                            ? this.damageSources().indirectMagic(le, le)
+                            : this.damageSources().magic();
+                    this.bypassDefensesForRebound = true;
+                    try {
+                        this.hurt(reboundSrc, 28.0F);
+                    } finally {
+                        this.bypassDefensesForRebound = false;
+                    }
+                    this.setDeltaMovement(Vec3.ZERO);
+                    this.staggerDuration = 44; // 2.2s stagger (+25% dmg taken)
+                    startAction(STATE_STAGGER, null);
+
+                    this.playSound(SoundEvents.BELL_BLOCK, 2.0F, 0.72F);
+                    this.playSound(SoundEvents.GENERIC_EXPLODE, 1.5F, 0.85F);
+                    this.playSound(SoundEvents.WITHER_HURT, 1.6F, 0.8F);
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, bossCenter.x, bossCenter.y, bossCenter.z, 48, 1.4, 1.2, 1.4, 0.22);
+                    sl.sendParticles(ParticleTypes.END_ROD, bossCenter.x, bossCenter.y, bossCenter.z, 32, 1.2, 1.1, 1.2, 0.18);
+                    spawnGroundRing(sl, this.position(), 4.5D, ParticleTypes.ELECTRIC_SPARK, 36);
+
+                    broadcastNearby(Component.literal("✦ 冥火弹反噬命中！造成 28 破防伤害并使幽冥骨皇硬直 2.2 秒（承伤 +25%）！")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+                    sendBossBubble("竟敢以冥火反噬吾身……！", 85);
+
+                    discardOrbDisplay(sl, orb);
+                    it.remove();
+                } else if (orb.life <= 0) {
+                    discardOrbDisplay(sl, orb);
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    private void reboundSoulOrb(ServerLevel sl, SoulReflectOrb orb, Player player, boolean shielded) {
+        orb.reflected = true;
+        orb.life = 80;
+        orb.reflectorUuid = player.getUUID();
+        Vec3 toBoss = this.position().add(0.0D, 2.2D, 0.0D).subtract(orb.pos);
+        orb.vel = (toBoss.lengthSqr() > 1e-4 ? toBoss.normalize() : player.getLookAngle()).scale(1.18D);
+
+        sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                shielded ? SoundEvents.SHIELD_BLOCK : SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 1.6F, 1.35F);
+        sl.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5F, 1.45F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, orb.pos.x, orb.pos.y, orb.pos.z, 26, 0.6, 0.6, 0.6, 0.18);
+        sl.sendParticles(ParticleTypes.END_ROD, orb.pos.x, orb.pos.y, orb.pos.z, 16, 0.5, 0.5, 0.5, 0.12);
+        broadcastNearby(Component.literal("✦ 完美反弹冥火弹！直击幽冥骨皇！")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+    }
+
+    private static void discardOrbDisplay(ServerLevel sl, SoulReflectOrb orb) {
+        if (orb.displayUuid != null) {
+            Entity e = sl.getEntity(orb.displayUuid);
+            if (e != null) {
+                e.discard();
+            }
+            orb.displayUuid = null;
+        }
+    }
+
+    private void clearReflectOrbs() {
+        if (this.level() instanceof ServerLevel sl) {
+            for (SoulReflectOrb orb : this.activeReflectOrbs) {
+                discardOrbDisplay(sl, orb);
+            }
+        }
+        this.activeReflectOrbs.clear();
     }
 
     private void performBlinkAmbush(LivingEntity target) {
@@ -1011,7 +1317,7 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         // Invincible during the 3s (60-tick) ultimate chant!
-        if (this.getAttackState() == STATE_ULTIMATE_SKULL && this.attackTimer <= 60) {
+        if (!this.bypassDefensesForRebound && this.getAttackState() == STATE_ULTIMATE_SKULL && this.attackTimer <= 60) {
             if (!this.level().isClientSide && this.level() instanceof ServerLevel sl) {
                 sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.2F, 1.6F);
                 sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 2.2D, this.getZ(), 8, 1.0, 1.0, 1.0, 0.12);
@@ -1019,14 +1325,14 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
             return false;
         }
         // Stagger vulnerability window (+25% damage taken)
-        if (this.getAttackState() == STATE_STAGGER) {
+        if (!this.bypassDefensesForRebound && this.getAttackState() == STATE_STAGGER) {
             amount *= 1.25F;
         }
         boolean isProjectile = source.is(DamageTypeTags.IS_PROJECTILE);
-        boolean isMelee = source.getDirectEntity() instanceof LivingEntity && !isProjectile;
+        boolean isMelee = !source.isIndirect() && source.getDirectEntity() instanceof LivingEntity && !isProjectile;
 
         // 1. Persistent Chanted Projectile Barrier
-        if (this.isShieldActive() && isProjectile) {
+        if (!this.bypassDefensesForRebound && this.isShieldActive() && isProjectile) {
             this.shieldProjectileHp -= amount;
             if (!this.level().isClientSide && this.level() instanceof ServerLevel sl) {
                 if (this.shieldProjectileHp <= 0.0F) {
@@ -1042,8 +1348,11 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
         }
 
         // 2. 30% Greatsword Melee Parry (blocked hits also reduce damage by 70% & flash gold-cyan shield!)
-        if (isMelee && this.meleeParryIcd <= 0 && this.getAttackState() != STATE_STAGGER
-                && this.getAttackState() != STATE_SHIELD_CHANT && this.random.nextFloat() < 0.30F) {
+        if (!this.bypassDefensesForRebound && isMelee && this.meleeParryIcd <= 0
+                && this.getAttackState() != STATE_STAGGER
+                && this.getAttackState() != STATE_SHIELD_CHANT
+                && this.getAttackState() != STATE_SOUL_SIPHON
+                && this.random.nextFloat() < 0.30F) {
             this.meleeParryIcd = 10; // 0.5s anti-double-trigger ICD
             this.entityData.set(DATA_PARRY_FLASH, 14);
             amount *= 0.30F;
@@ -1059,6 +1368,17 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
 
         float prevHp = this.getHealth();
         boolean damaged = super.hurt(source, amount);
+        // 近战直接命中打断「幽魂虹吸」，触发 1.5s (30t) 破防硬直！
+        if (damaged && isMelee && !this.level().isClientSide && this.getAttackState() == STATE_SOUL_SIPHON) {
+            this.siphonCooldown = this.isPhaseTwo() ? 240 : 300;
+            this.staggerDuration = 30;
+            this.playSound(SoundEvents.SHIELD_BREAK, 1.6F, 0.9F);
+            this.playSound(SoundEvents.BELL_BLOCK, 1.5F, 0.8F);
+            broadcastNearby(Component.literal("✦ 近战打断幽魂虹吸！幽冥骨皇陷入 1.5 秒破防硬直（承伤 +25%）！")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
+            sendBossBubble("呃……！休想打断吾之幽魂虹吸！", 75);
+            startAction(STATE_STAGGER, null);
+        }
         // Track actual melee damage dealt while barrier is up (250 breaks the barrier!)
         if (damaged && isMelee && this.isShieldActive() && !this.level().isClientSide) {
             float actualDealt = Math.max(0.0F, prevHp - this.getHealth());
@@ -1119,7 +1439,16 @@ public class NetherSovereignEntity extends Monster implements GeoEntity {
     @Override
     public void die(DamageSource source) {
         clearSummonedWraiths();
+        clearReflectOrbs();
         super.die(source);
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (!this.level().isClientSide) {
+            clearReflectOrbs();
+        }
+        super.remove(reason);
     }
 
     @Override

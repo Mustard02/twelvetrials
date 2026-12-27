@@ -21,15 +21,20 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+import vivid_materials
 from vivid_materials import get_tile, sample, blend_rgba, scale_rgb
 
-RES = Path(r"d:\antigravity\Work\mod_project\src\main\resources\assets\twelvetrials")
-PREVIEW_PATH = Path(r"C:\Users\liu\.gemini\antigravity\brain\cd00db5d-1303-484e-88da-cc76a9bd36cc\scratch\previews\illager_king_v2_preview.png")
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+vivid_materials.MAT_DIR = REPO_ROOT / "art" / "materials"
 
-MAT_IRON = get_tile("forged_cobalt_iron", (64, 64), sat=1.18, bright=1.08, contrast=1.12)
-MAT_GOLD = get_tile("gold_plate_clean", (64, 64), sat=1.12, bright=1.08, contrast=1.06)
+RES = REPO_ROOT / "mod_project" / "src" / "main" / "resources" / "assets" / "twelvetrials"
+PREVIEW_PATH = REPO_ROOT / "art" / "previews" / "illager_king_v2_preview.png"
+
+MAT_IRON = get_tile("forged_cobalt_iron", (64, 64), sat=1.18, bright=1.14, contrast=1.12)
+MAT_OBSIDIAN = get_tile("obsidian_forged_armor", (64, 64), sat=1.12, bright=1.10, contrast=1.14)
+MAT_GOLD = get_tile("gold_plate_clean", (64, 64), sat=1.14, bright=1.10, contrast=1.08)
 MAT_CRIMSON = get_tile("crimson_velvet", (64, 64), sat=1.16, bright=1.16, contrast=1.08)
-MAT_EMERALD = get_tile("emerald_crystal", (64, 64), sat=1.15, bright=1.12, contrast=1.08)
+MAT_EMERALD = get_tile("emerald_crystal", (64, 64), sat=1.20, bright=1.16, contrast=1.12)
 TEX_W, TEX_H = 512, 512
 UV_W, UV_H = 256, 256  # Standard Bedrock box_uv space; PNG is 2x HD (512x512)!
 UV_SCALE = 2
@@ -37,12 +42,13 @@ rng = random.Random(20261231)
 
 
 def box_faces(u: int, v: int, w: int, h: int, d: int):
+    # True Blockbench / Bedrock box_uv face layout
     return {
         "up": (u + d, v, w, d),
         "down": (u + d + w, v, w, d),
-        "east": (u, v + d, d, h),
+        "west": (u, v + d, d, h),
         "north": (u + d, v + d, w, h),
-        "west": (u + d + w, v + d, d, h),
+        "east": (u + d + w, v + d, d, h),
         "south": (u + 2 * d + w, v + d, w, h),
     }
 
@@ -430,91 +436,143 @@ def paint_tasset_face(px, gpx, u, v, w, h):
 
 
 def paint_halberd_blade_cutout(px, gpx, u, v, w, h, mirror_x=False):
-    """Master-crafted symmetrical bearded crescent Emerald War-Halberd blade!
-    Uses crisp stepped bevels, iron-gold mounting ribs, ornate teardrop cutout, and razor glowing edge.
-    mirror_x=True flips horizontally for the cube's south face so blade always faces outward (-X)!"""
-    # Logical coords: lx=0 is outer razor cutting edge (-X), lx=w-1 attaches to shaft collar (+X).
+    """Master-crafted SOLID continuous razor-sharp Imperial Emerald Crescent Halberd blade!
+    Zero holes, zero boxy stair-steps: gilded obsidian socket root, gold scroll spine,
+    ComfyUI faceted emerald crystal belly, central glowing rune vein, and blazing mint-white edge.
+    Logical coords: dx=0 is outer razor cutting edge (-X), dx=w-1 attaches to shaft socket (+X).
+    mirror_x=True flips horizontally for the cube's south face so both faces align identically in 3D."""
     for dy in range(h):
-        # y in [-1 .. +1], slightly lower-heavy bearded axe silhouette
+        # Slightly lower-heavy regal bearded-halberd silhouette (ny in [-1 .. +1])
         ny = (dy / max(1, h - 1)) * 2.0 - 1.0
+        ay = abs(ny)
+        # Gentle sweeping beard bias: lower horn sweeps slightly longer and fiercer than upper horn
+        ny_shaped = ny * 0.96 if ny > 0 else ny * 1.04
+        ay_s = abs(ny_shaped)
+
         for dx in range(w):
             px_x = (w - 1 - dx) if mirror_x else dx
-            tx = dx / max(1, w - 1)  # 0 (outer sharp edge) .. 1 (socket collar)
-            ay = abs(ny)
+            tx = dx / max(1, w - 1)  # 0 (outer razor edge) .. 1 (socket collar)
 
-            # Iconic bearded battle-axe curved cutting arc (narrow waist near tips, wide sweeping belly!)
-            outer_curve = 0.04 + 0.56 * (ay ** 1.85)
-            # Swept upper & lower horns curve cleanly back inward toward socket!
-            back_cut = (tx > 0.48 and ay > 0.56 + (tx - 0.48) * 0.68)
-            # Narrow forged waist connecting upper/lower blade horns cleanly into socket collar
-            socket_neck = (tx >= 0.72 and ay <= 0.30)
-            # Ornate diamond/teardrop cutout window framed by inner gold rim!
-            win_d = abs(tx - 0.62) / 0.16 + abs(ny) / 0.24
-            in_window = (win_d < 0.78)
-            in_win_rim = (0.78 <= win_d < 1.15)
-
-            # Upper & lower sharp hooked crescent tips
-            tip_trim = (ay > 0.94) or (tx < outer_curve) or back_cut
-            if (tip_trim and not socket_neck) or in_window:
+            # Sweeping razor-sharp outer crescent arc (widest at belly, tapers into needle points!)
+            outer_curve = 0.03 + 0.62 * (ay_s ** 1.95)
+            # Graceful concave inner sweep carving slender upper & lower crescent horns back into socket
+            inner_cut_x = 0.62 + 0.36 * math.exp(-((ay_s / 0.34) ** 2.2))
+            # Allow clean upper/lower crescent tips to hook subtly back inward while staying continuous & sharp
+            if ay_s > 0.96 or tx < outer_curve or tx > inner_cut_x:
                 px[u + px_x, v + dy] = CLEAR
                 continue
 
-            # Paint sculpted multi-layer material (zero noisy stripes!)
             dist_edge = tx - outer_curve
-            if tx >= 0.88:
-                # Forged socket mounting flange: gold rim over dark iron core
-                c = GOLD_HI if (0.08 < ay < 0.28) else (GOLD_DK if ay >= 0.28 else IRON_DK)
-            elif in_win_rim:
-                c = GOLD_HI if (ny < 0.05) else GOLD_SH
-            elif tx >= 0.70 and ay <= 0.28:
-                # Central forged spine rib linking collar seamlessly into crescent blade
-                c = GOLD_SP if ay < 0.08 else (GOLD_MD if ay < 0.18 else IRON_SH)
-            elif dist_edge < 0.10:
-                # Razor glowing emerald-white cutting edge!
+            dist_back = inner_cut_x - tx
+
+            oc = sample(MAT_OBSIDIAN, dx * 2, dy * 2, u, v)
+            gc = sample(MAT_GOLD, dx * 2, dy * 2, u, v)
+            ec = sample(MAT_EMERALD, dx * 2, dy * 2, u, v)
+
+            # Layered high-clarity imperial blade material
+            if tx >= 0.84 and ay_s <= 0.34:
+                # Ornate gilded mounting flange locking solidly into dragon-crest socket
+                if ay_s > 0.24 or tx >= 0.94:
+                    c = blend_rgba(GOLD_HI, gc, 0.55)
+                elif ay_s < 0.08:
+                    c = EM_SP
+                    gpx[u + px_x, v + dy] = EM_SP
+                else:
+                    c = blend_rgba(GOLD_MD, gc, 0.50)
+            elif dist_edge < 0.075 or (ay_s > 0.84 and dist_edge < 0.14):
+                # Blazing mint-white razor cutting edge & needle horn tips!
                 c = EM_SP
                 gpx[u + px_x, v + dy] = EM_SP
-            elif dist_edge < 0.24:
-                # Inner polished bright emerald bevel!
-                c = EM_HI
+            elif dist_edge < 0.19:
+                # Brilliant polished bright emerald cutting bevel
+                c = blend_rgba(EM_HI, ec, 0.32)
                 gpx[u + px_x, v + dy] = EM_HI
-            elif dist_edge < 0.40:
-                # Sparkling ComfyUI faceted emerald crystal blade body!
-                ec = sample(MAT_EMERALD, dx, dy, u, v)
-                c = blend_rgba(mix(EM_HI, EM_MD, 0.38 + 0.22 * max(0.0, ny)), ec, 0.55)
-                gpx[u + px_x, v + dy] = EM_MD
-            elif abs(ny) < 0.08 and 0.20 < tx < 0.74:
-                # Glowing center rune vein connecting collar to blade belly!
-                c = EM_SP
-                gpx[u + px_x, v + dy] = EM_SP
-            elif dist_edge < 0.56:
-                c = mix(EM_MD, EM_DK, 0.55)
+            elif dist_back < 0.085 and tx > 0.42:
+                # Sculpted antique-gold scroll ridge tracing the concave rear blade spine!
+                c = blend_rgba(GOLD_HI if ny < 0.15 else GOLD_MD, gc, 0.55)
+            elif abs(ny) < 0.065 and 0.16 < tx < 0.86:
+                # Central glowing imperial emerald power conduit pulsing from socket gem to edge!
+                c = EM_SP if abs(ny) < 0.032 else EM_HI
+                gpx[u + px_x, v + dy] = c
+            elif dist_edge < 0.38:
+                # Faceted ComfyUI emerald crystal main blade body!
+                base_em = mix(EM_HI, EM_MD, 0.35 + 0.25 * max(0.0, ny))
+                c = blend_rgba(base_em, ec, 0.58)
+                gpx[u + px_x, v + dy] = (EM_MD[0], EM_MD[1], EM_MD[2], 195)
+            elif dist_edge < 0.50:
+                # Deep emerald-to-obsidian crystal fuller transition
+                c = blend_rgba(EM_DK, ec, 0.45)
+                gpx[u + px_x, v + dy] = (EM_DK[0], EM_DK[1], EM_DK[2], 120)
             else:
-                # Dark forged iron blade root near collar
-                c = IRON_HI if ny < -0.1 else IRON_SH
-            px[u + px_x, v + dy] = noise(c, 2)
+                # Glossy forged obsidian-cobalt blade fuller (ultra-high contrast against emerald & gold!)
+                c = scale_rgb(oc, 1.18 if ny < 0 else 0.94)
+                # Subtle gold filigree dot/chevron near center root
+                if abs(abs(ny) - 0.18) < 0.04 and 0.58 < tx < 0.78:
+                    c = blend_rgba(GOLD_HI, gc, 0.50)
+
+            px[u + px_x, v + dy] = c
 
 
 def paint_back_spike_cutout(px, gpx, u, v, w, h, mirror_x=False):
-    """Piercing curved gold-and-emerald rear halberd beak/counter-spike (attaches at tx=0, tip at tx=1)."""
+    """Sleek continuous curved gold-obsidian-emerald armor-piercing rear halberd beak (tx=0 shaft -> tx=1 needle tip)."""
     for dy in range(h):
         ny = (dy / max(1, h - 1)) * 2.0 - 1.0  # -1 top .. +1 bottom
         for dx in range(w):
             px_x = (w - 1 - dx) if mirror_x else dx
-            tx = dx / max(1, w - 1)  # 0 shaft side -> 1 sharp tip
-            # Graceful downward-swept armor-piercing beak!
-            center_y = -0.10 + 0.55 * (tx ** 1.6)
-            half_thick = (1.0 - tx) * 0.58 + 0.08
-            if abs(ny - center_y) > half_thick:
+            tx = dx / max(1, w - 1)
+            # Graceful fierce downward-hooked war-beak curve
+            center_y = -0.18 + 0.78 * (tx ** 1.75)
+            half_thick = 0.52 * ((1.0 - tx) ** 0.85) + 0.04
+            dist = abs(ny - center_y)
+            if dist > half_thick or tx > 0.97:
                 px[u + px_x, v + dy] = CLEAR
                 continue
-            if tx < 0.28:
-                c = GOLD_HI if abs(ny - center_y) < half_thick * 0.5 else GOLD_DK
-            elif abs(ny - center_y) < 0.14 or tx > 0.75:
-                c = EM_SP if tx > 0.72 else EM_HI
+            gc = sample(MAT_GOLD, dx * 2, dy * 2, u, v)
+            oc = sample(MAT_OBSIDIAN, dx * 2, dy * 2, u, v)
+            if tx < 0.24:
+                c = blend_rgba(GOLD_HI if dist < half_thick * 0.55 else GOLD_SH, gc, 0.55)
+            elif tx > 0.68 or dist < 0.12:
+                c = EM_SP if tx > 0.76 else EM_HI
                 gpx[u + px_x, v + dy] = c
+            elif ny < center_y:
+                c = blend_rgba(GOLD_MD, gc, 0.45) if dist > half_thick * 0.6 else scale_rgb(oc, 1.25)
             else:
-                c = IRON_MD if ny < center_y else IRON_DK
-            px[u + px_x, v + dy] = noise(c, 2)
+                c = scale_rgb(oc, 0.92)
+            px[u + px_x, v + dy] = c
+
+
+def paint_halberd_shaft(px, gpx, u, v, w, h):
+    """Royal forged obsidian-ironbound polearm shaft with glowing inlaid emerald rune channel & gold bands."""
+    cx = (w - 1) / 2.0
+    for dy in range(h):
+        ty = dy / max(1, h - 1)
+        is_band = (dy % 14 in (0, 1)) and h >= 16
+        for dx in range(w):
+            if is_band:
+                gc = sample(MAT_GOLD, dx * 2, dy * 2, u, v)
+                c = blend_rgba(GOLD_HI if dy % 14 == 0 else GOLD_SH, gc, 0.55)
+            elif abs(dx - cx) < 0.85 and 0.06 < ty < 0.94 and (dy % 4 != 0):
+                # Subtle inlaid glowing emerald rune vein running down the royal polearm shaft!
+                c = EM_HI if (dy % 4 == 2) else EM_MD
+                gpx[u + dx, v + dy] = (c[0], c[1], c[2], 185)
+            else:
+                oc = sample(MAT_OBSIDIAN, dx * 2, dy * 2, u, v)
+                edge_shade = 0.84 if (dx == 0 or dx == w - 1) else 1.12
+                c = scale_rgb(oc, edge_shade)
+            px[u + dx, v + dy] = c
+
+
+def paint_obsidian_socket(px, gpx, u, v, w, h):
+    """Sculpted obsidian-gold dragon-crest socket head with riveted dark steel & gold edge trim."""
+    for dy in range(h):
+        for dx in range(w):
+            if dy == 0 or dy == h - 1:
+                gc = sample(MAT_GOLD, dx * 2, dy * 2, u, v)
+                c = blend_rgba(GOLD_HI if dy == 0 else GOLD_DK, gc, 0.55)
+            else:
+                oc = sample(MAT_OBSIDIAN, dx * 2, dy * 2, u, v)
+                c = scale_rgb(oc, 1.15 if (dx == 0 or dy == 1) else 0.96)
+            px[u + dx, v + dy] = c
 
 
 def paint_solid(px, gpx, u, v, w, h, style, face_name):
@@ -557,8 +615,13 @@ def paint_solid(px, gpx, u, v, w, h, style, face_name):
     elif style == "grip":
         for dy in range(h):
             for dx in range(w):
-                c = LEATH_HI if ((dx + dy) % 3 == 0) else LEATH_DK
-                px[u + dx, v + dy] = noise(c, 3)
+                vc = sample(MAT_CRIMSON, dx * 2, dy * 2, u, v)
+                c = scale_rgb(vc, 0.86 if ((dx + dy) % 3 == 0) else 0.55)
+                px[u + dx, v + dy] = c
+    elif style == "halberd_shaft":
+        paint_halberd_shaft(px, gpx, u, v, w, h)
+    elif style == "obsidian_socket":
+        paint_obsidian_socket(px, gpx, u, v, w, h)
     elif style == "skin":
         paint_plate(px, u, v, w, h, SKIN_DK, SKIN_MD, SKIN_HI, SKIN_HI)
     elif style == "head":
@@ -626,22 +689,30 @@ def paint_solid(px, gpx, u, v, w, h, style, face_name):
         if face_name in ("north", "south"):
             for dy in range(h):
                 ty = dy / max(1, h - 1)
-                # Double-edged forged diamond spearhead (sharp point up, flares wide near base, tapers to socket!)
-                if ty < 0.72:
-                    half = (w / 2.0) * (0.08 + 0.92 * (ty / 0.72))
+                # Razor-sharp double-edged royal diamond lance spearhead (needle point up, tapers cleanly to gold socket)
+                if ty < 0.74:
+                    half = (w / 2.0) * (0.04 + 0.96 * ((ty / 0.74) ** 0.92))
                 else:
-                    half = (w / 2.0) * (1.0 - 0.55 * ((ty - 0.72) / 0.28))
+                    half = (w / 2.0) * (1.0 - 0.58 * ((ty - 0.74) / 0.26))
                 for dx in range(w):
                     dist = abs(dx - (w - 1) / 2.0)
                     if dist <= half:
-                        if dist < 1.1:
-                            c = EM_SP
-                        elif dist > half - 1.2:
-                            c = EM_SP if ty < 0.72 else GOLD_HI
+                        ec = sample(MAT_EMERALD, dx * 2, dy * 2, u, v)
+                        gc = sample(MAT_GOLD, dx * 2, dy * 2, u, v)
+                        if ty > 0.86:
+                            c = blend_rgba(GOLD_HI, gc, 0.55)
+                        elif dist < 0.9:
+                            c = EM_SP if ty < 0.76 else GOLD_SP
+                            if ty < 0.76:
+                                gpx[u + dx, v + dy] = EM_SP
+                        elif dist > half - 1.15:
+                            c = EM_SP if ty < 0.74 else GOLD_HI
+                            if ty < 0.74:
+                                gpx[u + dx, v + dy] = EM_SP
                         else:
-                            c = EM_HI if dx < w / 2.0 else EM_MD
+                            c = blend_rgba(EM_HI if dx < w / 2.0 else EM_MD, ec, 0.52)
+                            gpx[u + dx, v + dy] = EM_MD
                         px[u + dx, v + dy] = c
-                        gpx[u + dx, v + dy] = c if ty < 0.85 else EM_MD
                     else:
                         px[u + dx, v + dy] = CLEAR
         else:
@@ -652,13 +723,20 @@ def paint_solid(px, gpx, u, v, w, h, style, face_name):
         if face_name in ("north", "south"):
             for dy in range(h):
                 ty = dy / max(1, h - 1)
-                half = (w / 2.0) * (1.0 - 0.92 * ty)
+                half = (w / 2.0) * (1.0 - 0.95 * (ty ** 0.95))
                 for dx in range(w):
                     dist = abs(dx - (w - 1) / 2.0)
                     if dist <= half:
-                        c = EM_SP if (dist < 1.0 or ty > 0.65) else (EM_HI if ty < 0.4 else EM_MD)
+                        ec = sample(MAT_EMERALD, dx * 2, dy * 2, u, v)
+                        if ty < 0.14:
+                            c = GOLD_HI
+                        elif dist < 0.9 or ty > 0.72:
+                            c = EM_SP
+                            gpx[u + dx, v + dy] = EM_SP
+                        else:
+                            c = blend_rgba(EM_HI if dx < w / 2.0 else EM_MD, ec, 0.50)
+                            gpx[u + dx, v + dy] = EM_HI
                         px[u + dx, v + dy] = c
-                        gpx[u + dx, v + dy] = c
                     else:
                         px[u + dx, v + dy] = CLEAR
         else:
@@ -783,8 +861,8 @@ def build_illager_king_v2():
     bone("cape", [0, 30.0, 4.4], parent="torso", rotation=[14, 0, 0])
     cube("cape", [-9.5, 2.5, 4.5], [19.0, 28.0, 0.3], "cape")
 
-    # ---- Towering Emerald War Banner (cloth sits cleanly IN FRONT of wooden pole!) ----
-    bone("war_banner", [7.2, 29.0, 5.2], parent="torso", rotation=[-9, 0, -8])
+    # ---- Towering Emerald War Banner (cloth sits cleanly IN FRONT of wooden pole; rz=+8 leans outward +X in Blockbench!) ----
+    bone("war_banner", [7.2, 29.0, 5.2], parent="torso", rotation=[-9, 0, 8])
     cube("war_banner", [6.4, 22.0, 5.6], [1.6, 33.0, 1.6], "wood")
     cube("war_banner", [1.0, 52.0, 5.6], [12.4, 1.6, 1.6], "wood")
     cube("war_banner", [-0.4, 51.6, 5.2], [2.0, 2.4, 2.4], "gold_trim")
@@ -792,22 +870,22 @@ def build_illager_king_v2():
     cube("war_banner", [6.2, 54.6, 5.2], [2.0, 2.2, 2.4], "gold_trim")
     cube("war_banner", [1.2, 33.5, 5.1], [12.0, 18.6, 0.3], "banner")
 
-    # ---- Signature Horned Golden Ravager-Head Pauldrons (prominent from Front & Side!) ----
-    bone("pauldron_right", [-8.8, 28.5, 0], parent="torso", rotation=[0, 0, 14])
+    # ---- Signature Horned Golden Ravager-Head Pauldrons (exact Blockbench Z-signs: right=-14 slopes down, left=+14 slopes down!) ----
+    bone("pauldron_right", [-8.8, 28.5, 0], parent="torso", rotation=[0, 0, -14])
     cube("pauldron_right", [-13.4, 24.4, -4.8], [7.6, 5.4, 9.6], "iron_rivet")
     cube("pauldron_right", [-15.4, 25.4, -4.5], [5.4, 5.2, 9.0], "ravager")
-    # Swept-back golden horns (visible from front silhouette!) + lower ivory fangs!
-    cube("pauldron_right", [-14.8, 29.8, -2.2], [2.4, 3.0, 4.8], "gold_trim", pivot=[-13.6, 30.0, -0.4], rotation=[-18, 0, 18])
-    cube("pauldron_right", [-14.6, 26.2, 2.4], [2.2, 2.4, 4.0], "gold_trim", pivot=[-13.5, 27.2, 3.0], rotation=[12, 0, 14])
+    # Swept-back golden horns (outward -X in Blockbench via rz=-18/-14!) + lower ivory fangs!
+    cube("pauldron_right", [-14.8, 29.8, -2.2], [2.4, 3.0, 4.8], "gold_trim", pivot=[-13.6, 30.0, -0.4], rotation=[-18, 0, -18])
+    cube("pauldron_right", [-14.6, 26.2, 2.4], [2.2, 2.4, 4.0], "gold_trim", pivot=[-13.5, 27.2, 3.0], rotation=[12, 0, -14])
     cube("pauldron_right", [-15.8, 27.0, -3.2], [1.0, 1.4, 1.8], "emerald")
     cube("pauldron_right", [-15.5, 24.0, -3.6], [1.0, 2.0, 1.0], "ivory")
     cube("pauldron_right", [-15.5, 24.0, 2.2], [1.0, 2.0, 1.0], "ivory")
 
-    bone("pauldron_left", [8.8, 28.5, 0], parent="torso", rotation=[0, 0, -14])
+    bone("pauldron_left", [8.8, 28.5, 0], parent="torso", rotation=[0, 0, 14])
     cube("pauldron_left", [5.8, 24.4, -4.8], [7.6, 5.4, 9.6], "iron_rivet")
     cube("pauldron_left", [10.0, 25.4, -4.5], [5.4, 5.2, 9.0], "ravager")
-    cube("pauldron_left", [12.4, 29.8, -2.2], [2.4, 3.0, 4.8], "gold_trim", pivot=[13.6, 30.0, -0.4], rotation=[-18, 0, -18])
-    cube("pauldron_left", [12.4, 26.2, 2.4], [2.2, 2.4, 4.0], "gold_trim", pivot=[13.5, 27.2, 3.0], rotation=[12, 0, -14])
+    cube("pauldron_left", [12.4, 29.8, -2.2], [2.4, 3.0, 4.8], "gold_trim", pivot=[13.6, 30.0, -0.4], rotation=[-18, 0, 18])
+    cube("pauldron_left", [12.4, 26.2, 2.4], [2.2, 2.4, 4.0], "gold_trim", pivot=[13.5, 27.2, 3.0], rotation=[12, 0, 14])
     cube("pauldron_left", [14.8, 27.0, -3.2], [1.0, 1.4, 1.8], "emerald")
     cube("pauldron_left", [14.5, 24.0, -3.6], [1.0, 2.0, 1.0], "ivory")
     cube("pauldron_left", [14.5, 24.0, 2.2], [1.0, 2.0, 1.0], "ivory")
@@ -817,9 +895,9 @@ def build_illager_king_v2():
     cube("head", [-5.0, 30.2, -5.0], [10.0, 10.6, 10.0], "head")
     # Proper iconic Illager Nose (sits cleanly centered at y=30.0..34.4, NOT dangling on chest!)
     cube("head", [-1.3, 29.8, -7.2], [2.6, 4.8, 2.6], "skin")
-    # Sculpted 3D furrowed angry dark-brown eyebrows (raised slightly so glowing emerald eyes shine fierce underneath!)
-    cube("head", [-4.8, 36.2, -5.6], [4.2, 1.5, 1.0], "brow", pivot=[-2.7, 36.8, -5.3], rotation=[0, 0, -14])
-    cube("head", [0.6, 36.2, -5.6], [4.2, 1.5, 1.0], "brow", pivot=[2.7, 36.8, -5.3], rotation=[0, 0, 14])
+    # Sculpted 3D furrowed angry dark-brown eyebrows (Blockbench Z-signs: right=+14, left=-14 -> fierce \ / glare!)
+    cube("head", [-4.8, 36.2, -5.6], [4.2, 1.5, 1.0], "brow", pivot=[-2.7, 36.8, -5.3], rotation=[0, 0, 14])
+    cube("head", [0.6, 36.2, -5.6], [4.2, 1.5, 1.0], "brow", pivot=[2.7, 36.8, -5.3], rotation=[0, 0, -14])
 
     # Crown base band + 4-way razor-sharp pixel-cutout spire walls!
     cube("head", [-5.4, 39.2, -5.4], [10.8, 2.2, 10.8], "iron_rivet")
@@ -835,41 +913,41 @@ def build_illager_king_v2():
     cube("head", [-6.0, 41.4, 4.6], [1.4, 3.4, 1.4], "gold_trim")
     cube("head", [4.6, 41.4, 4.6], [1.4, 3.4, 1.4], "gold_trim")
 
-    # ---- Right Arm (-X): Commanding hold of Emerald Battle-Halberd CLEAR of face, shoulder & legs! ----
-    bone("arm_right", [-10.0, 28.2, 0], parent="torso", rotation=[-28, 0, 18])
+    # ---- Right Arm (-X): Commanding hold of Imperial Emerald Halberd CLEAR of pauldron, crown & legs! ----
+    bone("arm_right", [-10.0, 28.2, 0], parent="torso", rotation=[-24, 0, 10])
     cube("arm_right", [-12.8, 19.6, -2.6], [5.4, 8.6, 5.4], "iron")
     cube("arm_right", [-13.4, 19.0, 1.4], [3.0, 3.0, 2.0], "gold_trim")  # sculpted elbow cop!
     cube("arm_right", [-13.1, 17.6, -2.9], [6.0, 2.4, 6.0], "purple_cuff")
     cube("arm_right", [-13.0, 13.0, -2.8], [5.8, 4.8, 5.8], "gauntlet")
     cube("arm_right", [-12.6, 10.6, -2.4], [5.0, 2.6, 5.0], "skin")  # gray illager fist!
 
-    # ---- MASTER-CRAFTED EMERALD BATTLE-HALBERD (multi-layered 3D forged socket, rear beak, spearhead & mirrored bearded crescent!) ----
-    bone("halberd", [-10.6, 11.9, -2.2], parent="arm_right", rotation=[26, 0, -10])
-    # Walnut shaft + wrapped leather grip + rhythmic antique-gold collar rings
-    cube("halberd", [-11.4, -3.5, -3.0], [1.6, 39.0, 1.6], "wood")
-    cube("halberd", [-11.6, 8.4, -3.2], [2.0, 6.6, 2.0], "grip")
-    cube("halberd", [-11.9, 17.8, -3.5], [2.6, 1.4, 2.6], "gold_trim")
-    cube("halberd", [-11.9, 23.8, -3.5], [2.6, 1.4, 2.6], "gold_trim")
-    # Ornate forged socket head (iron core + upper/lower gold flanges + protruding emerald gem!)
-    cube("halberd", [-12.1, 26.8, -3.7], [3.0, 6.6, 3.0], "iron_rivet")
-    cube("halberd", [-12.6, 25.4, -4.1], [4.0, 1.6, 3.8], "gold_trim")
-    cube("halberd", [-12.6, 33.2, -4.1], [4.0, 1.6, 3.8], "gold_trim")
-    cube("halberd", [-11.6, 29.0, -4.4], [2.0, 2.6, 4.4], "emerald")   # radiant double-sided emerald jewel!
-    # Layered 3D crown collar + sharp double-edged diamond emerald spearhead!
+    # ---- OVERHAULED IMPERIAL EMERALD HALBERD (gilded obsidian shaft, dragon-crest jewel socket & razor-sharp continuous 2x HD blades!) ----
+    bone("halberd", [-10.6, 11.9, -2.2], parent="arm_right", rotation=[18, 0, -17])
+    # Forged obsidian-ironbound shaft with glowing inlaid emerald rune channel + crimson velvet grip + gold collar rings
+    cube("halberd", [-11.5, -4.5, -3.1], [2.0, 40.0, 2.0], "halberd_shaft")
+    cube("halberd", [-11.8, 8.2, -3.4], [2.4, 6.8, 2.4], "grip")
+    cube("halberd", [-12.0, 16.4, -3.6], [2.8, 1.4, 2.8], "gold_trim")
+    cube("halberd", [-12.0, 22.8, -3.6], [2.8, 1.4, 2.8], "gold_trim")
+    # Sculpted 3D Dragon-Crest Socket Head (obsidian forged core + upper/lower gold guard flanges + radiant emerald gem!)
+    cube("halberd", [-12.2, 26.2, -3.8], [3.2, 7.2, 3.2], "obsidian_socket")
+    cube("halberd", [-12.8, 24.8, -4.2], [4.4, 1.6, 4.0], "gold_trim")
+    cube("halberd", [-12.8, 33.2, -4.2], [4.4, 1.6, 4.0], "gold_trim")
+    cube("halberd", [-11.6, 28.4, -4.5], [2.0, 3.0, 4.6], "emerald")   # radiant double-sided imperial emerald jewel!
+    # 3D Gilded Crown Collar + Continuous Needle-Sharp Diamond Emerald Spearhead!
     cube("halberd", [-12.2, 34.8, -3.8], [3.2, 1.8, 3.2], "gold_trim")
-    cube("halberd", [-13.1, 36.2, -2.7], [5.0, 9.0, 1.0], "spear_tip")
-    # Compact bottom gold ferrule + diamond emerald pommel spike!
-    cube("halberd", [-12.0, -5.0, -3.6], [2.8, 1.6, 2.8], "gold_trim")
-    cube("halberd", [-12.6, -9.2, -2.7], [4.0, 4.4, 1.0], "pommel_tip")
-    # Forged inner cheek reinforcement linking collar into the bearded crescent blade
-    cube("halberd", [-13.4, 27.8, -3.2], [2.0, 4.6, 2.0], "iron_rivet")
-    # Bearded Crescent Battle-Axe Blade (properly mirrored north/south, 12x19 crisp silhouette!)
-    cube("halberd", [-24.4, 20.6, -2.7], [12.0, 19.0, 1.0], "halberd_blade")
-    # Curved armor-piercing rear halberd beak/counter-spike (compact so it never touches cheek!)
-    cube("halberd", [-9.2, 27.6, -2.7], [4.0, 5.0, 1.0], "halberd_spike")
+    cube("halberd", [-13.1, 36.2, -2.7], [5.0, 11.0, 1.0], "spear_tip")
+    # Ornate Bottom Gold Ferrule + Sleek Emerald Pommel Finial Spike!
+    cube("halberd", [-12.0, -6.2, -3.6], [2.8, 1.8, 2.8], "gold_trim")
+    cube("halberd", [-12.6, -11.8, -2.7], [4.0, 6.0, 1.0], "pommel_tip")
+    # 3D Gilded-Obsidian Blade Cheek Collar anchoring crescent solidly into socket (clean depth from side view!)
+    cube("halberd", [-13.8, 27.0, -3.3], [2.4, 5.8, 2.2], "obsidian_socket")
+    # SINGLE CONTINUOUS RAZOR-SHARP 2x HD SWEEPING EMERALD CRESCENT AXE-BLADE (14x22, zero holes, zero boxy bricks!)
+    cube("halberd", [-26.2, 18.8, -2.7], [14.0, 22.0, 1.0], "halberd_blade")
+    # Continuous Needle-Sharp Curved Rear Armor-Piercing Halberd Beak (clear of right pauldron!)
+    cube("halberd", [-9.2, 26.8, -2.7], [5.0, 6.0, 1.0], "halberd_spike")
 
     # ---- Left Arm (+X): Heroic slight outward stance + elbow cop + War Horn ----
-    bone("arm_left", [10.0, 28.2, 0], parent="torso", rotation=[-20, 0, -18])
+    bone("arm_left", [10.0, 28.2, 0], parent="torso", rotation=[-18, 0, -10])
     cube("arm_left", [7.4, 19.6, -2.6], [5.4, 8.6, 5.4], "iron")
     cube("arm_left", [10.4, 19.0, 1.4], [3.0, 3.0, 2.0], "gold_trim")
     cube("arm_left", [7.1, 17.6, -2.9], [6.0, 2.4, 6.0], "purple_cuff")
@@ -917,7 +995,7 @@ def build_illager_king_v2():
                 "bones": {
                     "body": {"position": {"0.0": kf([0, 0, 0]), "1.5": kf([0, 0.6, 0]), "3.0": kf([0, 0, 0])}},
                     "cape": {"rotation": {"0.0": kf([14, 0, 0]), "1.5": kf([22, 0, 0]), "3.0": kf([14, 0, 0])}},
-                    "war_banner": {"rotation": {"0.0": kf([-9, 0, -8]), "1.5": kf([-14, 0, -11]), "3.0": kf([-9, 0, -8])}},
+                    "war_banner": {"rotation": {"0.0": kf([-9, 0, 8]), "1.5": kf([-14, 0, 11]), "3.0": kf([-9, 0, 8])}},
                     "war_horn": {"scale": {"0.0": [0, 0, 0], "3.0": [0, 0, 0]}},
                     "hip_horn": {"scale": {"0.0": [1, 1, 1], "3.0": [1, 1, 1]}},
                 },
@@ -928,7 +1006,7 @@ def build_illager_king_v2():
                 "bones": {
                     "leg_right": {"rotation": {"0.0": kf([-24, 0, 0]), "0.5": kf([24, 0, 0]), "1.0": kf([-24, 0, 0])}},
                     "leg_left": {"rotation": {"0.0": kf([24, 0, 0]), "0.5": kf([-24, 0, 0]), "1.0": kf([24, 0, 0])}},
-                    "arm_left": {"rotation": {"0.0": kf([16, 0, -18]), "0.5": kf([-32, 0, -18]), "1.0": kf([16, 0, -18])}},
+                    "arm_left": {"rotation": {"0.0": kf([16, 0, -10]), "0.5": kf([-32, 0, -10]), "1.0": kf([16, 0, -10])}},
                     "cape": {"rotation": {"0.0": kf([24, 0, 0]), "0.5": kf([32, 0, 0]), "1.0": kf([24, 0, 0])}},
                     "war_horn": {"scale": {"0.0": [0, 0, 0], "1.0": [0, 0, 0]}},
                     "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.0": [1, 1, 1]}},
@@ -940,9 +1018,9 @@ def build_illager_king_v2():
                 "animation_length": 1.3,
                 "bones": {
                     "body": {"rotation": {"0.0": kf([0, 0, 0]), "0.45": kf([-14, 0, 0]), "0.65": kf([20, 0, 0]), "0.9": kf([15, 0, 0]), "1.3": kf([0, 0, 0])}},
-                    "arm_right": {"rotation": {"0.0": kf([-28, 0, 18]), "0.45": kf([-152, 0, 4]), "0.65": kf([-52, 0, 2]), "0.9": kf([-48, 0, 2]), "1.3": kf([-28, 0, 18])}},
-                    "halberd": {"rotation": {"0.0": kf([26, 0, -10]), "0.2": kf([26, 90, 0]), "0.45": kf([82, 90, 0]), "0.65": kf([118, 90, 0]), "0.9": kf([120, 90, 0]), "1.15": kf([26, 90, 0]), "1.3": kf([26, 0, -10])}},
-                    "arm_left": {"rotation": {"0.0": kf([-20, 0, -18]), "0.45": kf([-65, 0, -24]), "0.65": kf([18, 0, -18]), "1.3": kf([-20, 0, -18])}},
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.45": kf([-152, 0, 4]), "0.65": kf([-52, 0, 2]), "0.9": kf([-48, 0, 2]), "1.3": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.2": kf([26, 90, 0]), "0.45": kf([82, 90, 0]), "0.65": kf([118, 90, 0]), "0.9": kf([120, 90, 0]), "1.15": kf([26, 90, 0]), "1.3": kf([18, 0, -14])}},
+                    "arm_left": {"rotation": {"0.0": kf([-18, 0, -10]), "0.45": kf([-65, 0, -24]), "0.65": kf([18, 0, -12]), "1.3": kf([-18, 0, -10])}},
                     "cape": {"rotation": {"0.0": kf([14, 0, 0]), "0.65": kf([38, 0, 0]), "1.3": kf([14, 0, 0])}},
                     "war_horn": {"scale": {"0.0": [0, 0, 0], "1.3": [0, 0, 0]}},
                     "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.3": [1, 1, 1]}},
@@ -954,8 +1032,8 @@ def build_illager_king_v2():
                 "animation_length": 1.1,
                 "bones": {
                     "body": {"rotation": {"0.0": [0, 0, 0], "0.25": [0, -35, 0], "0.75": [0, 360, 0], "1.1": [0, 360, 0]}},
-                    "arm_right": {"rotation": {"0.0": kf([-28, 0, 18]), "0.25": kf([-78, 0, 48]), "0.75": kf([-78, 0, 52]), "1.1": kf([-28, 0, 18])}},
-                    "halberd": {"rotation": {"0.0": kf([26, 0, -10]), "0.25": kf([145, 90, 0]), "0.75": kf([148, 90, 0]), "1.1": kf([26, 0, -10])}},
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.25": kf([-78, 0, 48]), "0.75": kf([-78, 0, 52]), "1.1": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.25": kf([145, 90, 0]), "0.75": kf([148, 90, 0]), "1.1": kf([18, 0, -14])}},
                     "war_horn": {"scale": {"0.0": [0, 0, 0], "1.1": [0, 0, 0]}},
                     "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.1": [1, 1, 1]}},
                 },
@@ -966,9 +1044,9 @@ def build_illager_king_v2():
                 "animation_length": 1.6,
                 "bones": {
                     "body": {"rotation": {"0.0": kf([0, 0, 0]), "0.35": kf([-10, 0, 0]), "1.25": kf([-8, 0, 0]), "1.6": kf([0, 0, 0])}},
-                    "arm_right": {"rotation": {"0.0": kf([-28, 0, 18]), "0.35": kf([-112, 0, 26]), "1.25": kf([-112, 0, 26]), "1.6": kf([-28, 0, 18])}},
-                    "halberd": {"rotation": {"0.0": kf([26, 0, -10]), "0.35": kf([92, -15, -8]), "1.25": kf([92, -15, -8]), "1.6": kf([26, 0, -10])}},
-                    "arm_left": {"rotation": {"0.0": kf([-20, 0, -18]), "0.35": kf([-72, 38, -28]), "1.25": kf([-74, 38, -28]), "1.6": kf([-20, 0, -18])}},
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.35": kf([-112, 0, 22]), "1.25": kf([-112, 0, 22]), "1.6": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.35": kf([92, -15, -8]), "1.25": kf([92, -15, -8]), "1.6": kf([18, 0, -14])}},
+                    "arm_left": {"rotation": {"0.0": kf([-18, 0, -10]), "0.35": kf([-72, 38, -24]), "1.25": kf([-74, 38, -24]), "1.6": kf([-18, 0, -10])}},
                     "war_horn": {
                         "scale": {"0.0": [0, 0, 0], "0.15": [1, 1, 1], "1.45": [1, 1, 1], "1.6": [0, 0, 0]},
                         "rotation": {"0.0": [0, 0, 0], "0.35": [16, -54, 0], "1.25": [18, -54, 0], "1.6": [0, 0, 0]},
@@ -985,9 +1063,9 @@ def build_illager_king_v2():
                 "bones": {
                     "body": {"position": {"0.0": kf([0, 0, 0]), "0.28": kf([0, -3.5, 0]), "0.55": kf([0, 4.0, 0]), "0.85": kf([0, 0, 0]), "1.35": kf([0, 0, 0])},
                              "rotation": {"0.0": kf([0, 0, 0]), "0.28": kf([14, 0, 0]), "0.55": kf([-18, 0, 0]), "0.85": kf([26, 0, 0]), "1.35": kf([0, 0, 0])}},
-                    "arm_right": {"rotation": {"0.0": kf([-28, 0, 18]), "0.28": kf([-65, 0, 12]), "0.55": kf([-165, 0, 4]), "0.85": kf([-46, 0, 2]), "1.35": kf([-28, 0, 18])}},
-                    "halberd": {"rotation": {"0.0": kf([26, 0, -10]), "0.28": kf([40, 90, 0]), "0.55": kf([75, 90, 0]), "0.85": kf([120, 90, 0]), "1.35": kf([26, 0, -10])}},
-                    "arm_left": {"rotation": {"0.0": kf([-20, 0, -18]), "0.28": kf([-45, 0, -28]), "0.55": kf([-135, 0, -22]), "0.85": kf([22, 0, -18]), "1.35": kf([-20, 0, -18])}},
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.28": kf([-65, 0, 10]), "0.55": kf([-165, 0, 4]), "0.85": kf([-46, 0, 2]), "1.35": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.28": kf([40, 90, 0]), "0.55": kf([75, 90, 0]), "0.85": kf([120, 90, 0]), "1.35": kf([18, 0, -14])}},
+                    "arm_left": {"rotation": {"0.0": kf([-18, 0, -10]), "0.28": kf([-45, 0, -24]), "0.55": kf([-135, 0, -20]), "0.85": kf([22, 0, -14]), "1.35": kf([-18, 0, -10])}},
                     "leg_right": {"rotation": {"0.0": kf([0, 0, 0]), "0.28": kf([-32, 0, 0]), "0.55": kf([28, 0, 0]), "0.85": kf([-18, 0, 0]), "1.35": kf([0, 0, 0])}},
                     "leg_left": {"rotation": {"0.0": kf([0, 0, 0]), "0.28": kf([-32, 0, 0]), "0.55": kf([-24, 0, 0]), "0.85": kf([22, 0, 0]), "1.35": kf([0, 0, 0])}},
                     "cape": {"rotation": {"0.0": kf([14, 0, 0]), "0.55": kf([46, 0, 0]), "0.85": kf([36, 0, 0]), "1.35": kf([14, 0, 0])}},
@@ -1001,11 +1079,88 @@ def build_illager_king_v2():
                 "animation_length": 1.15,
                 "bones": {
                     "body": {"rotation": {"0.0": kf([0, 0, 0]), "0.35": kf([0, -28, 0]), "0.60": kf([10, 26, 0]), "0.85": kf([6, 14, 0]), "1.15": kf([0, 0, 0])}},
-                    "arm_right": {"rotation": {"0.0": kf([-28, 0, 18]), "0.35": kf([-95, -24, 34]), "0.60": kf([-58, 18, 2]), "0.85": kf([-54, 12, 4]), "1.15": kf([-28, 0, 18])}},
-                    "halberd": {"rotation": {"0.0": kf([26, 0, -10]), "0.20": kf([55, 90, 0]), "0.35": kf([70, 90, 0]), "0.60": kf([118, 90, 0]), "0.90": kf([80, 90, 0]), "1.15": kf([26, 0, -10])}},
-                    "arm_left": {"rotation": {"0.0": kf([-20, 0, -18]), "0.35": kf([-55, 0, -32]), "0.60": kf([18, 0, -22]), "1.15": kf([-20, 0, -18])}},
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.35": kf([-95, -24, 30]), "0.60": kf([-58, 18, 2]), "0.85": kf([-54, 12, 4]), "1.15": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.20": kf([55, 90, 0]), "0.35": kf([70, 90, 0]), "0.60": kf([118, 90, 0]), "0.90": kf([80, 90, 0]), "1.15": kf([18, 0, -14])}},
+                    "arm_left": {"rotation": {"0.0": kf([-18, 0, -10]), "0.35": kf([-55, 0, -26]), "0.60": kf([18, 0, -16]), "1.15": kf([-18, 0, -10])}},
                     "war_horn": {"scale": {"0.0": [0, 0, 0], "1.15": [0, 0, 0]}},
                     "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.15": [1, 1, 1]}},
+                },
+            },
+            # NEW 8: Tyrant Charge (looping crouched forward lance-charge: spearhead dead-straight forward -Z, crescent edge outward-downward!)
+            "animation.illager_king.tyrant_charge": {
+                "loop": True,
+                "animation_length": 0.6,
+                "bones": {
+                    "body": {
+                        "position": {"0.0": kf([0, -2.0, 0]), "0.3": kf([0, -2.6, 0]), "0.6": kf([0, -2.0, 0])},
+                        "rotation": {"0.0": kf([22, 0, 0]), "0.3": kf([26, 0, 0]), "0.6": kf([22, 0, 0])},
+                    },
+                    "head": {"rotation": {"0.0": kf([-18, 0, 0]), "0.3": kf([-22, 0, 0]), "0.6": kf([-18, 0, 0])}},
+                    "leg_right": {"rotation": {"0.0": kf([-42, 0, 0]), "0.3": kf([42, 0, 0]), "0.6": kf([-42, 0, 0])}},
+                    "leg_left": {"rotation": {"0.0": kf([42, 0, 0]), "0.3": kf([-42, 0, 0]), "0.6": kf([42, 0, 0])}},
+                    "arm_right": {"rotation": {"0.0": kf([-32, 0, 4]), "0.3": kf([-36, 0, 2]), "0.6": kf([-32, 0, 4])}},
+                    "halberd": {"rotation": {"0.0": kf([98, 22, -24]), "0.3": kf([98, 22, -22]), "0.6": kf([98, 22, -24])}},
+                    "arm_left": {"rotation": {"0.0": kf([36, 0, -22]), "0.3": kf([24, 0, -26]), "0.6": kf([36, 0, -22])}},
+                    "cape": {"rotation": {"0.0": kf([50, 0, 0]), "0.3": kf([58, 0, 0]), "0.6": kf([50, 0, 0])}},
+                    "war_banner": {"rotation": {"0.0": kf([-24, 0, 12]), "0.3": kf([-30, 0, 15]), "0.6": kf([-24, 0, 12])}},
+                    "war_horn": {"scale": {"0.0": [0, 0, 0], "0.6": [0, 0, 0]}},
+                    "hip_horn": {"scale": {"0.0": [1, 1, 1], "0.6": [1, 1, 1]}},
+                },
+            },
+            # NEW 9: Halberd Throw (javelin wind-up aiming spearhead forward -Z -> explosive blade-first hurl at 0.60s / tick 12!)
+            "animation.illager_king.halberd_throw": {
+                "loop": False,
+                "animation_length": 1.2,
+                "bones": {
+                    "body": {"rotation": {"0.0": kf([0, 0, 0]), "0.40": kf([-10, -22, 0]), "0.60": kf([14, 24, 0]), "0.85": kf([8, 12, 0]), "1.2": kf([0, 0, 0])}},
+                    "head": {"rotation": {"0.0": kf([0, 0, 0]), "0.40": kf([4, 20, 0]), "0.60": kf([-4, -18, 0]), "1.2": kf([0, 0, 0])}},
+                    "arm_right": {"rotation": {"0.0": kf([0, 0, 0]), "0.40": kf([-84, -8, 12]), "0.60": kf([-56, 10, -4]), "0.85": kf([-34, 6, -2]), "1.2": kf([0, 0, 0])}},
+                    "halberd": {"rotation": {"0.0": kf([0, 0, 0]), "0.40": kf([172, -15, 30]), "0.60": kf([132, 0, -24]), "0.85": kf([104, 0, -18]), "1.2": kf([0, 0, 0])}},
+                    "arm_left": {"rotation": {"0.0": kf([0, 0, 0]), "0.40": kf([-42, 18, -14]), "0.60": kf([28, -14, -22]), "1.2": kf([0, 0, 0])}},
+                    "cape": {"rotation": {"0.0": kf([14, 0, 0]), "0.40": kf([26, 14, 0]), "0.60": kf([44, -18, 0]), "1.2": kf([14, 0, 0])}},
+                    "war_horn": {"scale": {"0.0": [0, 0, 0], "1.2": [0, 0, 0]}},
+                    "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.2": [1, 1, 1]}},
+                },
+            },
+            # NEW 10: Royal Tremor (lifts halberd towering overhead -> plunges shaft vertically into earth at 0.70s / tick 14!)
+            "animation.illager_king.royal_tremor": {
+                "loop": False,
+                "animation_length": 1.7,
+                "bones": {
+                    "body": {
+                        "position": {"0.0": kf([0, 0, 0]), "0.48": kf([0, 1.4, 0]), "0.70": kf([0, -2.8, 0]), "1.20": kf([0, -2.4, 0]), "1.7": kf([0, 0, 0])},
+                        "rotation": {"0.0": kf([0, 0, 0]), "0.48": kf([-14, 0, 0]), "0.70": kf([18, 0, 0]), "1.20": kf([14, 0, 0]), "1.7": kf([0, 0, 0])},
+                    },
+                    "arm_right": {"rotation": {"0.0": kf([-24, 0, 10]), "0.48": kf([-142, 0, 14]), "0.70": kf([-34, 0, 6]), "1.20": kf([-36, 0, 6]), "1.7": kf([-24, 0, 10])}},
+                    "halberd": {"rotation": {"0.0": kf([18, 0, -14]), "0.48": kf([128, 0, -12]), "0.70": kf([16, 0, -6]), "1.20": kf([18, 0, -6]), "1.7": kf([18, 0, -14])}},
+                    "arm_left": {"rotation": {"0.0": kf([-18, 0, -10]), "0.48": kf([-124, 18, -16]), "0.70": kf([-28, 12, -18]), "1.20": kf([-30, 10, -18]), "1.7": kf([-18, 0, -10])}},
+                    "leg_right": {"rotation": {"0.0": kf([0, 0, 0]), "0.70": kf([-20, 0, 0]), "1.20": kf([-18, 0, 0]), "1.7": kf([0, 0, 0])}},
+                    "leg_left": {"rotation": {"0.0": kf([0, 0, 0]), "0.70": kf([16, 0, 0]), "1.20": kf([14, 0, 0]), "1.7": kf([0, 0, 0])}},
+                    "cape": {"rotation": {"0.0": kf([14, 0, 0]), "0.70": kf([46, 0, 0]), "1.20": kf([30, 0, 0]), "1.7": kf([14, 0, 0])}},
+                    "war_banner": {"rotation": {"0.0": kf([-9, 0, 8]), "0.70": kf([-22, 0, 14]), "1.20": kf([-16, 0, 11]), "1.7": kf([-9, 0, 8])}},
+                    "war_horn": {"scale": {"0.0": [0, 0, 0], "1.7": [0, 0, 0]}},
+                    "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.7": [1, 1, 1]}},
+                },
+            },
+            # NEW 11: Stunned (looping slumped kneeling stagger, drooping dizzy head & limp sagging halberd!)
+            "animation.illager_king.stunned": {
+                "loop": True,
+                "animation_length": 1.2,
+                "bones": {
+                    "body": {
+                        "position": {"0.0": kf([0, -3.2, 0]), "0.6": kf([0, -3.8, 0]), "1.2": kf([0, -3.2, 0])},
+                        "rotation": {"0.0": kf([20, 0, -5]), "0.6": kf([24, 0, 5]), "1.2": kf([20, 0, -5])},
+                    },
+                    "head": {"rotation": {"0.0": kf([26, -16, -8]), "0.6": kf([30, 16, 8]), "1.2": kf([26, -16, -8])}},
+                    "arm_right": {"rotation": {"0.0": kf([10, 0, 18]), "0.6": kf([14, 0, 22]), "1.2": kf([10, 0, 18])}},
+                    "halberd": {"rotation": {"0.0": kf([48, 0, -22]), "0.6": kf([54, 0, -18]), "1.2": kf([48, 0, -22])}},
+                    "arm_left": {"rotation": {"0.0": kf([14, 0, -20]), "0.6": kf([18, 0, -16]), "1.2": kf([14, 0, -20])}},
+                    "leg_right": {"rotation": {"0.0": kf([-22, 0, 0]), "0.6": kf([-26, 0, 0]), "1.2": kf([-22, 0, 0])}},
+                    "leg_left": {"rotation": {"0.0": kf([18, 0, 0]), "0.6": kf([22, 0, 0]), "1.2": kf([18, 0, 0])}},
+                    "cape": {"rotation": {"0.0": kf([8, 0, 0]), "0.6": kf([14, 0, 0]), "1.2": kf([8, 0, 0])}},
+                    "war_banner": {"rotation": {"0.0": kf([-4, 0, 14]), "0.6": kf([-12, 0, 4]), "1.2": kf([-4, 0, 14])}},
+                    "war_horn": {"scale": {"0.0": [0, 0, 0], "1.2": [0, 0, 0]}},
+                    "hip_horn": {"scale": {"0.0": [1, 1, 1], "1.2": [1, 1, 1]}},
                 },
             },
         },
@@ -1020,17 +1175,17 @@ def build_illager_king_v2():
     render_preview(geo, img, PREVIEW_PATH)
 
 
-# ---- Lightweight software 3D preview renderer (exact Bedrock bone transforms + cutout alpha!) ----
+# ---- Lightweight software 3D preview renderer (exact REAL Blockbench bone transforms + cutout alpha!) ----
 def rot_xyz(p, pivot, rot_deg):
     rx, ry, rz = [math.radians(a) for a in rot_deg]
     x, y, z = p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]
-    # Bedrock bone/cube rotation order: X, Y, Z with Blockbench signs (+rx: +Y -> -Z, +ry: +Z -> +X, +rz: +Y -> -X)
+    # Exact REAL Blockbench / GeckoLib Bedrock rotation order: X, Y, Z (+rz: +Y -> +X, -Y -> -X)
     cx, sx = math.cos(rx), math.sin(rx)
     y, z = y * cx + z * sx, -y * sx + z * cx
     cy, sy = math.cos(ry), math.sin(ry)
     x, z = x * cy + z * sy, -x * sy + z * cy
     cz, sz = math.cos(rz), math.sin(rz)
-    x, y = x * cz - y * sz, x * sz + y * cz
+    x, y = x * cz + y * sz, -x * sz + y * cz
     return (x + pivot[0], y + pivot[1], z + pivot[2])
 
 
@@ -1057,6 +1212,8 @@ def render_preview(geo, tex_img: Image.Image, out_path: Path):
 
     quads = []
     for b in bones_list:
+        if b["name"] == "war_horn":
+            continue  # war_horn is hidden at rest (scale 0 in idle/walk)
         chain = bone_chain(b["name"])
         for c in b.get("cubes", []):
             x0, y0, z0 = c["origin"]

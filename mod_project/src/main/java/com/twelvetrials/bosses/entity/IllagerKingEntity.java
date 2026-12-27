@@ -1,10 +1,14 @@
 package com.twelvetrials.bosses.entity;
 
+import com.mojang.math.Axis;
+import com.mojang.math.Transformation;
 import com.twelvetrials.bosses.network.ModNetwork;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -20,6 +24,7 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -45,9 +50,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -57,6 +66,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -79,6 +89,9 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     public static final int STATE_LEAP_SLAM = 4;
     public static final int STATE_EMERALD_WAVE = 5;
     public static final int STATE_STUNNED = 6;
+    public static final int STATE_TYRANT_CHARGE = 7;
+    public static final int STATE_HALBERD_THROW = 8;
+    public static final int STATE_ROYAL_TREMOR = 9;
 
     public static final String TAG_TRIAL_OWNER = "twelvetrials_trial_owner";
 
@@ -95,6 +108,10 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     private static final RawAnimation ANIM_RALLY = RawAnimation.begin().thenPlay("animation.illager_king.rally_roar");
     private static final RawAnimation ANIM_LEAP_SLAM = RawAnimation.begin().thenPlay("animation.illager_king.leap_slam");
     private static final RawAnimation ANIM_EMERALD_WAVE = RawAnimation.begin().thenPlay("animation.illager_king.emerald_wave");
+    private static final RawAnimation ANIM_TYRANT_CHARGE = RawAnimation.begin().thenLoop("animation.illager_king.tyrant_charge");
+    private static final RawAnimation ANIM_HALBERD_THROW = RawAnimation.begin().thenPlay("animation.illager_king.halberd_throw");
+    private static final RawAnimation ANIM_ROYAL_TREMOR = RawAnimation.begin().thenPlay("animation.illager_king.royal_tremor");
+    private static final RawAnimation ANIM_STUNNED = RawAnimation.begin().thenLoop("animation.illager_king.stunned");
 
     private static final EntityDataAccessor<Integer> DATA_ACTION_STATE =
             SynchedEntityData.defineId(IllagerKingEntity.class, EntityDataSerializers.INT);
@@ -112,6 +129,9 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     private int waveCooldown = 80;
     private int sweepCooldown = 40;
     private int slamCooldown = 20;
+    private int chargeCooldown = 95;
+    private int throwCooldown = 75;
+    private int tremorCooldown = 120;
     private int guardHintCooldown = 0;
     private int playerAggroTimer = 0;
     private int stunDuration = DEFAULT_STUN_TICKS;
@@ -124,6 +144,19 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     private Vec3 leapTargetDir = new Vec3(0, 0, 1);
     private Vec3 leapLandingPos = Vec3.ZERO;
 
+    // ⑥ 霸王铁戟突刺状态
+    private Vec3 chargeDir = new Vec3(0, 0, 1);
+    private int chargeLegsRemaining = 1;
+    private final Set<UUID> chargeHitIds = new HashSet<>();
+
+    // ⑦ 旋风战戟回旋镖状态
+    private Vec3 throwDir = new Vec3(0, 0, 1);
+    private ActiveBoomerang activeBoomerang = null;
+
+    // ⑧ 皇权震岳（双同心翡翠地刺环）状态
+    private final List<ScheduledTremorRing> scheduledTremorRings = new ArrayList<>();
+    private final List<ActiveTremorSpike> activeTremorSpikes = new ArrayList<>();
+
     private Vec3 waveOrigin = Vec3.ZERO;
     private Vec3 waveDir = new Vec3(0, 0, 1);
     private final List<Vec3> activeWaveDirs = new ArrayList<>();
@@ -133,6 +166,57 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
     private UUID focusTargetUuid = null;
     private int focusOrderTicks = 0;
     private UUID trialOwnerUuid = null;
+
+    private static final class ActiveBoomerang {
+        final UUID displayUuid;
+        Vec3 pos;
+        final Vec3 outDir;
+        int age = 0;
+        boolean returning = false;
+        final Set<UUID> outHitIds = new HashSet<>();
+        final Set<UUID> returnHitIds = new HashSet<>();
+
+        ActiveBoomerang(UUID displayUuid, Vec3 startPos, Vec3 outDir) {
+            this.displayUuid = displayUuid;
+            this.pos = startPos;
+            this.outDir = outDir;
+        }
+    }
+
+    private static final class ScheduledTremorRing {
+        final Vec3 origin;
+        final double radius;
+        final int spikeCount;
+        int delayTicks;
+
+        ScheduledTremorRing(Vec3 origin, double radius, int spikeCount, int delayTicks) {
+            this.origin = origin;
+            this.radius = radius;
+            this.spikeCount = spikeCount;
+            this.delayTicks = delayTicks;
+        }
+    }
+
+    private static final class ActiveTremorSpike {
+        final UUID displayUuid;
+        final BlockState blockState;
+        final Transformation eruptedTrans;
+        final Transformation retractedTrans;
+        int age = 0;
+        final int retractStartAge;
+        final int maxAge;
+
+        ActiveTremorSpike(UUID displayUuid, BlockState blockState,
+                          Transformation eruptedTrans, Transformation retractedTrans,
+                          int retractStartAge, int maxAge) {
+            this.displayUuid = displayUuid;
+            this.blockState = blockState;
+            this.eruptedTrans = eruptedTrans;
+            this.retractedTrans = retractedTrans;
+            this.retractStartAge = retractStartAge;
+            this.maxAge = maxAge;
+        }
+    }
 
     public IllagerKingEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -349,12 +433,26 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
         if (waveCooldown > 0) waveCooldown--;
         if (sweepCooldown > 0) sweepCooldown--;
         if (slamCooldown > 0) slamCooldown--;
+        if (chargeCooldown > 0) chargeCooldown--;
+        if (throwCooldown > 0) throwCooldown--;
+        if (tremorCooldown > 0) tremorCooldown--;
         if (guardHintCooldown > 0) guardHintCooldown--;
         if (playerAggroTimer > 0) playerAggroTimer--;
 
         // 持续推进中的「裂地翡翠斩」剑气震波（二阶段为三向扇形波）
         if (waveTicks > 0) {
             tickEmeraldWave();
+        }
+
+        // 持续推进中的「旋风战戟回旋镖」与「皇权震岳」同心翡翠地刺阵
+        if (activeBoomerang != null) {
+            tickActiveBoomerang();
+        }
+        if (!scheduledTremorRings.isEmpty()) {
+            tickScheduledTremorRings();
+        }
+        if (!activeTremorSpikes.isEmpty()) {
+            tickActiveTremorSpikes();
         }
 
         // 持续维持「斩首号令」集火约 5.5 秒
@@ -487,6 +585,23 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             addWeighted(weightedPool, STATE_HALBERD_SLAM, w);
         }
 
+        // 6. 霸王铁戟突刺（中远距高速穿阵突刺，P2 二连折返；撞墙或正面举盾触发硬直）
+        if (chargeCooldown <= 0 && distSq >= 25.0D && distSq <= 324.0D) {
+            int w = isPhaseTwo() ? 5 : 4;
+            addWeighted(weightedPool, STATE_TYRANT_CHARGE, w);
+        }
+
+        // 7. 旋风战戟回旋镖（中远距 14 格去回双段穿刺，可跳跃/侧闪）
+        if (throwCooldown <= 0 && activeBoomerang == null && distSq >= 36.0D && distSq <= 360.0D) {
+            addWeighted(weightedPool, STATE_HALBERD_THROW, 4);
+        }
+
+        // 8. 皇权震岳（插戟引爆 R=5 / R=9 双同心翡翠地刺环，可起跳躲避）
+        if (tremorCooldown <= 0 && distSq <= 144.0D) {
+            int w = isPhaseTwo() ? 5 : 4;
+            addWeighted(weightedPool, STATE_ROYAL_TREMOR, w);
+        }
+
         if (weightedPool.isEmpty()) {
             // 贴脸时全部大招恰好都在冷却，兜底补一次重戟砸地防止发呆
             if (distSq <= 16.0D) {
@@ -504,6 +619,9 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             case STATE_EMERALD_WAVE -> startEmeraldWave(target);
             case STATE_SWEEP_SPIN -> startSweepSpin();
             case STATE_HALBERD_SLAM -> startHalberdSlam();
+            case STATE_TYRANT_CHARGE -> startTyrantCharge(target);
+            case STATE_HALBERD_THROW -> startHalberdThrow(target);
+            case STATE_ROYAL_TREMOR -> startRoyalTremor();
             default -> startHalberdSlam();
         }
     }
@@ -573,6 +691,29 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
         this.waveDir = flat.lengthSqr() > 1e-4 ? flat.normalize() : new Vec3(0, 0, 1);
         startAction(STATE_EMERALD_WAVE);
         this.waveCooldown = isPhaseTwo() ? 145 : 190;
+    }
+
+    private void startTyrantCharge(LivingEntity target) {
+        Vec3 to = target.position().subtract(this.position());
+        Vec3 flat = new Vec3(to.x, 0.0D, to.z);
+        this.chargeDir = flat.lengthSqr() > 1e-4 ? flat.normalize() : new Vec3(0, 0, 1);
+        this.chargeLegsRemaining = isPhaseTwo() ? 2 : 1;
+        this.chargeHitIds.clear();
+        startAction(STATE_TYRANT_CHARGE);
+        this.chargeCooldown = isPhaseTwo() ? 150 : 195;
+    }
+
+    private void startHalberdThrow(LivingEntity target) {
+        Vec3 to = target.position().subtract(this.position());
+        Vec3 flat = new Vec3(to.x, 0.0D, to.z);
+        this.throwDir = flat.lengthSqr() > 1e-4 ? flat.normalize() : new Vec3(0, 0, 1);
+        startAction(STATE_HALBERD_THROW);
+        this.throwCooldown = isPhaseTwo() ? 130 : 170;
+    }
+
+    private void startRoyalTremor() {
+        startAction(STATE_ROYAL_TREMOR);
+        this.tremorCooldown = isPhaseTwo() ? 185 : 230;
     }
 
     private Vec3 computeLeapLandingPos(LivingEntity target) {
@@ -649,6 +790,14 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             broadcastActionBarNearby(Component.literal("正面架开重戟砸地！灾厄之王短暂踉跄（受击 +25%）！")
                     .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
             ModNetwork.sendSpeechBubble(this, "「唔……区区盾牌，竟能架住战戟！」", getSpeechBorderRgb(), 60);
+        } else if ("charge_wall".equals(reason)) {
+            broadcastActionBarNearby(Component.literal("霸王突刺撞墙！灾厄之王陷入 2 秒晕眩硬直（受击 +25%）！")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            ModNetwork.sendSpeechBubble(this, "「唔……！竟敢诱本王撞上石壁！」", getSpeechBorderRgb(), 75);
+        } else if ("charge_shield".equals(reason)) {
+            broadcastActionBarNearby(Component.literal("完美铁盾挡下霸王突刺！灾厄之王硬直 2 秒（受击 +25%）！")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            ModNetwork.sendSpeechBubble(this, "「什么？！竟正面顶住了孤王的破阵冲锋！」", getSpeechBorderRgb(), 75);
         }
     }
 
@@ -820,9 +969,451 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             if (actionTimer >= 23) {
                 endAction(isPhaseTwo() ? 20 : 26);
             }
+        } else if (state == STATE_TYRANT_CHARGE) {
+            handleTyrantCharge(target);
+        } else if (state == STATE_HALBERD_THROW) {
+            handleHalberdThrow(target);
+        } else if (state == STATE_ROYAL_TREMOR) {
+            handleRoyalTremor();
         } else {
             endAction(20);
         }
+    }
+
+    private void handleTyrantCharge(LivingEntity target) {
+        if (actionTimer == 1) {
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.15F, 0.95F);
+            String line = isPhaseTwo() ? "「全军避让！领受孤王二连破阵突刺！」" : "「铁戟穿阵——挡我者碎！」";
+            ModNetwork.sendSpeechBubble(this, line, getSpeechBorderRgb(), 65);
+        }
+
+        // 1..10t 俯身蓄力并沿冲锋直线发射地面预警粒子
+        if (actionTimer <= 10) {
+            if (actionTimer <= 7 && target != null && target.isAlive()) {
+                Vec3 to = target.position().subtract(this.position());
+                Vec3 flat = new Vec3(to.x, 0.0D, to.z);
+                if (flat.lengthSqr() > 1e-4) {
+                    this.chargeDir = flat.normalize();
+                }
+            }
+            if (this.level() instanceof ServerLevel sl && actionTimer % 2 == 0) {
+                for (int step = 1; step <= 7; step++) {
+                    Vec3 pt = this.position().add(chargeDir.scale(step * 1.4D));
+                    sl.sendParticles(isPhaseTwo() ? ParticleTypes.FLAME : ParticleTypes.HAPPY_VILLAGER,
+                            pt.x, this.getY() + 0.25D, pt.z, 1, 0.12, 0.05, 0.12, 0.0);
+                }
+            }
+            return;
+        }
+
+        // 11..25t 高速压低长戟冲刺
+        if (actionTimer <= 25) {
+            if (actionTimer == 11) {
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.4F, 0.55F);
+            }
+            double speed = isPhaseTwo() ? 1.22D : 1.10D;
+            this.setDeltaMovement(chargeDir.x * speed, Math.min(0.05D, this.getDeltaMovement().y), chargeDir.z * speed);
+            this.hurtMarked = true;
+            float yaw = (float) (Mth.atan2(chargeDir.z, chargeDir.x) * (180.0D / Math.PI)) - 90.0F;
+            this.setYRot(yaw);
+            this.yBodyRot = yaw;
+            this.yHeadRot = yaw;
+
+            if (this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.CLOUD,
+                        this.getX(), this.getY() + 0.4D, this.getZ(), 2, 0.3, 0.15, 0.3, 0.03);
+                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                        this.getX() + chargeDir.x * 1.1D, this.getY() + 1.2D, this.getZ() + chargeDir.z * 1.1D,
+                        2, 0.25, 0.25, 0.25, 0.02);
+            }
+
+            // 撞墙 / 撞柱反制 -> 40t 晕眩硬直（受击 +25%）
+            if (actionTimer >= 13 && isWallCrashAhead(chargeDir)) {
+                enterStunned(DEFAULT_STUN_TICKS, "charge_wall");
+                return;
+            }
+
+            // 碰撞敌方与正面举盾反制检测
+            AABB hitBox = this.getBoundingBox().inflate(1.25D, 0.5D, 1.25D);
+            for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, hitBox,
+                    e -> e != this && e.isAlive() && !isRaidAlly(e) && !chargeHitIds.contains(e.getUUID()))) {
+                chargeHitIds.add(victim.getUUID());
+                if (victim instanceof Player player && isHeadOnShieldBlock(player)) {
+                    player.getUseItem().hurtAndBreak(6, player, p -> p.broadcastBreakEvent(p.getUsedItemHand()));
+                    this.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.5F, 0.85F);
+                    player.push(chargeDir.x * 0.40D, 0.15D, chargeDir.z * 0.40D);
+                    player.hurtMarked = true;
+                    enterStunned(DEFAULT_STUN_TICKS, "charge_shield");
+                    return;
+                }
+                victim.hurt(this.damageSources().mobAttack(this), isPhaseTwo() ? 11.0F : 9.5F);
+                victim.push(chargeDir.x * 0.85D, 0.38D, chargeDir.z * 0.85D);
+                victim.hurtMarked = true;
+            }
+            return;
+        }
+
+        // 冲刺收尾：二阶段还有下一段则立刻折返追击
+        if (actionTimer == 26 && chargeLegsRemaining > 1 && target != null && target.isAlive()) {
+            chargeLegsRemaining--;
+            chargeHitIds.clear();
+            Vec3 to = target.position().subtract(this.position());
+            Vec3 flat = new Vec3(to.x, 0.0D, to.z);
+            if (flat.lengthSqr() > 1e-4) {
+                this.chargeDir = flat.normalize();
+            }
+            this.actionTimer = 3; // 极短 7t 折返蓄力
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_STEP, SoundSource.HOSTILE, 1.2F, 0.9F);
+            return;
+        }
+
+        this.setDeltaMovement(this.getDeltaMovement().x * 0.45D, this.getDeltaMovement().y, this.getDeltaMovement().z * 0.45D);
+        if (actionTimer >= 31) {
+            endAction(isPhaseTwo() ? 20 : 26);
+        }
+    }
+
+    private boolean isWallCrashAhead(Vec3 dir) {
+        if (this.horizontalCollision) {
+            return true;
+        }
+        Vec3 checkLow = this.position().add(dir.scale(1.30D)).add(0.0D, 0.65D, 0.0D);
+        Vec3 checkHigh = this.position().add(dir.scale(1.30D)).add(0.0D, 1.75D, 0.0D);
+        BlockPos bp1 = BlockPos.containing(checkLow);
+        BlockPos bp2 = BlockPos.containing(checkHigh);
+        return this.level().getBlockState(bp1).blocksMotion()
+                && this.level().getBlockState(bp2).blocksMotion();
+    }
+
+    private void handleHalberdThrow(LivingEntity target) {
+        if (actionTimer == 1) {
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 1.15F, 1.15F);
+            ModNetwork.sendSpeechBubble(this, "「旋风战戟——看你往哪躲！」", getSpeechBorderRgb(), 60);
+        }
+        if (actionTimer <= 9 && target != null && target.isAlive()) {
+            Vec3 to = target.position().subtract(this.position());
+            Vec3 flat = new Vec3(to.x, 0.0D, to.z);
+            if (flat.lengthSqr() > 1e-4) {
+                this.throwDir = flat.normalize();
+            }
+        }
+        if (actionTimer == 12 && !actionFired) {
+            actionFired = true;
+            spawnHalberdBoomerang();
+        }
+        if (actionTimer >= 24) {
+            endAction(isPhaseTwo() ? 18 : 24);
+        }
+    }
+
+    private void spawnHalberdBoomerang() {
+        if (!(this.level() instanceof ServerLevel sl)) {
+            return;
+        }
+        Vec3 startPos = this.position().add(throwDir.scale(1.3D)).add(0.0D, 1.15D, 0.0D);
+        UUID displayId = null;
+        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(sl);
+        if (display != null) {
+            display.setPos(startPos.x, startPos.y, startPos.z);
+            display.setNoGravity(true);
+            display.setInvulnerable(true);
+            display.noPhysics = true;
+            applyBlockDisplayNbt(display, Blocks.EMERALD_BLOCK.defaultBlockState(),
+                    createBoomerangTransform(0.0F), 0, 0);
+            sl.addFreshEntity(display);
+            displayId = display.getUUID();
+        }
+        this.activeBoomerang = new ActiveBoomerang(displayId, startPos, throwDir);
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.TRIDENT_THROW, SoundSource.HOSTILE, 1.4F, 0.78F);
+    }
+
+    private static Transformation createBoomerangTransform(float spinRad) {
+        Quaternionf rot = Axis.YP.rotation(spinRad).mul(Axis.ZP.rotationDegrees(12.0F));
+        return new Transformation(new Vector3f(-0.70F, -0.09F, -0.22F), rot, new Vector3f(1.40F, 0.18F, 0.44F), new Quaternionf());
+    }
+
+    private void tickActiveBoomerang() {
+        if (!(this.level() instanceof ServerLevel sl) || activeBoomerang == null) {
+            activeBoomerang = null;
+            return;
+        }
+        ActiveBoomerang b = activeBoomerang;
+        b.age++;
+
+        boolean finished = false;
+        if (b.age <= 12) {
+            // 去程：12t * 1.18 ≈ 14.1 格
+            b.pos = b.pos.add(b.outDir.scale(1.18D));
+        } else if (b.age <= 15) {
+            // 顶点滞空回旋提示
+            if (b.age == 13) {
+                b.returning = true;
+                sl.playSound(null, b.pos.x, b.pos.y, b.pos.z,
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.2F, 1.25F);
+            }
+        } else {
+            // 返程：平滑飞回灾厄之王手中
+            Vec3 kingHand = this.position().add(0.0D, 1.35D, 0.0D);
+            Vec3 toKing = kingHand.subtract(b.pos);
+            double dist = toKing.length();
+            if (dist <= 1.65D || b.age >= 32) {
+                finished = true;
+            } else {
+                b.pos = b.pos.add(toKing.normalize().scale(1.28D));
+            }
+        }
+
+        // 更新旋转翡翠战戟显示实体与尾迹粒子
+        if (b.displayUuid != null) {
+            Entity e = sl.getEntity(b.displayUuid);
+            if (e instanceof Display.BlockDisplay display && display.isAlive()) {
+                if (finished) {
+                    display.discard();
+                } else {
+                    display.setPos(b.pos.x, b.pos.y, b.pos.z);
+                    applyBlockDisplayNbt(display, Blocks.EMERALD_BLOCK.defaultBlockState(),
+                            createBoomerangTransform(b.age * 0.95F), 1, 0);
+                }
+            }
+        }
+
+        if (finished) {
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.TRIDENT_RETURN, SoundSource.HOSTILE, 1.0F, 0.9F);
+            activeBoomerang = null;
+            return;
+        }
+
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, b.pos.x, b.pos.y, b.pos.z, 3, 0.35, 0.12, 0.35, 0.02);
+        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, b.pos.x, b.pos.y, b.pos.z, 2, 0.45, 0.10, 0.45, 0.01);
+        if (b.age % 3 == 0) {
+            sl.sendParticles(ParticleTypes.SWEEP_ATTACK, b.pos.x, b.pos.y, b.pos.z, 1, 0.0, 0.0, 0.0, 0.0);
+        }
+
+        // 命中判定（去程与返程分别计一次；高度可起跳或侧闪规避）
+        Set<UUID> hitSet = b.returning ? b.returnHitIds : b.outHitIds;
+        AABB box = new AABB(b.pos.x - 1.50D, b.pos.y - 0.85D, b.pos.z - 1.50D,
+                b.pos.x + 1.50D, b.pos.y + 0.85D, b.pos.z + 1.50D);
+        for (LivingEntity victim : sl.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != this && e.isAlive() && !isRaidAlly(e) && !hitSet.contains(e.getUUID()))) {
+            hitSet.add(victim.getUUID());
+            victim.hurt(this.damageSources().mobAttack(this), isPhaseTwo() ? 10.0F : 8.5F);
+            Vec3 pushDir = b.returning ? this.position().subtract(b.pos) : b.outDir;
+            Vec3 flatPush = new Vec3(pushDir.x, 0.0D, pushDir.z);
+            if (flatPush.lengthSqr() > 1e-4) flatPush = flatPush.normalize();
+            victim.push(flatPush.x * 0.45D, 0.22D, flatPush.z * 0.45D);
+            victim.hurtMarked = true;
+        }
+    }
+
+    private void handleRoyalTremor() {
+        if (actionTimer == 1) {
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.HOSTILE, 1.35F, 0.78F);
+            ModNetwork.sendSpeechBubble(this, "「皇权震岳！翡翠地刺，破土而出！」", getSpeechBorderRgb(), 70);
+        }
+        if (actionTimer == 14 && !actionFired) {
+            actionFired = true;
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.95F, 0.65F);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_STEP, SoundSource.HOSTILE, 1.6F, 0.55F);
+            Vec3 origin = this.position();
+            // 排程两道同心翡翠震荡环：R=5.0（10t 地面预警）与 R=9.0（20t，即内环爆发后 10t 再爆发）
+            scheduledTremorRings.add(new ScheduledTremorRing(origin, 5.0D, 10, 10));
+            scheduledTremorRings.add(new ScheduledTremorRing(origin, 9.0D, 16, 20));
+        }
+        if (actionTimer >= 34) {
+            endAction(isPhaseTwo() ? 22 : 28);
+        }
+    }
+
+    private void tickScheduledTremorRings() {
+        if (!(this.level() instanceof ServerLevel sl)) {
+            scheduledTremorRings.clear();
+            return;
+        }
+        Iterator<ScheduledTremorRing> it = scheduledTremorRings.iterator();
+        while (it.hasNext()) {
+            ScheduledTremorRing ring = it.next();
+            ring.delayTicks--;
+            // 仅在最后 10t 显示该环清晰的地面预警圈
+            if (ring.delayTicks > 0 && ring.delayTicks <= 10 && ring.delayTicks % 2 == 0) {
+                int pts = ring.spikeCount * 2;
+                for (int i = 0; i < pts; i++) {
+                    double a = (Math.PI * 2.0D * i) / pts;
+                    double px = ring.origin.x + Math.cos(a) * ring.radius;
+                    double pz = ring.origin.z + Math.sin(a) * ring.radius;
+                    double py = findSurfaceY(sl, px, ring.origin.y, pz);
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, px, py + 0.15D, pz, 1, 0.05, 0.02, 0.05, 0.0);
+                    if (i % 2 == 0) {
+                        sl.sendParticles(ParticleTypes.CRIT, px, py + 0.22D, pz, 1, 0.03, 0.02, 0.03, 0.0);
+                    }
+                }
+            }
+            if (ring.delayTicks <= 0) {
+                eruptTremorRing(sl, ring);
+                it.remove();
+            }
+        }
+    }
+
+    private void eruptTremorRing(ServerLevel sl, ScheduledTremorRing ring) {
+        sl.playSound(null, ring.origin.x, ring.origin.y, ring.origin.z,
+                SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5F, 0.72F);
+        sl.playSound(null, ring.origin.x, ring.origin.y, ring.origin.z,
+                SoundEvents.RAVAGER_STEP, SoundSource.HOSTILE, 1.3F, 0.65F);
+
+        BlockState emeraldState = Blocks.EMERALD_BLOCK.defaultBlockState();
+        BlockState slateState = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+
+        for (int i = 0; i < ring.spikeCount; i++) {
+            double a = (Math.PI * 2.0D * i) / ring.spikeCount;
+            double sx = ring.origin.x + Math.cos(a) * ring.radius;
+            double sz = ring.origin.z + Math.sin(a) * ring.radius;
+            double sy = findSurfaceY(sl, sx, ring.origin.y, sz);
+            Vec3 sp = new Vec3(sx, sy, sz);
+
+            float outYaw = (float) (-a);
+            Quaternionf outerRot = Axis.YP.rotation(outYaw).mul(Axis.ZP.rotationDegrees(14.0F));
+            Quaternionf innerRot = Axis.YP.rotation(outYaw + (float) (Math.PI / 4.0D)).mul(Axis.ZP.rotationDegrees(10.0F));
+
+            // 暗黑深板岩底座 + 亮翠翡翠尖晶（零地形破坏！）
+            spawnTremorSpikePiece(sl, sp, slateState,
+                    new Transformation(new Vector3f(-0.26F, -1.6F, -0.26F), outerRot, new Vector3f(0.52F, 0.25F, 0.52F), new Quaternionf()),
+                    new Transformation(new Vector3f(-0.26F, -0.25F, -0.26F), outerRot, new Vector3f(0.52F, 1.45F, 0.52F), new Quaternionf()),
+                    16, 21);
+            spawnTremorSpikePiece(sl, sp, emeraldState,
+                    new Transformation(new Vector3f(-0.15F, -1.8F, -0.15F), innerRot, new Vector3f(0.30F, 0.25F, 0.30F), new Quaternionf()),
+                    new Transformation(new Vector3f(-0.15F, -0.15F, -0.15F), innerRot, new Vector3f(0.30F, 2.25F, 0.30F), new Quaternionf()),
+                    16, 21);
+
+            sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, sx, sy + 0.9D, sz, 3, 0.2, 0.5, 0.2, 0.06);
+        }
+
+        // 环形伤害判定（高跳可躲避地面尖刺！）
+        double searchR = ring.radius + 2.2D;
+        AABB box = new AABB(ring.origin.x - searchR, ring.origin.y - 3.0D, ring.origin.z - searchR,
+                ring.origin.x + searchR, ring.origin.y + 4.0D, ring.origin.z + searchR);
+        for (LivingEntity victim : sl.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != this && e.isAlive() && !isRaidAlly(e))) {
+            double dx = victim.getX() - ring.origin.x;
+            double dz = victim.getZ() - ring.origin.z;
+            double horizDist = Math.hypot(dx, dz);
+            if (Math.abs(horizDist - ring.radius) > 1.75D) {
+                continue;
+            }
+            double groundY = findSurfaceY(sl, victim.getX(), ring.origin.y, victim.getZ());
+            if (victim.getY() > groundY + 1.45D) {
+                continue; // 成功跳跃躲过地刺！
+            }
+            victim.hurt(this.damageSources().mobAttack(this), isPhaseTwo() ? 10.5F : 9.0F);
+            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 0));
+            Vec3 out = horizDist > 1e-4 ? new Vec3(dx / horizDist, 0.0D, dz / horizDist) : new Vec3(1.0D, 0.0D, 0.0D);
+            victim.push(out.x * 0.48D, 0.42D, out.z * 0.48D);
+            victim.hurtMarked = true;
+        }
+    }
+
+    private void spawnTremorSpikePiece(ServerLevel sl, Vec3 pos, BlockState state,
+                                       Transformation undergroundTrans, Transformation eruptedTrans,
+                                       int retractStartAge, int maxAge) {
+        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(sl);
+        if (display == null) {
+            return;
+        }
+        display.setPos(pos.x, pos.y, pos.z);
+        display.setNoGravity(true);
+        display.setInvulnerable(true);
+        display.noPhysics = true;
+        applyBlockDisplayNbt(display, state, undergroundTrans, 0, 0);
+        sl.addFreshEntity(display);
+        activeTremorSpikes.add(new ActiveTremorSpike(
+                display.getUUID(), state, eruptedTrans, undergroundTrans, retractStartAge, maxAge));
+    }
+
+    private void tickActiveTremorSpikes() {
+        if (!(this.level() instanceof ServerLevel sl)) {
+            activeTremorSpikes.clear();
+            return;
+        }
+        Iterator<ActiveTremorSpike> it = activeTremorSpikes.iterator();
+        while (it.hasNext()) {
+            ActiveTremorSpike spike = it.next();
+            spike.age++;
+            Entity e = sl.getEntity(spike.displayUuid);
+            if (!(e instanceof Display.BlockDisplay display) || !display.isAlive()) {
+                it.remove();
+                continue;
+            }
+            if (spike.age == 1) {
+                applyBlockDisplayNbt(display, spike.blockState, spike.eruptedTrans, 3, 0);
+            } else if (spike.age == spike.retractStartAge) {
+                applyBlockDisplayNbt(display, spike.blockState, spike.retractedTrans, 4, 0);
+            } else if (spike.age >= spike.maxAge) {
+                display.discard();
+                it.remove();
+            }
+        }
+    }
+
+    private static double findSurfaceY(ServerLevel sl, double x, double refY, double z) {
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        int startY = Mth.floor(refY);
+        if (sl.getBlockState(new BlockPos(bx, startY, bz)).blocksMotion()) {
+            for (int dy = 1; dy <= 4; dy++) {
+                BlockPos pos = new BlockPos(bx, startY + dy, bz);
+                if (!sl.getBlockState(pos).blocksMotion() && sl.getBlockState(pos.below()).blocksMotion()) {
+                    return pos.getY();
+                }
+            }
+        } else {
+            for (int dy = 0; dy <= 6; dy++) {
+                BlockPos pos = new BlockPos(bx, startY - dy, bz);
+                if (sl.getBlockState(pos).blocksMotion() && !sl.getBlockState(pos.above()).blocksMotion()) {
+                    return pos.getY() + 1.0D;
+                }
+            }
+        }
+        return refY;
+    }
+
+    private static void applyBlockDisplayNbt(Display.BlockDisplay display, BlockState state,
+                                             Transformation transformation,
+                                             int interpolationDuration, int startInterpolation) {
+        CompoundTag tag = display.saveWithoutId(new CompoundTag());
+        tag.put(Display.BlockDisplay.TAG_BLOCK_STATE, NbtUtils.writeBlockState(state));
+        Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, transformation)
+                .result()
+                .ifPresent(encoded -> tag.put(Display.TAG_TRANSFORMATION, encoded));
+        tag.putInt(Display.TAG_INTERPOLATION_DURATION, interpolationDuration);
+        tag.putInt(Display.TAG_START_INTERPOLATION, startInterpolation);
+        tag.putFloat(Display.TAG_VIEW_RANGE, 1.5F);
+        display.load(tag);
+    }
+
+    private void cleanupDisplays() {
+        if (this.level() instanceof ServerLevel sl) {
+            if (activeBoomerang != null && activeBoomerang.displayUuid != null) {
+                Entity e = sl.getEntity(activeBoomerang.displayUuid);
+                if (e != null) e.discard();
+            }
+            for (ActiveTremorSpike spike : activeTremorSpikes) {
+                Entity e = sl.getEntity(spike.displayUuid);
+                if (e != null) e.discard();
+            }
+        }
+        activeBoomerang = null;
+        scheduledTremorRings.clear();
+        activeTremorSpikes.clear();
     }
 
     private void spawnLeapWarningRing(double windupProgress) {
@@ -1246,6 +1837,7 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
 
     @Override
     public void die(DamageSource source) {
+        cleanupDisplays();
         super.die(source);
         if (!this.level().isClientSide() && !this.getTags().contains("tt_raid_boss")) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -1254,6 +1846,15 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             int emeralds = 4 + this.random.nextInt(3);
             this.spawnAtLocation(new ItemStack(Items.EMERALD, emeralds));
         }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide()) {
+            cleanupDisplays();
+            this.bossEvent.removeAllPlayers();
+        }
+        super.remove(reason);
     }
 
     @Override
@@ -1305,7 +1906,7 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
         controllers.add(new AnimationController<>(this, "main", 4, state -> {
             int act = getActionState();
             if (act == STATE_STUNNED) {
-                return state.setAndContinue(ANIM_IDLE);
+                return state.setAndContinue(ANIM_STUNNED);
             }
             if (act == STATE_HALBERD_SLAM) {
                 return state.setAndContinue(ANIM_SLAM);
@@ -1322,6 +1923,15 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
             if (act == STATE_EMERALD_WAVE) {
                 return state.setAndContinue(ANIM_EMERALD_WAVE);
             }
+            if (act == STATE_TYRANT_CHARGE) {
+                return state.setAndContinue(ANIM_TYRANT_CHARGE);
+            }
+            if (act == STATE_HALBERD_THROW) {
+                return state.setAndContinue(ANIM_HALBERD_THROW);
+            }
+            if (act == STATE_ROYAL_TREMOR) {
+                return state.setAndContinue(ANIM_ROYAL_TREMOR);
+            }
             if (state.isMoving()) {
                 return state.setAndContinue(ANIM_WALK);
             }
@@ -1329,7 +1939,7 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
         }).setAnimationSpeedHandler(king -> {
             int act = king.getActionState();
             if (act == STATE_STUNNED) {
-                return 0.35;
+                return 1.0;
             }
             if (act == STATE_RALLY_ROAR) {
                 return 0.68;

@@ -1,10 +1,15 @@
 package com.twelvetrials.bosses.entity;
 
+import com.mojang.math.Axis;
+import com.mojang.math.Transformation;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -20,6 +25,8 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,9 +43,13 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -79,19 +90,23 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     public static final int STATE_CHAIN_ORB = 5;
     public static final int STATE_EEL_DISCHARGE = 6;
     public static final int STATE_STUNNED = 7;
+    public static final int STATE_LIGHTNING_PYLONS = 8;
+    public static final int STATE_MAELSTROM_PULL = 9;
 
     private static final int OVERLOAD_STUN_TICKS = 40;   // 2.0s 过载短路虚弱硬直
+    private static final int PYLON_OVERLOAD_STUN_TICKS = 50; // 2.5s 导电雷柱逆向过载硬直
+    private static final int PYLON_LIFE_TICKS = 240;     // 12.0s 导电雷柱存在时长
     private static final int SEA_MINE_LIFE_TICKS = 160;  // 8.0s 浮游雷矿倒计时
     private static final int SPEECH_COLOR_P1 = 0x3CE0FF;
     private static final int SPEECH_COLOR_P2 = 0x9B6BFF;
 
     private static final int STUN_DURATION_TICKS = 20;   // 1.0s 麻痹僵直
     private static final int STUN_IMMUNITY_TICKS = 100;  // 5.0s 防连控免疫冷却
-    // 玩家陆地疾跑约 5.61 格/秒 (0.2806 格/tick)，水下基础巡航速度设为其 2 倍 (~11.2 格/秒)
-    private static final double WATER_CRUISE_SPEED = 0.60D;
-    private static final double WATER_P2_SPEED = 0.68D;
-    private static final double AIR_CRUISE_SPEED = 0.36D;
-    private static final double AIR_P2_SPEED = 0.44D;
+    // 调整水下巡航速度以保证水下近战交锋与反制手感
+    private static final double WATER_CRUISE_SPEED = 0.44D;
+    private static final double WATER_P2_SPEED = 0.52D;
+    private static final double AIR_CRUISE_SPEED = 0.34D;
+    private static final double AIR_P2_SPEED = 0.42D;
 
     private static final RawAnimation ANIM_SWIM = RawAnimation.begin().thenLoop("animation.thunder_scale_guardian.swim");
     private static final RawAnimation ANIM_BREATH = RawAnimation.begin().thenPlay("animation.thunder_scale_guardian.lightning_breath");
@@ -116,6 +131,11 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     private int surgeCooldown = 95;
     private int orbCooldown = 55;
     private int tailCooldown = 40;
+    private int pylonCooldown = 105;
+    private int maelstromCooldown = 125;
+    private int recoverySlowTicks = 0;
+    private int stunDurationTicks = OVERLOAD_STUN_TICKS;
+    private float stunDamageMult = 1.25F;
     private boolean actionFired = false;
     private boolean phaseTwoAnnounced = false;
     private float orbitAngle = 0.0F;
@@ -127,6 +147,22 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     private final Map<UUID, Integer> breathHitTick = new HashMap<>();
     private final Map<UUID, Integer> stunImmunityUntil = new HashMap<>();
     private final List<ThunderOrb> activeOrbs = new ArrayList<>();
+    private final List<LightningPylon> activePylons = new ArrayList<>();
+
+    private static final class LightningPylon {
+        final Vec3 pos;
+        int life = PYLON_LIFE_TICKS;
+        int hitsRemaining = 2;
+        int hitIcd = 0;
+        UUID coreDisplayUuid;
+        UUID capDisplayUuid;
+
+        LightningPylon(Vec3 pos, UUID coreDisplayUuid, UUID capDisplayUuid) {
+            this.pos = pos;
+            this.coreDisplayUuid = coreDisplayUuid;
+            this.capDisplayUuid = capDisplayUuid;
+        }
+    }
 
     private static class ThunderOrb {
         Vec3 pos;
@@ -216,7 +252,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && this.getActionState() == STATE_STUNNED) {
-            amount *= 1.25F;
+            amount *= this.stunDamageMult;
         }
         return super.hurt(source, amount);
     }
@@ -262,6 +298,9 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         if (surgeCooldown > 0) surgeCooldown--;
         if (orbCooldown > 0) orbCooldown--;
         if (tailCooldown > 0) tailCooldown--;
+        if (pylonCooldown > 0) pylonCooldown--;
+        if (maelstromCooldown > 0) maelstromCooldown--;
+        if (recoverySlowTicks > 0) recoverySlowTicks--;
 
         // 常驻电弧尾迹 + 水下高速气泡流粒子
         if (this.tickCount % 4 == 0 && this.level() instanceof ServerLevel sl) {
@@ -277,6 +316,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
 
         LivingEntity target = this.getTarget();
         tickActiveOrbs(target);
+        tickLightningPylons();
 
         if (target == null || !target.isAlive() || (target instanceof Player p && (p.isCreative() || p.isSpectator()))) {
             Player nearest = this.level().getNearestPlayer(this, 48.0D);
@@ -358,6 +398,17 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             candidates.add(STATE_CHAIN_ORB);
             candidates.add(STATE_CHAIN_ORB);
         }
+        // 7. 导电雷柱（召唤 3 根海晶金柱链接增幅雷电；击碎或引诱雷霆奔涌撞碎触发 2.5s 逆向过载硬直 +30% 承伤）
+        if (pylonCooldown <= 0 && activePylons.isEmpty() && distSq <= 576.0D) {
+            candidates.add(STATE_LIGHTNING_PYLONS);
+            candidates.add(STATE_LIGHTNING_PYLONS);
+            candidates.add(STATE_LIGHTNING_PYLONS);
+        }
+        // 8. 漩涡雷噬（2.2s 水雷漩涡牵引 -> 强力雷牙啃咬，可外逃或顺流举盾反制 2.0s 硬直）
+        if (maelstromCooldown <= 0 && distSq <= 225.0D) {
+            candidates.add(STATE_MAELSTROM_PULL);
+            candidates.add(STATE_MAELSTROM_PULL);
+        }
 
         if (candidates.isEmpty()) {
             return;
@@ -403,15 +454,24 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 startAction(STATE_CHAIN_ORB);
                 orbCooldown = isPhaseTwo() ? 120 : 160;
             }
+            case STATE_LIGHTNING_PYLONS -> {
+                startAction(STATE_LIGHTNING_PYLONS);
+                pylonCooldown = isPhaseTwo() ? 240 : 300;
+            }
+            case STATE_MAELSTROM_PULL -> {
+                startAction(STATE_MAELSTROM_PULL);
+                maelstromCooldown = isPhaseTwo() ? 175 : 230;
+            }
         }
     }
 
     private void steerOrbitTarget(LivingEntity target) {
         boolean inWater = this.isInWater();
-        // 水下盘旋更迅捷灵动，游速达到玩家疾跑的 ~2 倍 (约 11.2 格/秒)
-        orbitAngle += inWater ? (isPhaseTwo() ? 0.074F : 0.062F) : (isPhaseTwo() ? 0.044F : 0.032F);
-        double desiredRadius = inWater ? 11.5D : 10.0D;
-        double desiredY = target.getY() + (target.isInWater() ? 1.0D : 2.5D) + Math.sin(this.tickCount * 0.10D) * 0.85D;
+        double slowFactor = this.recoverySlowTicks > 0 ? 0.55D : 1.0D;
+        // 适中的盘旋速度与轨道半径，让水下近战与反制交锋更有互动感
+        orbitAngle += (inWater ? (isPhaseTwo() ? 0.056F : 0.046F) : (isPhaseTwo() ? 0.042F : 0.032F)) * (float) slowFactor;
+        double desiredRadius = inWater ? 8.8D : 8.5D;
+        double desiredY = target.getY() + (target.isInWater() ? 0.9D : 2.2D) + Math.sin(this.tickCount * 0.10D) * 0.75D;
         Vec3 goal = new Vec3(
                 target.getX() + Math.cos(orbitAngle) * desiredRadius,
                 desiredY,
@@ -420,12 +480,12 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         Vec3 diff = goal.subtract(this.position());
         double len = diff.length();
         if (len > 0.4D) {
-            double maxSpeed = inWater
+            double maxSpeed = (inWater
                     ? (isPhaseTwo() ? WATER_P2_SPEED : WATER_CRUISE_SPEED)
-                    : (isPhaseTwo() ? AIR_P2_SPEED : AIR_CRUISE_SPEED);
-            double speed = Math.min(maxSpeed, len * (inWater ? 0.22D : 0.14D));
+                    : (isPhaseTwo() ? AIR_P2_SPEED : AIR_CRUISE_SPEED)) * slowFactor;
+            double speed = Math.min(maxSpeed, len * (inWater ? 0.19D : 0.14D));
             Vec3 desiredVel = diff.normalize().scale(speed);
-            double blend = inWater ? 0.36D : 0.26D;
+            double blend = inWater ? 0.30D : 0.24D;
             this.setDeltaMovement(this.getDeltaMovement().lerp(desiredVel, blend));
         }
     }
@@ -449,12 +509,16 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     }
 
     private void endAction(int cd) {
+        int prevState = getActionState();
         this.setActionState(STATE_SWIM);
         this.actionTimer = 0;
         this.actionFired = false;
         this.hitThisAction.clear();
         this.breathHitTick.clear();
-        this.actionCooldown = isPhaseTwo() ? Math.max(16, (int) (cd * 0.75F)) : cd;
+        this.actionCooldown = isPhaseTwo() ? Math.max(18, (int) (cd * 0.78F)) : cd;
+        if (prevState != STATE_SWIM && prevState != STATE_STUNNED) {
+            this.recoverySlowTicks = 14; // 技能后摇短暂缓游窗口，方便近战反打
+        }
     }
 
     private void handleActiveAction(LivingEntity target) {
@@ -602,6 +666,9 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                     victim.hurtMarked = true;
                     applyThunderStun(victim);
                 }
+                if (checkSurgePylonCrash()) {
+                    return;
+                }
                 if ((actionTimer >= 12 && this.horizontalCollision) || isSolidBlockAhead(surgeDir)) {
                     enterOverloadStun(false);
                     return;
@@ -611,7 +678,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 endAction(26);
             }
         } else if (state == STATE_STUNNED) {
-            // 过载短路硬直：停止游动与冲势，持续爆出电弧与黑烟，承受 +25% 伤害
+            // 过载短路硬直：停止游动与冲势，持续爆出电弧与黑烟，承受 +25%/+30% 伤害
             this.setDeltaMovement(Vec3.ZERO);
             if (this.level() instanceof ServerLevel sl && actionTimer % 2 == 0) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.5, this.getZ(),
@@ -623,7 +690,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 0.9F, 1.55F);
             }
-            if (actionTimer >= OVERLOAD_STUN_TICKS) {
+            if (actionTimer >= this.stunDurationTicks) {
                 endAction(24);
             }
         } else if (state == STATE_TAIL_WHIP) {
@@ -644,6 +711,26 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             if (actionTimer >= 18) {
                 endAction(24);
             }
+        } else if (state == STATE_LIGHTNING_PYLONS) {
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.75D));
+            if (actionTimer == 1) {
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.8F, 1.25F);
+                emitSpeechBubble("海晶雷柱，列阵充能——雷霆威势将随柱倍增！", 80);
+            }
+            if (actionTimer < 16 && actionTimer % 3 == 0 && this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.6D, this.getZ(), 14, 1.6, 0.9, 1.6, 0.08);
+                sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.8D, this.getZ(), 6, 1.2, 0.8, 1.2, 0.04);
+            }
+            if (actionTimer == 16 && !actionFired) {
+                actionFired = true;
+                summonLightningPylons(target);
+            }
+            if (actionTimer >= 28) {
+                endAction(26);
+            }
+        } else if (state == STATE_MAELSTROM_PULL) {
+            handleMaelstromPull(target);
         } else {
             endAction(20);
         }
@@ -700,7 +787,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 int lastHit = breathHitTick.getOrDefault(victim.getUUID(), -9999);
                 if (this.tickCount - lastHit >= 6) {
                     breathHitTick.put(victim.getUUID(), this.tickCount);
-                    float dmg = isPhaseTwo() ? 5.5F : 4.5F;
+                    float dmg = (isPhaseTwo() ? 5.5F : 4.5F) * getPylonDamageMult();
                     victim.hurt(this.damageSources().lightningBolt(), dmg);
                     applyThunderStun(victim);
                 }
@@ -744,7 +831,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             if (victim.distanceToSqr(center) > radius * radius) continue;
             if (!secondWave && !hitThisAction.contains(victim.getUUID())) {
                 hitThisAction.add(victim.getUUID());
-                float dmg = (isPhaseTwo() ? 10.0F : 8.5F) * (victim.isInWater() ? 1.25F : 1.0F);
+                float dmg = (isPhaseTwo() ? 10.0F : 8.5F) * (victim.isInWater() ? 1.25F : 1.0F) * getPylonDamageMult();
                 victim.hurt(this.damageSources().lightningBolt(), dmg);
                 applyThunderStun(victim);
                 Vec3 push = victim.position().subtract(this.position());
@@ -793,7 +880,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             AABB box = new AABB(pt.x - 2.6, pt.y - 1.5, pt.z - 2.6, pt.x + 2.6, pt.y + 3.5, pt.z + 2.6);
             for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box,
                     e -> e != this && e.isAlive())) {
-                victim.hurt(this.damageSources().lightningBolt(), 10.0F);
+                victim.hurt(this.damageSources().lightningBolt(), 10.0F * getPylonDamageMult());
                 applyThunderStun(victim);
             }
         }
@@ -856,7 +943,302 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
         return false;
     }
 
+    private float getPylonDamageMult() {
+        return this.activePylons.isEmpty() ? 1.0F : 1.20F;
+    }
+
+    private void summonLightningPylons(LivingEntity target) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        cleanupLightningPylons();
+
+        int count = 3;
+        double baseAngle = this.random.nextDouble() * Math.PI * 2.0D;
+        Vec3 anchor = target != null ? this.position().lerp(target.position(), 0.35D) : this.position();
+        for (int i = 0; i < count; i++) {
+            double ang = baseAngle + (Math.PI * 2.0D * i) / count;
+            double dist = 6.5D + this.random.nextDouble() * 2.5D;
+            double px = anchor.x + Math.cos(ang) * dist;
+            double pz = anchor.z + Math.sin(ang) * dist;
+            double py = anchor.y + 0.5D;
+            Vec3 pos = new Vec3(px, py, pz);
+
+            UUID coreId = spawnPylonBlockDisplay(sl, pos, Blocks.SEA_LANTERN.defaultBlockState(),
+                    new Transformation(new Vector3f(-0.32F, -0.2F, -0.32F), new Quaternionf(),
+                            new Vector3f(0.64F, 2.1F, 0.64F), new Quaternionf()));
+            UUID capId = spawnPylonBlockDisplay(sl, pos, Blocks.GOLD_BLOCK.defaultBlockState(),
+                    new Transformation(new Vector3f(-0.46F, -0.45F, -0.46F), Axis.YP.rotationDegrees(45.0F),
+                            new Vector3f(0.92F, 0.42F, 0.92F), new Quaternionf()));
+
+            activePylons.add(new LightningPylon(pos, coreId, capId));
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, px, py + 1.0D, pz, 24, 0.55, 1.0, 0.55, 0.14);
+            sl.sendParticles(ParticleTypes.END_ROD, px, py + 1.2D, pz, 12, 0.45, 0.85, 0.45, 0.06);
+        }
+
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 1.5F, 1.35F);
+        sendActionBarNearby(Component.literal("⚡ 3 根导电雷柱已展开！近战/射击击碎或引诱雷霆冲锋撞碎可引发 2.5s 逆向过载硬直！")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+    }
+
+    private static UUID spawnPylonBlockDisplay(ServerLevel sl, Vec3 pos, BlockState state, Transformation trans) {
+        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(sl);
+        if (display == null) return null;
+        display.setPos(pos.x, pos.y, pos.z);
+        display.setNoGravity(true);
+        display.setInvulnerable(true);
+        display.noPhysics = true;
+        CompoundTag tag = display.saveWithoutId(new CompoundTag());
+        tag.put(Display.BlockDisplay.TAG_BLOCK_STATE, NbtUtils.writeBlockState(state));
+        Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, trans)
+                .result()
+                .ifPresent(encoded -> tag.put(Display.TAG_TRANSFORMATION, encoded));
+        tag.putFloat(Display.TAG_VIEW_RANGE, 1.6F);
+        CompoundTag bright = new CompoundTag();
+        bright.putInt("block", 15);
+        bright.putInt("sky", 15);
+        tag.put(Display.TAG_BRIGHTNESS, bright);
+        display.load(tag);
+        sl.addFreshEntity(display);
+        return display.getUUID();
+    }
+
+    private void tickLightningPylons() {
+        if (activePylons.isEmpty() || !(this.level() instanceof ServerLevel sl)) return;
+        Vec3 bossCenter = this.position().add(0.0D, 1.5D, 0.0D);
+        Iterator<LightningPylon> it = activePylons.iterator();
+        while (it.hasNext()) {
+            LightningPylon pylon = it.next();
+            pylon.life--;
+            if (pylon.hitIcd > 0) pylon.hitIcd--;
+
+            Vec3 center = pylon.pos.add(0.0D, 0.95D, 0.0D);
+
+            // 1. 导电电弧链接雷柱与 Boss
+            if (this.tickCount % 4 == 0) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y, center.z, 3, 0.4, 0.85, 0.4, 0.04);
+                for (int s = 1; s <= 7; s++) {
+                    Vec3 pt = center.lerp(bossCenter, s / 7.0D).add(
+                            (this.random.nextDouble() - 0.5D) * 0.25D,
+                            (this.random.nextDouble() - 0.5D) * 0.25D,
+                            (this.random.nextDouble() - 0.5D) * 0.25D);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pt.x, pt.y, pt.z, 1, 0.03, 0.03, 0.03, 0.02);
+                    if (s % 2 == 0) {
+                        sl.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0.0);
+                    }
+                }
+            }
+
+            // 2. 投射物 1 击击碎（1.4 格内）
+            List<Projectile> projHits = sl.getEntitiesOfClass(Projectile.class,
+                    new AABB(center, center).inflate(1.4D),
+                    p -> p.isAlive() && p.getOwner() != this);
+            if (!projHits.isEmpty()) {
+                projHits.get(0).discard();
+                shatterPylonAndOverload(sl, pylon, false);
+                it.remove();
+                continue;
+            }
+
+            // 3. 玩家近战挥砍击碎（3.5 格内面向雷柱，2 击击碎）
+            if (pylon.hitIcd <= 0) {
+                for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(center, center).inflate(3.5D),
+                        pl -> pl.isAlive() && !pl.isSpectator() && pl.swinging)) {
+                    Vec3 toPylon = center.subtract(p.getEyePosition());
+                    if (toPylon.lengthSqr() <= 3.5D * 3.5D && toPylon.lengthSqr() > 1e-4
+                            && p.getViewVector(1.0F).normalize().dot(toPylon.normalize()) > 0.35D) {
+                        pylon.hitsRemaining--;
+                        pylon.hitIcd = 6;
+                        sl.playSound(null, center.x, center.y, center.z,
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.4F, 1.35F);
+                        sl.sendParticles(ParticleTypes.CRIT, center.x, center.y, center.z, 12, 0.4, 0.6, 0.4, 0.14);
+                        break;
+                    }
+                }
+                if (pylon.hitsRemaining <= 0) {
+                    shatterPylonAndOverload(sl, pylon, false);
+                    it.remove();
+                    continue;
+                }
+            }
+
+            if (pylon.life <= 0) {
+                discardPylonDisplays(sl, pylon);
+                it.remove();
+            }
+        }
+    }
+
+    private boolean checkSurgePylonCrash() {
+        if (activePylons.isEmpty() || !(this.level() instanceof ServerLevel sl)) return false;
+        Vec3 bossCenter = this.position().add(0.0D, 1.3D, 0.0D);
+        Iterator<LightningPylon> it = activePylons.iterator();
+        while (it.hasNext()) {
+            LightningPylon pylon = it.next();
+            Vec3 center = pylon.pos.add(0.0D, 0.95D, 0.0D);
+            if (center.distanceToSqr(bossCenter) <= 2.8D * 2.8D) {
+                shatterPylonAndOverload(sl, pylon, true);
+                it.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void shatterPylonAndOverload(ServerLevel sl, LightningPylon pylon, boolean surgeCrash) {
+        Vec3 center = pylon.pos.add(0.0D, 0.95D, 0.0D);
+        Vec3 bossCenter = this.position().add(0.0D, 1.5D, 0.0D);
+        discardPylonDisplays(sl, pylon);
+
+        sl.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.8F, 0.85F);
+        sl.playSound(null, center.x, center.y, center.z,
+                SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 1.8F, 1.5F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y, center.z, 36, 0.9, 1.2, 0.9, 0.22);
+        sl.sendParticles(ParticleTypes.END_ROD, center.x, center.y, center.z, 20, 0.7, 1.0, 0.7, 0.14);
+
+        // 逆向过载电弧回传轰击 Boss
+        for (int s = 0; s <= 12; s++) {
+            Vec3 pt = center.lerp(bossCenter, s / 12.0D);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pt.x, pt.y, pt.z, 3, 0.15, 0.15, 0.15, 0.06);
+            sl.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 2, 0.1, 0.1, 0.1, 0.03);
+        }
+
+        this.stunDurationTicks = PYLON_OVERLOAD_STUN_TICKS; // 2.5s
+        this.stunDamageMult = 1.30F;                        // +30% 承伤
+        startAction(STATE_STUNNED);
+        this.setDeltaMovement(Vec3.ZERO);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, bossCenter.x, bossCenter.y, bossCenter.z, 40, 1.6, 1.1, 1.6, 0.2);
+
+        sendActionBarNearby(Component.literal(
+                surgeCrash
+                        ? "⚡ 引诱雷霆冲锋撞碎雷柱！逆向过载硬直 2.5s（承受伤害 +30%）！"
+                        : "⚡ 导电雷柱击碎引发逆向过载！雷鳞守卫者硬直 2.5s（承受伤害 +30%）！"
+        ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        emitSpeechBubble("雷柱逆流……！竟敢反震吾之龙鳞！", 80);
+    }
+
+    private static void discardPylonDisplays(ServerLevel sl, LightningPylon pylon) {
+        if (pylon.coreDisplayUuid != null) {
+            Entity e = sl.getEntity(pylon.coreDisplayUuid);
+            if (e != null) e.discard();
+            pylon.coreDisplayUuid = null;
+        }
+        if (pylon.capDisplayUuid != null) {
+            Entity e = sl.getEntity(pylon.capDisplayUuid);
+            if (e != null) e.discard();
+            pylon.capDisplayUuid = null;
+        }
+    }
+
+    private void cleanupLightningPylons() {
+        if (this.level() instanceof ServerLevel sl) {
+            for (LightningPylon pylon : activePylons) {
+                discardPylonDisplays(sl, pylon);
+            }
+        }
+        activePylons.clear();
+    }
+
+    private void handleMaelstromPull(LivingEntity target) {
+        this.setDeltaMovement(this.getDeltaMovement().scale(0.70D));
+        Vec3 center = this.position().add(0.0D, 1.4D, 0.0D);
+
+        if (actionTimer == 1) {
+            this.level().playSound(null, center.x, center.y, center.z,
+                    SoundEvents.TRIDENT_RIPTIDE_3, SoundSource.HOSTILE, 1.8F, 0.68F);
+            emitSpeechBubble("涡流卷海——尽数坠入雷霆之口吧！", 80);
+            sendActionBarNearby(Component.literal("⚡ 雷鳞守卫者掀起漩涡吸力！远离漩涡或顺势正面举盾格挡雷牙啃咬！")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        }
+
+        // Ticks 1..44 (2.2s): 持续旋涡吸力牵引 <= 14 格内玩家
+        if (actionTimer <= 44) {
+            if (this.level() instanceof ServerLevel sl && actionTimer % 2 == 0) {
+                double ringR = 12.0D - (actionTimer / 44.0D) * 8.5D;
+                for (int i = 0; i < 16; i++) {
+                    double a = (Math.PI * 2.0D * i) / 16.0D + actionTimer * 0.25D;
+                    double px = center.x + Math.cos(a) * ringR;
+                    double pz = center.z + Math.sin(a) * ringR;
+                    sl.sendParticles(this.isInWater() ? ParticleTypes.BUBBLE : ParticleTypes.SPLASH,
+                            px, center.y, pz, 2, 0.15, 0.25, 0.15, 0.04);
+                    if (i % 2 == 0) {
+                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, px, center.y + 0.3D, pz, 1, 0.1, 0.15, 0.1, 0.03);
+                    }
+                }
+                if (actionTimer >= 36) {
+                    Vec3 mouth = getMouthPos();
+                    sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, mouth.x, mouth.y, mouth.z, 6, 0.45, 0.45, 0.45, 0.04);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, mouth.x, mouth.y, mouth.z, 8, 0.55, 0.55, 0.55, 0.08);
+                }
+            }
+            if (actionTimer == 36) {
+                this.level().playSound(null, center.x, center.y, center.z,
+                        SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.5F, 1.25F);
+            }
+
+            AABB pullBox = new AABB(center, center).inflate(14.0D, 8.0D, 14.0D);
+            for (Player p : this.level().getEntitiesOfClass(Player.class, pullBox,
+                    pl -> pl.isAlive() && !pl.isCreative() && !pl.isSpectator())) {
+                Vec3 toBoss = center.subtract(p.position().add(0.0D, 0.8D, 0.0D));
+                double dist = toBoss.length();
+                if (dist > 2.2D && dist <= 14.0D) {
+                    double strength = p.isInWater() ? 0.095D : 0.075D;
+                    Vec3 pull = toBoss.normalize().scale(strength);
+                    p.push(pull.x, pull.y * 0.55D, pull.z);
+                    p.hurtMarked = true;
+                }
+            }
+            return;
+        }
+
+        // Tick 45: 强力雷牙啃咬（正面举盾格挡触发 2.0s 硬直）
+        if (actionTimer == 45 && !actionFired) {
+            actionFired = true;
+            Vec3 mouth = getMouthPos();
+            this.level().playSound(null, mouth.x, mouth.y, mouth.z,
+                    SoundEvents.TRIDENT_THUNDER, SoundSource.HOSTILE, 1.8F, 0.92F);
+            this.level().playSound(null, mouth.x, mouth.y, mouth.z,
+                    SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.6F, 0.72F);
+
+            if (this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, mouth.x, mouth.y, mouth.z, 32, 1.4, 1.0, 1.4, 0.18);
+                sl.sendParticles(ParticleTypes.END_ROD, mouth.x, mouth.y, mouth.z, 16, 1.1, 0.9, 1.1, 0.10);
+            }
+
+            AABB biteBox = new AABB(mouth, mouth).inflate(4.6D, 3.0D, 4.6D);
+            boolean blocked = false;
+            float dmg = (isPhaseTwo() ? 16.0F : 13.0F) * getPylonDamageMult();
+            for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, biteBox,
+                    e -> e != this && e.isAlive() && !(e instanceof Player p && (p.isCreative() || p.isSpectator())))) {
+                if (victim instanceof Player player && isPlayerBlockingFacingThis(player)) {
+                    player.getUseItem().hurtAndBreak(6, player, p -> p.broadcastBreakEvent(p.getUsedItemHand()));
+                    this.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.6F, 0.85F);
+                    blocked = true;
+                    continue;
+                }
+                victim.hurt(this.damageSources().lightningBolt(), dmg);
+                applyThunderStun(victim);
+                Vec3 away = victim.position().subtract(this.position());
+                Vec3 flat = new Vec3(away.x, 0.0D, away.z);
+                if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
+                victim.push(flat.x * 0.95D, 0.35D, flat.z * 0.95D);
+                victim.hurtMarked = true;
+            }
+            if (blocked) {
+                enterOverloadStun(true);
+                return;
+            }
+        }
+
+        if (actionTimer >= 56) {
+            endAction(30);
+        }
+    }
+
     private void enterOverloadStun(boolean shielded) {
+        this.stunDurationTicks = OVERLOAD_STUN_TICKS;
+        this.stunDamageMult = 1.25F;
         startAction(STATE_STUNNED);
         this.setDeltaMovement(Vec3.ZERO);
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -1065,6 +1447,7 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
     @Override
     public void die(DamageSource source) {
         activeOrbs.clear();
+        cleanupLightningPylons();
         super.die(source);
         if (!this.level().isClientSide()) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -1073,6 +1456,14 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
             this.spawnAtLocation(new ItemStack(ModItems.THUNDER_SCALE_CORE.get()));
             this.spawnAtLocation(new ItemStack(Items.PRISMARINE_CRYSTALS, 4 + this.random.nextInt(4)));
         }
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (!this.level().isClientSide()) {
+            cleanupLightningPylons();
+        }
+        super.remove(reason);
     }
 
     @Override
@@ -1095,10 +1486,10 @@ public class ThunderScaleGuardianEntity extends Monster implements GeoEntity {
                 // 过载短路硬直无独立动画片段，安全回退游弋/待机姿态
                 return state.setAndContinue(ANIM_SWIM);
             }
-            if (act == STATE_LIGHTNING_BREATH) {
+            if (act == STATE_LIGHTNING_BREATH || act == STATE_MAELSTROM_PULL) {
                 return state.setAndContinue(ANIM_BREATH);
             }
-            if (act == STATE_STORM_CALL || act == STATE_EEL_DISCHARGE) {
+            if (act == STATE_STORM_CALL || act == STATE_EEL_DISCHARGE || act == STATE_LIGHTNING_PYLONS) {
                 return state.setAndContinue(ANIM_STORM);
             }
             if (act == STATE_THUNDER_SURGE) {
