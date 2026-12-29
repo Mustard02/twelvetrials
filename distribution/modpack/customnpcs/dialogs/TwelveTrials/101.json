@@ -63,7 +63,7 @@
     "OptionFaction1Points": 100,
     "DialogDisableEsc": 0b,
     "AvailabilityFaction": 0,
-    "DialogTitle": "龙娘向导 · 十二试炼总览",
+    "DialogTitle": "守望者向导 · 十二试炼总览",
     "AvailabilityDialog": 0,
     "AvailabilityFaction2": 0,
     "AvailabilityFactionId": -1,
@@ -71,8 +71,8 @@
     "DialogCommand": "",
     "AvailabilityDialogId": -1,
     "OptionFaction2Points": 100,
-    "DialogText": "勇士，你终于来了！我是守护试炼之门的绯金女武神—
-—龙娘。
+    "DialogText": "勇士，你终于来了！我是守护试炼之门的圣裔守望者—
+—银龙骑士。
 
 前方的十二试炼共有四大先锋：
 · 第一试炼：灾厄之王（袭击守护战）

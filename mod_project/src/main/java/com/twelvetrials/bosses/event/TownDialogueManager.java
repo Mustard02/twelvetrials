@@ -30,7 +30,7 @@ import java.util.Map;
 
 /**
  * 统一《巫师 3》风分支对话控制器：
- *  - 拦截 19 位起始圣城 CustomNPCs 及剧情龙娘的右键交互
+ *  - 拦截 19 位起始圣城 CustomNPCs 及剧情守望者（龙人）的右键交互
  *  - 根据当前 tt_stage 与支线状态动态切换多轮分支对话
  *  - 所有 NPC 剧情推进均由对话选项触发，彻底取代靠近自动推进与聊天栏快捷按钮
  */
@@ -78,7 +78,7 @@ public class TownDialogueManager {
             Map.entry("mother", "主角的母亲"),
             Map.entry("pig_farmer", "猪场主人"),
             Map.entry("doctor", "曙光医馆医师"),
-            Map.entry("dragon_girl", "绯金战神龙姬")
+            Map.entry("dragon_girl", "圣裔守望者")
     );
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -109,7 +109,7 @@ public class TownDialogueManager {
 
     public static void openDragonDialogue(ServerPlayer sp, TrialSentinelEntity dragon, String nodeId) {
         int stage = readStoryStage(sp);
-        String name = stage >= 13 ? "绯金战神龙姬" : (stage >= 6 ? "昏迷的龙娘" : "重伤的龙娘");
+        String name = stage >= 13 ? "圣裔守望者" : (stage >= 6 ? "昏迷的守望者" : "重伤的守望者");
         openNpcDialogue(sp, dragon.getId(), "dragon_girl", name, nodeId);
     }
 
@@ -121,7 +121,7 @@ public class TownDialogueManager {
         String speakerName = resolveSpeakerName(sp, speakerId, npcKey);
         int st = readStoryStage(sp);
 
-        // ---- 1. 主线龙娘分支推进 ----
+        // ---- 1. 主线守望者（龙人）分支推进 ----
         if ("dragon_girl".equals(npcKey)) {
             if ("carry_home".equals(optionId) && st == 5) {
                 ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
@@ -136,7 +136,7 @@ public class TownDialogueManager {
                 return;
             }
             if ("use_crystal".equals(optionId) && st == 12) {
-                openNpcDialogue(sp, speakerId, npcKey, "绯金战神龙姬", "awake");
+                openNpcDialogue(sp, speakerId, npcKey, "圣裔守望者", "awake");
                 return;
             }
             if ("go_south_gate".equals(optionId) && st == 12) {
@@ -145,7 +145,7 @@ public class TownDialogueManager {
                 return;
             }
             if ("show_shard".equals(optionId) && st == 14) {
-                openNpcDialogue(sp, speakerId, npcKey, "绯金战神龙姬", "shard_resonates");
+                openNpcDialogue(sp, speakerId, npcKey, "圣裔守望者", "shard_resonates");
                 return;
             }
             if ("finish_prologue".equals(optionId) && st == 14) {
@@ -158,7 +158,7 @@ public class TownDialogueManager {
                 if (ent instanceof TrialSentinelEntity dragon && !dragon.isDowned()) {
                     boolean next = !dragon.isFollowAlly();
                     dragon.setFollowAlly(next);
-                    openNpcDialogue(sp, speakerId, npcKey, "绯金战神龙姬", next ? "follow_on" : "follow_off");
+                    openNpcDialogue(sp, speakerId, npcKey, "圣裔守望者", next ? "follow_on" : "follow_off");
                     return;
                 }
             }
@@ -263,23 +263,23 @@ public class TownDialogueManager {
                     Entity ent = sp.serverLevel().getEntity(speakerId);
                     boolean atHome = ent != null && ent.blockPosition().distSqr(new BlockPos(-35, 75, 17)) < 100.0D;
                     if (atHome) {
-                        body = "她仍紧闭双眼、呼吸急促，眉心残留着诡异的暗灰气息。必须尽快请曙光医馆的梅琳达来看看！";
+                        body = "他仍紧闭双眼、呼吸急促，眉心残留着诡异的暗灰气息。必须尽快请曙光医馆的梅琳达来看看！";
                         opts.add(new OptionEntry("to_doctor", "先去请村医梅琳达诊断（推进至第二幕）", 1));
                     } else {
-                        body = "焦黑的陨坑里，银发龙娘勉强掀开半阖的金瞳，声音微弱得几乎被风吹散：\n「……别去……宫殿……他……追来了……」";
+                        body = "焦黑的陨坑里，银甲龙人守望者勉强掀开半阖的竖瞳，声音微弱得几乎被风吹散：\n「……别去……宫殿……他……追来了……」";
                         opts.add(new OptionEntry("carry_home", "坚持住！我这就背你回村里", 1));
                     }
                     opts.add(new OptionEntry("close", "先观察一下四周", 3));
                 } else if (st >= 6 && st <= 11) {
-                    body = "「……好冷……宫殿……」\n她仍在昏睡中发着低烧。请按 [J] 查看冒险日志，尽快带回治愈水晶。";
+                    body = "「……好冷……宫殿……」\n他仍在昏睡中发着低烧。请按 [J] 查看冒险日志，尽快带回治愈水晶。";
                     opts.add(new OptionEntry("close", "轻手轻脚退出房间", 3));
                 } else if (st == 12) {
                     if ("awake".equals(nodeId)) {
-                        body = "微光散去，龙娘缓缓撑起身子，金瞳重新燃起清亮锋芒：\n「是你救了我……灾厄之王不知从何获得了暴涨的力量，毁灭了整座圣殿。我听见外面响起了号角——我们去南凯旋门迎击他！」";
+                        body = "微光散去，龙人守望者缓缓撑起身子，竖瞳重新燃起清亮锋芒：\n「是你救了我……灾厄之王不知从何获得了暴涨的力量，毁灭了整座圣殿。我听见外面响起了号角——我们去南凯旋门迎击他！」";
                         opts.add(new OptionEntry("go_south_gate", "走，我们并肩去南凯旋门迎敌！", 1));
                     } else {
-                        body = "治愈水晶在你掌心轻轻震颤，似乎感应到了她体内盘踞的黑色侵蚀力量。";
-                        opts.add(new OptionEntry("use_crystal", "取出「治愈水晶」，驱散她体内的侵蚀", 1));
+                        body = "治愈水晶在你掌心轻轻震颤，似乎感应到了他体内盘踞的黑色侵蚀力量。";
+                        opts.add(new OptionEntry("use_crystal", "取出「治愈水晶」，驱散他体内的侵蚀", 1));
                         opts.add(new OptionEntry("close", "稍等片刻", 3));
                     }
                 } else if (st == 13) {
@@ -287,10 +287,10 @@ public class TownDialogueManager {
                     opts.add(new OptionEntry("close", "继续战斗！", 3));
                 } else if (st == 14) {
                     if ("shard_resonates".equals(nodeId)) {
-                        body = "你从行囊掏出北坡洞穴里捡到的「异常侵蚀晶石碎片」——刹那间，碎片竟与村口残留的暗影气息发出低鸣共振！\n龙娘脸色骤变：「果然……他的力量不是凭空来的，背后另有推手！」";
+                        body = "你从行囊掏出北坡洞穴里捡到的「异常侵蚀晶石碎片」——刹那间，碎片竟与村口残留的暗影气息发出低鸣共振！\n守望者脸色骤变：「果然……他的力量不是凭空来的，背后另有推手！」";
                         opts.add(new OptionEntry("finish_prologue", "为了父母和真相——我们一起踏上旅途！", 1));
                     } else {
-                        body = "黎明照亮残破的南凯旋门。龙娘凝望着灾厄之王退去的方向，轻声道：\n「他为何能突然拥有毁灭宫殿的力量？……我也毫无头绪。」";
+                        body = "黎明照亮残破的南凯旋门。守望者凝望着灾厄之王退去的方向，沉声道：\n「他为何能突然拥有毁灭宫殿的力量？……我也毫无头绪。」";
                         opts.add(new OptionEntry("show_shard", "掏出洞穴里捡到的异常侵蚀晶石碎片", 1));
                         opts.add(new OptionEntry("close", "再静静站一会儿", 3));
                     }
@@ -394,19 +394,19 @@ public class TownDialogueManager {
             }
             case "doctor" -> {
                 if ("doctor_sent".equals(nodeId)) {
-                    body = "北坡的「星辉法师塔」（-28, 75, -25）就在镇子北面。告诉塞勒涅，这姑娘身上缠着古怪的侵蚀咒力，她一定有办法！";
+                    body = "北坡的「星辉法师塔」（-28, 75, -25）就在镇子北面。告诉塞勒涅，这位龙人守望者身上缠着古怪的侵蚀咒力，她一定有办法！";
                     opts.add(new OptionEntry("close", "谢了梅琳达，我这就赶去！", 3));
                 } else if ("ask_cure".equals(nodeId)) {
                     body = "我试遍了金疮药与安神草，全被那层暗灰色的气息弹开了……这不是凡间伤口，唯有大法师塞勒涅掌握着炼制「治愈水晶」的秘法。";
                     opts.add(new OptionEntry("go_mage", "我这就去星辉法师塔求助塞勒涅！", 1));
                     opts.add(new OptionEntry("close", "我记下了。", 3));
                 } else if (st == 6) {
-                    body = "你从林子里背回来的那位姑娘……伤势太古怪了！她的伤口里掺杂着某种从未见过的黑色侵蚀力量。";
+                    body = "你从林子里背回来的那位龙人……伤势太古怪了！他的伤口里掺杂着某种从未见过的黑色侵蚀力量。";
                     opts.add(new OptionEntry("ask_cure", "普通的草药真的没办法吗？", 0));
                     opts.add(new OptionEntry("go_mage", "那该去找谁求救？", 1));
                     opts.add(new OptionEntry("close", "我再想想。", 3));
                 } else {
-                    body = "一定要快去快回，龙娘的体温越来越低了……";
+                    body = "一定要快去快回，守望者的体温越来越低了……";
                     opts.add(new OptionEntry("close", "嗯！", 3));
                 }
             }
@@ -422,7 +422,7 @@ public class TownDialogueManager {
                     body = "（塞勒涅接过不断渗出黑雾的晶石碎片，脸色微变）……这不是天然矿脉！这里的魔物是被某种外来能量强行催熟、侵蚀的。\n我立刻替你凝结「治愈水晶」——等等！你听见南边传来的号角声了吗？！";
                     opts.add(new OptionEntry("trigger_raid", "糟了！我必须立刻拿着水晶赶回村口！", 1));
                 } else if (st == 7) {
-                    body = "嘘……这锅星辉试剂正到凝晶的火候。你是为了那位重伤的龙娘而来吧？普通的草药救不了她。";
+                    body = "嘘……这锅星辉试剂正到凝晶的火候。你是为了那位重伤的龙人守望者而来吧？普通的草药救不了他。";
                     opts.add(new OptionEntry("ask_cave", "炼制「治愈水晶」需要什么材料？", 0));
                     opts.add(new OptionEntry("accept_cave", "直接告诉我洞穴位置，我这就去！", 1));
                     opts.add(new OptionEntry("close", "稍后我再来。", 3));
@@ -456,7 +456,7 @@ public class TownDialogueManager {
                     body = "已为你补发了一本《十二试炼 · 冒险日志》。随时按 [J] 键即可翻阅你的主线与委托记录。";
                     opts.add(new OptionEntry("close", "谢谢你，艾琳。", 3));
                 } else {
-                    body = "欢迎来到「赫拉圣城 · 曙光试炼镇」，旅人。圣殿高台之上，绯金战神龙姬正守望着十二试炼的古老盟约。";
+                    body = "欢迎来到「赫拉圣城 · 曙光试炼镇」，旅人。圣殿高台之上，圣裔守望者正守望着十二试炼的古老盟约。";
                     opts.add(new OptionEntry("give_journal", "请再给我一本《十二试炼 · 冒险日志》", 2));
                     opts.add(new OptionEntry("close", "告辞。", 3));
                 }
@@ -470,7 +470,7 @@ public class TownDialogueManager {
                 opts.add(new OptionEntry("close", "改天再来喝一杯。", 3));
             }
             case "bard" -> {
-                body = "♪ 绯金之翼掠过晨曦，十二盏灯塔等待归人……旅人，每一尊古老巨兽千年前都曾是试图拯救圣城的英雄。击败它们时，请慎重倾听内心。";
+                body = "♪ 曜白银翼掠过晨曦，十二盏灯塔等待归人……旅人，每一尊古老巨兽千年前都曾是试图拯救圣城的英雄。击败它们时，请慎重倾听内心。";
                 opts.add(new OptionEntry("close", "好动听的歌谣。", 3));
             }
             case "scholar" -> {
@@ -535,7 +535,7 @@ public class TownDialogueManager {
         for (var entry : NAME_TO_KEY.entrySet()) {
             if (entry.getValue().equals(npcKey)) return entry.getKey();
         }
-        return "龙娘";
+        return "守望者";
     }
 
     private static int readStoryStage(ServerPlayer sp) {

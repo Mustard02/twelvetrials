@@ -44,7 +44,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  * 翠羽村（疯狂大鸟剧情村庄）程序化精细建造器（造境工艺思路 · 100% 原版 1.20.1 方块）：
  *  1. 村口木石牌坊 & 渐变青石主道
  *  2. 中心鹅卵石广场 + 古石井 + 案板营火台（伏笔：结局案板求救）
- *  3. 绯金龙娘圣龛凉亭 + 圣裔守望者（龙娘）
+ *  3. 曜白银翼守望者圣龛凉亭 + 圣裔守望者（龙人）
  *  4. 老农福伯农舍（带内饰/悬挑坡屋顶/百叶窗花盆）+ 遭殃炼药锅现场 + 福伯 NPC + 散落线索
  *  5. 被疯鸟啄烂的麦田农庄（踩踏泥土/白渍/枯木）
  *  6. 被拆散的鸡圈（破损围栏/干草/4 只惊慌小鸡）
@@ -76,7 +76,7 @@ public class CrazyBirdVillageBuilder {
         // 2. 中心广场 + 古石井 + 案板营火台
         buildPlazaWellAndChoppingBlock(level, center, rng);
 
-        // 3. 绯金龙娘圣龛凉亭 & 生成龙娘 NPC
+        // 3. 曜白银翼守望者圣龛凉亭 & 生成圣裔守望者 NPC
         buildDragonShrine(level, center, rng);
 
         // 4. 老农福伯农舍 + 遭殃炼药锅现场 + 福伯 NPC
@@ -104,7 +104,7 @@ public class CrazyBirdVillageBuilder {
                         .withStyle(ChatFormatting.GREEN)));
         builder.sendSystemMessage(Component.literal("  · 村口牌坊: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() + 18) + ")").withStyle(ChatFormatting.GRAY));
         builder.sendSystemMessage(Component.literal("  · 案板广场 & 古石井: (" + center.getX() + ", " + center.getY() + ", " + center.getZ() + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 龙娘圣龛凉亭: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 12) + ")").withStyle(ChatFormatting.GRAY));
+        builder.sendSystemMessage(Component.literal("  · 守望者圣龛凉亭: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 12) + ")").withStyle(ChatFormatting.GRAY));
         builder.sendSystemMessage(Component.literal("  · 老农福伯 & 炼药锅: (" + (center.getX() - 9) + ", " + center.getY() + ", " + (center.getZ() + 4) + ")").withStyle(ChatFormatting.GRAY));
         builder.sendSystemMessage(Component.literal("  · 遭殃麦田: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() + 6) + ")  |  破鸡圈: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() - 6) + ")").withStyle(ChatFormatting.GRAY));
         builder.sendSystemMessage(Component.literal("  · 村后山林决战空地: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 28) + ")（染血石子处右键飞羽开战！）").withStyle(ChatFormatting.GRAY));
@@ -313,7 +313,7 @@ public class CrazyBirdVillageBuilder {
             set(level, s.offset(-2, 5, i), Blocks.DARK_OAK_FENCE.defaultBlockState());
             set(level, s.offset(2, 5, i), Blocks.DARK_OAK_FENCE.defaultBlockState());
         }
-        // 绯金双层翘角亭顶
+        // 曜白双层翘角亭顶
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 boolean edge = Math.abs(dx) == 3 || Math.abs(dz) == 3;
@@ -334,11 +334,11 @@ public class CrazyBirdVillageBuilder {
         // 内垂灯笼
         set(level, s.offset(0, 5, 0), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
 
-        // 生成绯金女武神龙娘（TrialSentinelEntity）
+        // 生成圣裔守望者（龙人）（TrialSentinelEntity）
         TrialSentinelEntity dragonGirl = ModEntities.TRIAL_SENTINEL.get().create(level);
         if (dragonGirl != null) {
             dragonGirl.moveTo(s.getX() + 0.5, s.getY() + 2.0, s.getZ() + 0.5, 0.0F, 0.0F);
-            dragonGirl.setCustomName(Component.literal("绯金女武神 · 龙娘").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            dragonGirl.setCustomName(Component.literal("圣裔守望者 · 龙人").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             dragonGirl.setCustomNameVisible(true);
             dragonGirl.setPersistenceRequired();
             level.addFreshEntity(dragonGirl);

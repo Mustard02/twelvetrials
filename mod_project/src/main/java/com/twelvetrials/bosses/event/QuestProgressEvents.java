@@ -38,7 +38,7 @@ public class QuestProgressEvents {
         int fateBossBit = -1;
         if (entity instanceof IllagerKingEntity && !entity.getTags().contains("tt_raid_boss")) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_ILLAGER_KING;
-            questTitle = "第一试炼：守护龙娘与灾厄之王";
+            questTitle = "第一试炼：守护守望者与灾厄之王";
             fateBossBit = 0;
         } else if (entity instanceof NetherSovereignEntity) {
             flagKey = CrazyBirdStoryEvents.NBT_KILLED_NETHER_SOVEREIGN;

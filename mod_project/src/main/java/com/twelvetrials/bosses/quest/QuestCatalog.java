@@ -77,11 +77,11 @@ public final class QuestCatalog {
             case "main_act3" -> switch (st) {
                 case 10 -> new QuestWaypoint(0, 75, 46, "曙光广场外缘");
                 case 11 -> new QuestWaypoint(-38, 75, 20, "主角之家 · 西后门");
-                case 12 -> new QuestWaypoint(-35, 75, 17, "主角之家 · 龙娘病床");
+                case 12 -> new QuestWaypoint(-35, 75, 17, "主角之家 · 守望者病床");
                 case 13 -> new QuestWaypoint(0, 65, 115, "南凯旋门 · 代行者");
                 default -> st < 10 ? new QuestWaypoint(0, 75, 46, "曙光广场") : null;
             };
-            case "main_act4" -> st <= 14 ? new QuestWaypoint(0, 65, 120, "南凯旋门 · 龙娘") : null;
+            case "main_act4" -> st <= 14 ? new QuestWaypoint(0, 65, 120, "南凯旋门 · 守望者") : null;
             default -> null;
         };
     }
@@ -227,7 +227,7 @@ public final class QuestCatalog {
         if (st >= 5) {
             ch.add(new ChronicleEntry("叁 · 林中巨响",
                     st >= 6
-                            ? "刚采下疗猪草药，西侧森林深处骤然响起震耳巨响。你在焦黑的陨坑中发现了一位化为人形、重伤昏迷的龙娘，她只留下了断续气音：「……别去……宫殿……」，身边掉落着焦黑龙鳞。你连忙将她背回了家。"
+                            ? "刚采下疗猪草药，西侧森林深处骤然响起震耳巨响。你在焦黑的陨坑中发现了一位重伤昏迷的龙人守望者，他只留下了断续气音：「……别去……宫殿……」，身边掉落着焦黑龙鳞。你连忙将他背回了家。"
                             : "刚采下疗猪草药，西侧森林深处骤然传来一声震耳巨响！快去坠落点看看发生了什么。"));
         }
 
@@ -277,8 +277,8 @@ public final class QuestCatalog {
         List<ChronicleEntry> ch = new ArrayList<>();
         ch.add(new ChronicleEntry("壹 · 古怪的伤势",
                 st >= 7
-                        ? "龙娘体表掺杂着古怪的黑色侵蚀力量，村医梅琳达的普通草药毫无作用，她指引你前往北侧的星辉法师塔求助大法师塞勒涅。"
-                        : "龙娘重伤昏迷在家中床上，伤口周围泛着诡异的气息。快去曙光医馆请村医梅琳达来诊断。"));
+                        ? "龙人守望者体表掺杂着古怪的黑色侵蚀力量，村医梅琳达的普通草药毫无作用，她指引你前往北侧的星辉法师塔求助大法师塞勒涅。"
+                        : "龙人守望者重伤昏迷在家中床上，伤口周围泛着诡异的气息。快去曙光医馆请村医梅琳达来诊断。"));
         if (st >= 7) {
             ch.add(new ChronicleEntry("贰 · 法师塔之托",
                     st >= 8
@@ -321,7 +321,7 @@ public final class QuestCatalog {
 
         String title = st >= 11 ? "第三幕：暗夜袭村与潜行救人" : "第三幕：村口异变";
         String giver = st == 10 ? "紧急异变"
-                : (st == 11 ? "危机潜行" : "龙娘");
+                : (st == 11 ? "危机潜行" : "守望者");
         String location = st == 10 ? "曙光广场外缘"
                 : (st == 11 ? "西侧小巷 · 主角之家"
                 : (st == 12 ? "主角之家" : "南凯旋门"));
@@ -332,28 +332,28 @@ public final class QuestCatalog {
             obj.add(new ObjectiveLine("避开广场守卫！贴西侧小巷 (X=-45) 潜行至主角之家西后门 (-38, 75, 20)", st >= 12, st == 11));
         }
         if (st >= 12) {
-            obj.add(new ObjectiveLine("在病床 (-35, 75, 17) 使用「治愈水晶」唤醒重伤的龙娘", st >= 13, st == 12));
+            obj.add(new ObjectiveLine("在病床 (-35, 75, 17) 使用「治愈水晶」唤醒重伤的守望者", st >= 13, st == 12));
         }
         if (st >= 13) {
-            obj.add(new ObjectiveLine("与龙娘在南凯旋门 (0, 65, 115) 击退灾厄代行者", st >= 14, st == 13));
+            obj.add(new ObjectiveLine("与守望者在南凯旋门 (0, 65, 115) 击退灾厄代行者", st >= 14, st == 13));
         }
 
         List<ChronicleEntry> ch = new ArrayList<>();
         ch.add(new ChronicleEntry("壹 · 雷暴笼罩圣城",
                 st >= 11
-                        ? "灾厄之王率兵将村民驱赶至广场逐个盘问龙娘下落——你的父母为掩护众人而倒下，地上只滚落出一块沾尘的温热干粮。"
+                        ? "灾厄之王率兵将村民驱赶至广场逐个盘问守望者下落——你的父母为掩护众人而倒下，地上只滚落出一块沾尘的温热干粮。"
                         : "带着治愈水晶刚赶回，雷暴与不祥号角已笼罩圣城。快赶往曙光广场外缘查看发生了什么！"));
         if (st >= 11) {
             ch.add(new ChronicleEntry("贰 · 潜行归家",
                     st >= 12
-                            ? "你沿着西侧小巷避开守卫潜回了家中，快用治愈水晶唤醒病床上的龙娘。"
+                            ? "你沿着西侧小巷避开守卫潜回了家中，快用治愈水晶唤醒病床上的守望者。"
                             : "广场中央已被灾厄守卫封锁。请沿着罗盘与青色光粒指引绕开守卫，贴着西侧墙根从后门悄然回家。"));
         }
         if (st >= 13) {
-            ch.add(new ChronicleEntry("叁 · 龙娘苏醒与南门交锋",
+            ch.add(new ChronicleEntry("叁 · 守望者苏醒与南门交锋",
                     st >= 14
-                            ? "龙娘在南门与你并肩击退了灾厄代行者，灾厄之王冷笑一声后暂时退去。"
-                            : "龙娘彻底清醒，告知灾厄之王毁灭宫殿的始末。她决定与你并肩前往南凯旋门迎击敌人！"));
+                            ? "守望者在南门与你并肩击退了灾厄代行者，灾厄之王冷笑一声后暂时退去。"
+                            : "守望者彻底清醒，告知灾厄之王毁灭宫殿的始末。他决定与你并肩前往南凯旋门迎击敌人！"));
         }
 
         List<ItemStack> rewards = new ArrayList<>();
@@ -382,17 +382,17 @@ public final class QuestCatalog {
         QuestStatus status = done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE;
 
         List<ObjectiveLine> obj = new ArrayList<>();
-        obj.add(new ObjectiveLine("黎明余波：在南凯旋门 (0, 65, 120) 与龙娘核对异常侵蚀晶石碎片", done, st == 14));
+        obj.add(new ObjectiveLine("黎明余波：在南凯旋门 (0, 65, 120) 与守望者核对异常侵蚀晶石碎片", done, st == 14));
         if (done) {
-            obj.add(new ObjectiveLine("立下誓言，与龙娘离开赫拉圣城踏上追查真相的旅途", true, false));
+            obj.add(new ObjectiveLine("立下誓言，与守望者离开赫拉圣城踏上追查真相的旅途", true, false));
         }
 
         List<ChronicleEntry> ch = new ArrayList<>();
         ch.add(new ChronicleEntry("壹 · 隐隐共鸣的晶石",
-                "黎明照亮残破的街巷。灾厄之王为何突然暴涨力量，龙娘同样不知情；当你掏出洞穴里捡到的异常侵蚀晶石碎片时，它竟与村口残留的暗影气息隐隐共鸣！"));
+                "黎明照亮残破的街巷。灾厄之王为何突然暴涨力量，守望者同样不知情；当你掏出洞穴里捡到的异常侵蚀晶石碎片时，它竟与村口残留的暗影气息隐隐共鸣！"));
         if (done) {
             ch.add(new ChronicleEntry("贰 · 踏上复仇与追查之途",
-                    "为了替父母报仇、查明晶石侵蚀的幕后推手，你与龙娘正式踏上了十二试炼的征程！"));
+                    "为了替父母报仇、查明晶石侵蚀的幕后推手，你与守望者正式踏上了十二试炼的征程！"));
         }
 
         List<ItemStack> rewards = List.of(
@@ -405,7 +405,7 @@ public final class QuestCatalog {
                 QuestCategory.MAIN,
                 status,
                 "第四幕：黎明余波与踏上旅途",
-                "绯金战神龙姬",
+                "圣裔守望者",
                 "南凯旋门",
                 "任意",
                 prog,
@@ -562,8 +562,8 @@ public final class QuestCatalog {
                 new ObjectiveLine("狂禽金羽", s.hasRelic(QuestSnapshot.RELIC_BIRD_FEATHER), !s.hasRelic(QuestSnapshot.RELIC_BIRD_FEATHER))
         );
         List<ChronicleEntry> ch = List.of(
-                new ChronicleEntry("悬赏布告 · 龙娘档案",
-                        "龙娘委托你妥善收集并登记散落于四方的现世试炼信物。每当你拾取或获得一枚信物，试炼档案都会自动为你点亮铭印。"),
+                new ChronicleEntry("悬赏布告 · 守望者档案",
+                        "圣裔守望者委托你妥善收集并登记散落于四方的现世试炼信物。每当你拾取或获得一枚信物，试炼档案都会自动为你点亮铭印。"),
                 new ChronicleEntry("当前进度",
                         done
                                 ? "四枚现世信物已尽数收录！它们会在你的背包与档案中永久见证你的战绩。"
@@ -580,7 +580,7 @@ public final class QuestCatalog {
                 QuestCategory.CONTRACT,
                 done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
                 "神域悬赏：试炼信物图鉴",
-                "龙娘 · 试炼档案",
+                "守望者 · 试炼档案",
                 "世界各地",
                 "任意",
                 c + "/4 枚",

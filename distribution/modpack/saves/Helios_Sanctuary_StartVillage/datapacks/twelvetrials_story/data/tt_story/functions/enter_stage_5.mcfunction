@@ -5,7 +5,7 @@ twelvetrials set_main_stage 5
 give @a minecraft:blue_orchid{display:{Name:'{"text":"疗猪草药","color":"aqua","italic":false}',Lore:['{"text":"生长在野湖边，散发清凉的药香。","color":"gray","italic":false}']}} 1
 playsound minecraft:entity.generic.explode master @a ~ ~ ~ 1.0 0.65
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -82 64 143 {CustomName:'{"text":"重伤的龙娘","color":"red","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}
+summon twelvetrials:trial_sentinel -82 64 143 {CustomName:'{"text":"重伤的守望者","color":"red","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}
 title @a times 5 40 15
 title @a actionbar {"text":"西侧森林深处传来一声巨响！","color":"red","bold":true}
 

@@ -86,16 +86,16 @@ def write_story_datapack(save_dir: str) -> str:
         "minecraft:iron_sword", "赫拉圣城 · 曙光启程", "踏入起始城镇四幕主线故事", None, "task", False
     ))
     _write_json(os.path.join(adv_dir, "act1_dragon.json"), _adv(
-        "minecraft:nether_star", "第一幕 · 林中坠星", "在西侧森林发现重伤的绯金龙娘并带回村庄", "tt_story:root", "goal"
+        "minecraft:nether_star", "第一幕 · 林中坠星", "在西侧森林发现重伤的龙人守望者并带回村庄", "tt_story:root", "goal"
     ))
     _write_json(os.path.join(adv_dir, "act2_crystal.json"), _adv(
         "minecraft:amethyst_shard", "第二幕 · 侵蚀微光", "探索北坡洞穴获取异常晶石线索与治愈水晶", "tt_story:act1_dragon", "goal"
     ))
     _write_json(os.path.join(adv_dir, "act3_tragedy.json"), _adv(
-        "minecraft:shield", "第三幕 · 暗夜破晓", "潜行救出龙娘并在南门击退袭击代行者", "tt_story:act2_crystal", "challenge"
+        "minecraft:shield", "第三幕 · 暗夜破晓", "潜行救出守望者并在南门击退袭击代行者", "tt_story:act2_crystal", "challenge"
     ))
     _write_json(os.path.join(adv_dir, "act4_journey.json"), _adv(
-        "minecraft:totem_of_undying", "第四幕 · 复仇之途", "带着谜团与龙娘踏上追查幕后真相的旅途", "tt_story:act3_tragedy", "challenge"
+        "minecraft:totem_of_undying", "第四幕 · 复仇之途", "带着谜团与守望者踏上追查幕后真相的旅途", "tt_story:act3_tragedy", "challenge"
     ))
 
     # 3. load.mcfunction
@@ -164,7 +164,7 @@ function tt_story:clear_story_mobs
 scoreboard players set #busy tt_busy 0
 bossbar set tt_story:quest players @a
 give @a minecraft:amethyst_shard{display:{Name:'{"text":"异常侵蚀晶石碎片","color":"dark_purple","italic":false}',Lore:['{"text":"从北坡洞穴变异怪身上剥离，渗着黑雾。","color":"gray","italic":false}']}} 1
-give @a minecraft:nether_star{display:{Name:'{"text":"治愈水晶","color":"aqua","italic":false}',Lore:['{"text":"星辉大法师炼制，可驱散龙娘体内的侵蚀。","color":"gray","italic":false}']}} 1
+give @a minecraft:nether_star{display:{Name:'{"text":"治愈水晶","color":"aqua","italic":false}',Lore:['{"text":"星辉大法师炼制，可驱散守望者体内的侵蚀。","color":"gray","italic":false}']}} 1
 advancement grant @a only tt_story:act2_crystal
 tp @a 0 65 112 180 0
 function tt_story:enter_stage_10
@@ -200,16 +200,16 @@ execute if score #stage tt_stage matches 13 run function tt_story:enter_stage_14
         (2, "第一幕 2/5：回主角之家 (-31, 75, 21) 向父母道别 ", _btn("[告别父母]", "/trigger tt_interact set 2")),
         (3, "第一幕 3/5：前往老周养猪场 (-34, 69, 80) 接取采药委托 ", _btn("[接取委托]", "/trigger tt_interact set 3")),
         (4, "第一幕 4/5：出南门去西南野湖 (-46, 65, 146) 击败守怪并采摘疗猪草药 ", _btn("[采摘草药]", "/trigger tt_interact set 4")),
-        (5, "第一幕 5/5：循巨响前往西侧森林坠落点 (-82, 64, 143) 查看重伤龙娘 ", _btn("[带回龙娘]", "/trigger tt_interact set 5")),
+        (5, "第一幕 5/5：循巨响前往西侧森林坠落点 (-82, 64, 143) 查看重伤的守望者 ", _btn("[带回守望者]", "/trigger tt_interact set 5")),
         (6, "第二幕 1/4：前往曙光医馆 (31, 75, 20) 找医生梅琳达诊断 ", _btn("[请教医生]", "/trigger tt_interact set 6")),
         (7, "第二幕 2/4：前往星辉法师塔 (-28, 75, -25) 找大法师塞勒涅 ", _btn("[求助法师]", "/trigger tt_interact set 7")),
         (8, "第二幕 3/4：进北坡侵蚀洞穴 (-32, 73, -60) 击退变异怪并检查发光晶石 ", _btn("[调查晶石]", "/trigger tt_interact set 8")),
         (9, "第二幕 4/4：回星辉法师塔 (-28, 75, -25) 交付材料领取治愈水晶 ", _btn("[领取水晶]", "/trigger tt_interact set 9")),
         (10, "第三幕 1/4：火速赶回曙光广场外缘 (0, 75, 46) 查看袭村异变", None),
         (11, "第三幕 2/4：贴西侧小巷 (X=-45) 潜行绕开广场，从西后门 (-38, 75, 20) 摸回主角之家", None),
-        (12, "第三幕 3/4：靠近病床 (-35, 75, 17) 用治愈水晶唤醒龙娘 ", _btn("[治愈龙娘]", "/trigger tt_interact set 12")),
-        (13, "第三幕 4/4：前往南凯旋门 (0, 65, 118) 与龙娘击退袭击代行者！", None),
-        (14, "第四幕 · 尾声：在南凯旋门 (0, 65, 120) 与龙娘核对侵蚀晶石碎片 ", _btn("[踏上旅途]", "/trigger tt_interact set 14")),
+        (12, "第三幕 3/4：靠近病床 (-35, 75, 17) 用治愈水晶唤醒守望者 ", _btn("[治愈守望者]", "/trigger tt_interact set 12")),
+        (13, "第三幕 4/4：前往南凯旋门 (0, 65, 118) 与守望者击退袭击代行者！", None),
+        (14, "第四幕 · 尾声：在南凯旋门 (0, 65, 120) 与守望者核对侵蚀晶石碎片 ", _btn("[踏上旅途]", "/trigger tt_interact set 14")),
     ]
     g_cmds = []
     for st, msg, btn in guide_lines:
@@ -239,7 +239,7 @@ twelvetrials scene boss_retreat
 summon minecraft:vindicator 0 65 114 {CustomName:'{"text":"灾厄代行者 · 血斧卫","color":"red","bold":true}',Tags:["tt_enforcer"],PersistenceRequired:1b,Health:80.0f,Attributes:[{Name:"minecraft:generic.max_health",Base:80.0d},{Name:"minecraft:generic.attack_damage",Base:7.0d}],HandItems:[{id:"minecraft:iron_axe",Count:1b},{}],ArmorItems:[{id:"minecraft:iron_boots",Count:1b},{id:"minecraft:iron_leggings",Count:1b},{id:"minecraft:chainmail_chestplate",Count:1b},{id:"minecraft:iron_helmet",Count:1b}]}
 summon minecraft:pillager -3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
 summon minecraft:pillager 3 65 115 {CustomName:'{"text":"先锋弩手","color":"red"}',Tags:["tt_enforcer"],PersistenceRequired:1b,HandItems:[{id:"minecraft:crossbow",Count:1b},{}]}
-summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 绯金战神龙姬","color":"gold","bold":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:0b,StoryFollow:1b,PersistenceRequired:1b}
+summon twelvetrials:trial_sentinel 2 65 123 {CustomName:'{"text":"圣裔守望者 · 银龙骑士","color":"gold","bold":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:0b,StoryFollow:1b,PersistenceRequired:1b}
 """)
 
     # 7. Stage entry functions (1..14)
@@ -323,7 +323,7 @@ twelvetrials set_main_stage 5
 give @a minecraft:blue_orchid{{display:{{Name:'{{"text":"疗猪草药","color":"aqua","italic":false}}',Lore:['{{"text":"生长在野湖边，散发清凉的药香。","color":"gray","italic":false}}']}}}} 1
 playsound minecraft:entity.generic.explode master @a ~ ~ ~ 1.0 0.65
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -82 64 143 {{CustomName:'{{"text":"重伤的龙娘","color":"red","italic":true}}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}}
+summon twelvetrials:trial_sentinel -82 64 143 {{CustomName:'{{"text":"重伤的守望者","color":"red","italic":true}}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[0.0f,0.0f]}}
 title @a times 5 40 15
 title @a actionbar {{"text":"西侧森林深处传来一声巨响！","color":"red","bold":true}}
 {_bar("【第一幕 5/5】循巨响进入西侧森林坠落点 (-82, 64, 143)", "red", 5)}
@@ -341,7 +341,7 @@ title @a times 5 60 15
 title @a title {"text":"……","color":"gray"}
 title @a subtitle {"text":"「……别去……宫殿……」","color":"gold","italic":true}
 playsound minecraft:entity.ender_dragon.growl master @a ~ ~ ~ 0.25 1.8
-tellraw @a [{"text":"[重伤的龙娘] ","color":"gold","bold":true},{"text":"「……别去……宫殿……」（话音未落，昏倒在你怀中，身边落下一片焦黑的龙鳞）","color":"gray","italic":true}]
+tellraw @a [{"text":"[重伤的守望者] ","color":"gold","bold":true},{"text":"「……别去……宫殿……」（话音未落，昏倒在你怀中，身边落下一片焦黑的龙鳞）","color":"gray","italic":true}]
 give @a minecraft:blackstone{display:{Name:'{"text":"焦黑龙鳞","color":"dark_red","italic":false}',Lore:['{"text":"林中坠落处捡到的鳞片，残存着古怪的灼烧气息。","color":"gray","italic":false}']}} 1
 schedule function tt_story:cutscene_carry_1 2s replace
 """)
@@ -353,12 +353,12 @@ schedule function tt_story:cutscene_carry_2 2s replace
 """)
     _write(os.path.join(fn_dir, "cutscene_carry_2.mcfunction"), """
 playsound minecraft:block.wood.break master @a ~ ~ ~ 0.6 0.8
-title @a actionbar {"text":"你咬紧牙关，将她一步步背回了村口……","color":"gray","italic":true}
+title @a actionbar {"text":"你咬紧牙关，将他一步步背回了村口……","color":"gray","italic":true}
 schedule function tt_story:cutscene_carry_3 2s replace
 """)
     _write(os.path.join(fn_dir, "cutscene_carry_3.mcfunction"), """
 kill @e[tag=tt_wounded_dragon]
-summon twelvetrials:trial_sentinel -35.0 75.56 17.5 {CustomName:'{"text":"昏迷的龙娘","color":"gold","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,0.0f]}
+summon twelvetrials:trial_sentinel -35.0 75.56 17.5 {CustomName:'{"text":"昏迷的守望者","color":"gold","italic":true}',Tags:["tt_wounded_dragon","tt_story_dragon"],StoryNpc:1b,StoryDowned:1b,PersistenceRequired:1b,Invulnerable:1b,NoAI:1b,Rotation:[180.0f,0.0f]}
 tp @a -30 75 20 90 0
 effect clear @a minecraft:blindness
 effect clear @a minecraft:slowness
@@ -372,13 +372,13 @@ scoreboard players set #stage tt_stage 6
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 6
-{_bar("【第二幕 1/4】龙娘已安置家中，前往曙光医馆 (31, 75, 20) 请教医生", "aqua", 6)}
+{_bar("【第二幕 1/4】守望者已安置家中，前往曙光医馆 (31, 75, 20) 请教医生", "aqua", 6)}
 title @a times 10 50 15
 title @a title {{"text":"第二幕：求医与谜团","color":"aqua","bold":true}}
 title @a subtitle {{"text":"拜访村医梅琳达，寻找治疗之法","color":"white"}}
 {_tellraw_obj([
     {"text": "[提示] ", "color": "aqua", "bold": True},
-    {"text": "龙娘昏迷不醒，体表泛着诡异的黑灰。快去广场东侧的 ", "color": "white"},
+    {"text": "守望者昏迷不醒，体表泛着诡异的黑灰。快去广场东侧的 ", "color": "white"},
     {"text": "曙光医馆 (31, 75, 20)", "color": "green"},
     {"text": " 右键医生梅琳达对话求救！", "color": "white"},
 ])}
@@ -438,7 +438,7 @@ scoreboard players set #stage tt_stage 10
 scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 10
-give @a minecraft:nether_star{{display:{{Name:'{{"text":"治愈水晶","color":"aqua","italic":false}}',Lore:['{{"text":"星辉大法师炼制，可驱散龙娘体内的侵蚀。","color":"gray","italic":false}}']}}}} 1
+give @a minecraft:nether_star{{display:{{Name:'{{"text":"治愈水晶","color":"aqua","italic":false}}',Lore:['{{"text":"星辉大法师炼制，可驱散守望者体内的侵蚀。","color":"gray","italic":false}}']}}}} 1
 twelvetrials scene setup_plaza_raid
 weather thunder
 time set 14000
@@ -503,10 +503,10 @@ scoreboard players set @a tt_interact 0
 scoreboard players enable @a tt_interact
 twelvetrials set_main_stage 12
 playsound minecraft:block.wooden_door.close master @a ~ ~ ~ 0.8 0.9
-{_bar("【第三幕 3/4】靠近病床 (-35, 75, 17)，用治愈水晶唤醒龙娘！", "gold", 12)}
+{_bar("【第三幕 3/4】靠近病床 (-35, 75, 17)，用治愈水晶唤醒守望者！", "gold", 12)}
 {_tellraw_obj([
     {"text": "[主角之家] ", "color": "gold", "bold": True},
-    {"text": "你压低呼吸潜回了家里。右键病床上的龙娘，用「治愈水晶」唤醒她！", "color": "white"},
+    {"text": "你压低呼吸潜回了家里。右键病床上的守望者，用「治愈水晶」唤醒她！", "color": "white"},
 ])}
 """)
 
@@ -521,12 +521,12 @@ particle minecraft:totem_of_undying -35 76 17 0.6 0.8 0.6 0.15 45
 effect give @a minecraft:regeneration 8 1 true
 effect give @a minecraft:strength 120 0 true
 {_tellraw_obj([
-    {"text": "[绯金战神龙姬] ", "color": "gold", "bold": True},
+    {"text": "[圣裔守望者] ", "color": "gold", "bold": True},
     {"text": "「……是你救了我。毁灭宫殿的灾厄之王不知从何获得了暴涨的力量。现在，让我与你并肩迎敌！」", "color": "yellow"},
 ])}
 function tt_story:spawn_enforcer_battle
 tp @a 0 65 125 180 0
-{_bar("【第三幕 4/4】与龙娘击退南门的灾厄代行者！", "red", 13)}
+{_bar("【第三幕 4/4】与守望者击退南门的灾厄代行者！", "red", 13)}
 {_tellraw_obj([
     {"text": "[灾厄之王] ", "color": "dark_red", "bold": True},
     {"text": "「哼，暂且留着这小破镇子。代行者，拖住他们——我还有要事！」（灾厄之王化作黑雾退去）", "color": "red"},
@@ -543,17 +543,17 @@ advancement grant @a only tt_story:act3_tragedy
 weather clear
 time set 23500
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.0 1.0
-{_bar("【第四幕 · 尾声】黎明余波：与龙娘核对异常侵蚀晶石碎片", "gold", 14)}
+{_bar("【第四幕 · 尾声】黎明余波：与守望者核对异常侵蚀晶石碎片", "gold", 14)}
 title @a times 10 60 20
 title @a title {{"text":"第四幕：踏上旅途","color":"gold","bold":true}}
 title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
 {_tellraw_obj([
-    {"text": "[绯金战神龙姬] ", "color": "gold", "bold": True},
+    {"text": "[圣裔守望者] ", "color": "gold", "bold": True},
     {"text": "「……你刚才问我他为何突然如此强大？我也一无所知。」", "color": "white"},
 ])}
 {_tellraw_obj([
     {"text": "[发现共鸣] ", "color": "dark_purple", "bold": True},
-    {"text": "右键南凯旋门旁的龙娘，与她核对异常侵蚀晶石碎片。", "color": "yellow"},
+    {"text": "右键南凯旋门旁的守望者，与他核对异常侵蚀晶石碎片。", "color": "yellow"},
 ])}
 """)
 
@@ -565,7 +565,7 @@ bossbar set tt_story:quest visible false
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.2 1.1
 {_tellraw_obj([
     {"text": "══════ 序章 · 四幕主线完成 ══════\n", "color": "gold", "bold": True},
-    {"text": "为了替父母报仇、查明侵蚀晶石背后的黑手，你决定与龙娘离开赫拉圣城，踏上十二试炼的征程！\n", "color": "yellow"},
+    {"text": "为了替父母报仇、查明侵蚀晶石背后的黑手，你决定与守望者离开赫拉圣城，踏上十二试炼的征程！\n", "color": "yellow"},
     {"text": "按 ", "color": "gray"},
     {"text": "[J]", "color": "aqua", "bold": True},
     {"text": " 翻开《十二试炼 · 冒险日志》，前往探索翠羽村、幽冥骨皇与雷鳞守卫者吧！\n", "color": "gray"},
@@ -610,7 +610,7 @@ scoreboard players set #tick tt_timer 0
 # Stage 4: clear lake mobs + approach herbs (environmental exploration trigger)
 execute if score #stage tt_stage matches 4 unless entity @e[tag=tt_lake_mob] if entity @a[x=-46,y=65,z=146,distance=..5] run function tt_story:enter_stage_5
 # Stage 5: hint only — player must right-click wounded Dragon-Girl to converse & carry home
-execute if score #stage tt_stage matches 5 unless score #busy tt_busy matches 1 if entity @a[x=-82,y=64,z=143,distance=..8] run title @a actionbar {"text":"林中焦坑里倒着一名重伤少女——靠近右键与她对话","color":"gold"}
+execute if score #stage tt_stage matches 5 unless score #busy tt_busy matches 1 if entity @a[x=-82,y=64,z=143,distance=..8] run title @a actionbar {"text":"林中焦坑里倒着一名重伤的龙人守望者——靠近右键与她对话","color":"gold"}
 # Stage 8: inspect glowing crystal cluster in cave (environmental discovery trigger)
 execute if score #stage tt_stage matches 8 if entity @a[x=-32,y=73,z=-63,distance=..5] run function tt_story:enter_stage_9
 # Stage 10: return to plaza overlook (south or north edge) -> trigger raid cutscene

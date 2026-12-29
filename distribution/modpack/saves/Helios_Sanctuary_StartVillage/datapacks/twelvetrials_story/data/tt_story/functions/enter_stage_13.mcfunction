@@ -7,7 +7,7 @@ playsound minecraft:block.beacon.activate master @a ~ ~ ~ 1.0 1.2
 particle minecraft:totem_of_undying -35 76 17 0.6 0.8 0.6 0.15 45
 effect give @a minecraft:regeneration 8 1 true
 effect give @a minecraft:strength 120 0 true
-tellraw @a [{"text": "[绯金战神龙姬] ", "color": "gold", "bold": true}, {"text": "「……是你救了我。毁灭宫殿的灾厄之王不知从何获得了暴涨的力量。现在，让我与你并肩迎敌！」", "color": "yellow"}]
+tellraw @a [{"text": "[圣裔守望者] ", "color": "gold", "bold": true}, {"text": "「……是你救了我。毁灭宫殿的灾厄之王不知从何获得了暴涨的力量。现在，让我与你并肩迎敌！」", "color": "yellow"}]
 function tt_story:spawn_enforcer_battle
 tp @a 0 65 125 180 0
 

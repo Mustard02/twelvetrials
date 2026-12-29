@@ -11,5 +11,5 @@ playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.0 1.0
 title @a times 10 60 20
 title @a title {"text":"第四幕：踏上旅途","color":"gold","bold":true}
 title @a subtitle {"text":"复仇与真相的起点","color":"yellow"}
-tellraw @a [{"text": "[绯金战神龙姬] ", "color": "gold", "bold": true}, {"text": "「……你刚才问我他为何突然如此强大？我也一无所知。」", "color": "white"}]
-tellraw @a [{"text": "[发现共鸣] ", "color": "dark_purple", "bold": true}, {"text": "右键南凯旋门旁的龙娘，与她核对异常侵蚀晶石碎片。", "color": "yellow"}]
+tellraw @a [{"text": "[圣裔守望者] ", "color": "gold", "bold": true}, {"text": "「……你刚才问我他为何突然如此强大？我也一无所知。」", "color": "white"}]
+tellraw @a [{"text": "[发现共鸣] ", "color": "dark_purple", "bold": true}, {"text": "右键南凯旋门旁的守望者，与他核对异常侵蚀晶石碎片。", "color": "yellow"}]

@@ -8,7 +8,7 @@
             "Option": {
                 "DialogCommand": "/give @dp minecraft:shield",
                 "Dialog": -1,
-                "Title": "「谢谢龙娘！（领取一面防身盾牌）」",
+                "Title": "「谢谢守望者！（领取一面防身盾牌）」",
                 "DialogColor": 5635925,
                 "OptionType": 4
             }
@@ -53,7 +53,7 @@
     "OptionFaction1Points": 100,
     "DialogDisableEsc": 0b,
     "AvailabilityFaction": 0,
-    "DialogTitle": "龙娘向导 · 疯狂大鸟委托",
+    "DialogTitle": "守望者向导 · 疯狂大鸟委托",
     "AvailabilityDialog": 0,
     "AvailabilityFaction2": 0,
     "AvailabilityFactionId": -1,

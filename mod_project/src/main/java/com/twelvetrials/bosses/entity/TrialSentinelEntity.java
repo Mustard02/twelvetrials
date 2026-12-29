@@ -69,7 +69,7 @@ import java.util.List;
  *   - 波次 2（立体围攻）：1 唤魔者（尖牙/恼鬼）+ 1 劫掠兽（撞击破阵）+ 2 掠夺者 + 1 卫道士。
  *   - 波次 3（王旗总攻）：1 灾厄之王（200 HP 指挥官）+ 2 掠夺者 + 2 卫道士 + 1 唤魔者 + 1 女巫。
  *   - 防软锁：守望者血条耗尽即判试炼失败，自动清除本场所有召唤敌对生物并满血留在原处，随时可再次右键重启试炼。
- *   - 胜利交付：守望者存活且三波全部清空后，右键从她手中领取「希波吕忒的战神腰带」。
+ *   - 胜利交付：守望者存活且三波全部清空后，右键从他手中领取「希波吕忒的战神腰带」。
  */
 public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
     public static final int STATE_IDLE = 0;
@@ -296,7 +296,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         String bubbleLine = "「试炼失败……我已驱散余孽。整顿后再次右键我重启试炼！」";
         ModNetwork.sendSpeechBubble(this, bubbleLine, 0xFF7755, 100);
         if (wasActive) {
-            broadcastNearby(Component.literal("【试炼失败】圣裔守望者血量耗尽，已驱散本场所有敌对袭击怪！她仍在原处静候，整顿后再次右键即可重启试炼。")
+            broadcastNearby(Component.literal("【试炼失败】圣裔守望者血量耗尽，已驱散本场所有敌对袭击怪！他仍在原处静候，整顿后再次右键即可重启试炼。")
                     .withStyle(ChatFormatting.RED));
         }
         this.protectBar.removeAllPlayers();
@@ -311,7 +311,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
             return InteractionResult.SUCCESS;
         }
 
-        // 剧情龙娘：绝不触发三波灾厄袭击试炼，统一打开《巫师 3》风分支对话框
+        // 剧情守望者（龙人）：绝不触发三波灾厄袭击试炼，统一打开《巫师 3》风分支对话框
         boolean hasStoryTag = this.getTags().contains("tt_wounded_dragon")
                 || this.getTags().contains("tt_story_dragon");
         if (isStoryNpc() || isDowned() || hasStoryTag) {
@@ -397,7 +397,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
 
         int state = getTrialState();
 
-        // 苏醒后的剧情龙娘：主动追击敌对怪物、挥剑攻击、释放圣光震波护主并跟随玩家
+        // 苏醒后的剧情守望者（龙人）：主动追击敌对怪物、挥剑攻击、释放圣光震波护主并跟随玩家
         if (isStoryNpc() && !isDowned() && !this.isNoAi()) {
             handleStoryAllyCombat();
             return;
@@ -463,7 +463,7 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
                 this.protectBar.setVisible(false);
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.4F, 1.0F);
-                broadcastNearby(Component.literal("【袭击已击退！】圣裔守望者安然无恙——右键她领取【希波吕忒的战神腰带】！")
+                broadcastNearby(Component.literal("【袭击已击退！】圣裔守望者安然无恙——右键他领取【希波吕忒的战神腰带】！")
                         .withStyle(ChatFormatting.GOLD));
             } else {
                 // 休整 4 秒进入下一波
