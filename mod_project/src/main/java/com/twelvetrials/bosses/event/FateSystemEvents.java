@@ -2,6 +2,7 @@ package com.twelvetrials.bosses.event;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.entity.AbyssalWardenEntity;
+import com.twelvetrials.bosses.entity.NemeanLionEntity;
 import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.network.FateActionPacket;
 import com.twelvetrials.bosses.network.ModNetwork;
@@ -399,6 +400,29 @@ public class FateSystemEvents {
                     }
                 }
             }
+            case 5 -> { // 涅墨亚巨狮：金皮震天吼（护体减伤 + 震退狂狮咆哮）
+                sl.playSound(null, caster.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 1.5F, 0.85F);
+                sl.playSound(null, caster.blockPosition(), SoundEvents.ARMOR_EQUIP_GOLD, SoundSource.PLAYERS, 1.2F, 1.0F);
+                ModNetwork.sendSpeechBubble(caster, "「金皮震天吼！」", 0xFFE6AE35, 65);
+                caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 1));
+                caster.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 80, 1));
+                sl.sendParticles(ParticleTypes.SONIC_BOOM, caster.getX(), caster.getY() + 1.2, caster.getZ(), 1, 0, 0, 0, 0);
+                for (int i = 0; i < 20; i++) {
+                    double a = (i / 20.0) * Math.PI * 2.0;
+                    sl.sendParticles(ParticleTypes.FLAME,
+                            caster.getX() + Math.cos(a) * 3.2, caster.getY() + 0.9, caster.getZ() + Math.sin(a) * 3.2,
+                            1, 0, 0.15, 0, 0.04);
+                }
+                for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(5.5),
+                        en -> en != caster && en.isAlive())) {
+                    if (e instanceof ServerPlayer sp && !shouldHitPlayer(caster, sp)) continue;
+                    Vec3 out = e.position().subtract(caster.position()).multiply(1, 0, 1);
+                    Vec3 h = out.lengthSqr() > 1e-4 ? out.normalize() : new Vec3(1, 0, 0);
+                    e.hurt(caster.damageSources().playerAttack(caster), 13.0F);
+                    e.push(h.x * 1.25, 0.42, h.z * 1.25);
+                    e.hurtMarked = true;
+                }
+            }
         }
 
         // 增加「兽性负荷」：若有新神队友在 10 格内共鸣，涨幅 -20%！
@@ -581,6 +605,19 @@ public class FateSystemEvents {
             }
             for (ServerPlayer p : recipients) {
                 markPendingFate(p, BossFate.ABYSSAL_WARDEN.bit, true);
+            }
+        }
+        if (event.getEntity() instanceof NemeanLionEntity lion && !lion.level().isClientSide()
+                && lion.level() instanceof ServerLevel sl) {
+            Set<ServerPlayer> recipients = new LinkedHashSet<>();
+            if (event.getSource().getEntity() instanceof ServerPlayer killer) {
+                recipients.add(killer);
+            }
+            for (ServerPlayer nearby : sl.getPlayers(p -> p.distanceToSqr(lion) <= 56.0 * 56.0)) {
+                recipients.add(nearby);
+            }
+            for (ServerPlayer p : recipients) {
+                markPendingFate(p, BossFate.NEMEAN_LION.bit, true);
             }
         }
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {

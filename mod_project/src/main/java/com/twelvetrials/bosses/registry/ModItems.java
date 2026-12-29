@@ -20,6 +20,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -153,6 +155,58 @@ public class ModItems {
     public static final RegistryObject<Item> ABYSSAL_WARDEN_SPAWN_EGG = ITEMS.register(
             "abyssal_warden_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.ABYSSAL_WARDEN, 0x161920, 0x38D4F0, new Item.Properties())
+    );
+
+    public static final RegistryObject<Item> NEMEAN_GOLDEN_PELT = ITEMS.register(
+            "nemean_golden_pelt",
+            () -> new Item(new Item.Properties().stacksTo(1).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                    ItemStack stack = player.getItemInHand(hand);
+                    if (!level.isClientSide && level instanceof ServerLevel sl) {
+                        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, 1));
+                        player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 160, 0));
+                        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 160, 1));
+                        player.getCooldowns().addCooldown(this, 360);
+                        sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.7, 0.6, 0.7, 0.06);
+                        sl.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_GOLD, SoundSource.PLAYERS, 1.4F, 0.9F);
+                        sl.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.1F, 1.2F);
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.nemean_golden_pelt.tooltip")
+                            .withStyle(ChatFormatting.GOLD));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> NEMEAN_BROKEN_CLAW = ITEMS.register(
+            "nemean_broken_claw",
+            () -> new SwordItem(Tiers.NETHERITE, 5, -1.6F, new Item.Properties().durability(24).fireResistant().rarity(Rarity.EPIC)) {
+                @Override
+                public boolean isFoil(ItemStack stack) {
+                    return true;
+                }
+
+                @Override
+                public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+                    tooltip.add(Component.translatable("item.twelvetrials.nemean_broken_claw.tooltip")
+                            .withStyle(ChatFormatting.YELLOW));
+                }
+            }
+    );
+
+    public static final RegistryObject<Item> NEMEAN_LION_SPAWN_EGG = ITEMS.register(
+            "nemean_lion_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.NEMEAN_LION, 0xD4AF37, 0xB8202A, new Item.Properties())
     );
 
     public static final RegistryObject<Item> BLOODIED_FEATHER = ITEMS.register(

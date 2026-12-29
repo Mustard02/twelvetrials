@@ -6,6 +6,7 @@ import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.entity.AbyssalWardenEntity;
 import com.twelvetrials.bosses.entity.CrazyBirdEntity;
 import com.twelvetrials.bosses.entity.IllagerKingEntity;
+import com.twelvetrials.bosses.entity.NemeanLionEntity;
 import com.twelvetrials.bosses.entity.NetherSovereignEntity;
 import com.twelvetrials.bosses.entity.ThunderScaleGuardianEntity;
 import net.minecraft.client.Minecraft;
@@ -145,10 +146,12 @@ public class EntityBubbleRenderer {
                 || entity instanceof NetherSovereignEntity
                 || entity instanceof IllagerKingEntity
                 || entity instanceof ThunderScaleGuardianEntity
-                || entity instanceof AbyssalWardenEntity;
+                || entity instanceof AbyssalWardenEntity
+                || entity instanceof NemeanLionEntity;
     }
 
     private static float getExtraYOffset(LivingEntity entity) {
+        if (entity instanceof NemeanLionEntity) return 1.35F;
         if (entity instanceof ThunderScaleGuardianEntity) return 1.25F;
         if (entity instanceof AbyssalWardenEntity) return 1.20F;
         if (entity instanceof IllagerKingEntity) return 1.20F;
@@ -158,6 +161,7 @@ public class EntityBubbleRenderer {
     }
 
     private static float getBubbleScale(LivingEntity entity) {
+        if (entity instanceof NemeanLionEntity) return 0.026F;
         if (entity instanceof ThunderScaleGuardianEntity) return 0.026F;
         if (entity instanceof AbyssalWardenEntity) return 0.024F;
         if (isBossEntity(entity)) return 0.024F;

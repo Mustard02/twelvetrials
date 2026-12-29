@@ -8,6 +8,7 @@ import com.twelvetrials.bosses.entity.CrazyChickEntity;
 import com.twelvetrials.bosses.entity.CrazyEggEntity;
 import com.twelvetrials.bosses.entity.GiantDoomSkullEntity;
 import com.twelvetrials.bosses.entity.IllagerKingEntity;
+import com.twelvetrials.bosses.entity.NemeanLionEntity;
 import com.twelvetrials.bosses.entity.NetherSovereignEntity;
 import com.twelvetrials.bosses.entity.NetherWraithEntity;
 import com.twelvetrials.bosses.entity.ThunderScaleGuardianEntity;
@@ -114,6 +115,14 @@ public class ModEntities {
                     .updateInterval(2)
                     .build("nether_wraith"));
 
+    public static final RegistryObject<EntityType<NemeanLionEntity>> NEMEAN_LION =
+            ENTITIES.register("nemean_lion", () -> EntityType.Builder
+                    .of(NemeanLionEntity::new, MobCategory.MONSTER)
+                    .sized(1.7F, 3.9F)
+                    .clientTrackingRange(112)
+                    .updateInterval(2)
+                    .build("nemean_lion"));
+
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(NETHER_SOVEREIGN.get(), NetherSovereignEntity.createAttributes().build());
         event.put(ILLAGER_KING.get(), IllagerKingEntity.createAttributes().build());
@@ -124,5 +133,6 @@ public class ModEntities {
         event.put(THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianEntity.createAttributes().build());
         event.put(ABYSSAL_WARDEN.get(), AbyssalWardenEntity.createAttributes().build());
         event.put(NETHER_WRAITH.get(), NetherWraithEntity.createAttributes().build());
+        event.put(NEMEAN_LION.get(), NemeanLionEntity.createAttributes().build());
     }
 }

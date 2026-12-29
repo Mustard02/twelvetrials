@@ -178,7 +178,27 @@ public class PlayerCorruptionLayer extends RenderLayer<AbstractClientPlayer, Pla
             ps.popPose();
         }
 
-        // 5. 头顶光环：纯正新神（金辉圣环） / 堕落新王裁决模式（绯红王环）
+        // 6. 涅墨亚巨狮：肩颈绯红狮鬃领环 + 双手黄金锐爪尖（挂载在 body / leftArm / rightArm）
+        if ((mask & (1 << BossFate.NEMEAN_LION.bit)) != 0) {
+            ps.pushPose();
+            this.getParentModel().body.translateAndRotate(ps);
+            drawBox(vc, ps, -0.34F, -0.04F, -0.18F, 0.34F, 0.14F, 0.22F, 168, 24, 34, 255, packedLight);
+            drawBox(vc, ps, -0.28F, -0.08F, 0.12F, 0.28F, 0.26F, 0.28F, 212, 46, 52, 255, packedLight);
+            drawBox(vc, ps, -0.20F, 0.10F, -0.22F, 0.20F, 0.18F, -0.14F, 242, 198, 66, 255, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+
+            ps.pushPose();
+            this.getParentModel().rightArm.translateAndRotate(ps);
+            drawBox(vc, ps, -0.20F, 0.52F, -0.14F, -0.02F, 0.68F, -0.08F, 245, 200, 75, 255, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+
+            ps.pushPose();
+            this.getParentModel().leftArm.translateAndRotate(ps);
+            drawBox(vc, ps, 0.02F, 0.52F, -0.14F, 0.20F, 0.68F, -0.08F, 245, 200, 75, 255, LightTexture.FULL_BRIGHT);
+            ps.popPose();
+        }
+
+        // 7. 头顶光环：纯正新神（金辉圣环） / 堕落新王裁决模式（绯红王环）
         if (duel || (div >= 1 && mask == 0)) {
             ps.pushPose();
             this.getParentModel().head.translateAndRotate(ps);

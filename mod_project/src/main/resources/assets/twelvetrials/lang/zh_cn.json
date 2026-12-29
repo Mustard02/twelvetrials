@@ -9,6 +9,7 @@
   "entity.twelvetrials.bird_droppings": "大鸟排泄物",
   "entity.twelvetrials.thunder_scale_guardian": "雷鳞守卫者",
   "entity.twelvetrials.abyssal_warden": "深渊监守者",
+  "entity.twelvetrials.nemean_lion": "涅墨亚巨狮",
   "item.twelvetrials.nether_star_remnant": "冥焰星骸",
   "item.twelvetrials.nether_star_remnant.tooltip": "第一试炼信物 · 源自幽冥骨皇",
   "item.twelvetrials.war_god_belt": "希波吕忒的战神腰带",
@@ -31,6 +32,10 @@
   "item.twelvetrials.thunder_scale_core.tooltip": "第四试炼信物 · 源自雷鳞守卫者",
   "item.twelvetrials.abyssal_echo_heart": "渊响之心",
   "item.twelvetrials.abyssal_echo_heart.tooltip": "第一阶段收官信物 · 源自深渊监守者",
+  "item.twelvetrials.nemean_golden_pelt": "涅墨亚黄金狮皮",
+  "item.twelvetrials.nemean_golden_pelt.tooltip": "第一试炼信物 · 右键披覆金皮获抗性 II、防火与护盾吸收（18s 冷却）",
+  "item.twelvetrials.nemean_broken_claw": "断裂的涅墨亚金爪",
+  "item.twelvetrials.nemean_broken_claw.tooltip": "以彼之爪破彼之皮 · 唯一能直接撕裂涅墨亚巨狮黄金狮皮的锐利遗爪（1.5× 破甲）",
   "item.twelvetrials.bird_droppings": "大鸟排泄物",
   "item.twelvetrials.nether_sovereign_spawn_egg": "幽冥骨皇刷怪蛋",
   "item.twelvetrials.illager_king_spawn_egg": "灾厄之王刷怪蛋",
@@ -39,5 +44,6 @@
   "item.twelvetrials.crazy_chick_spawn_egg": "狂躁小鸟刷怪蛋",
   "item.twelvetrials.thunder_scale_guardian_spawn_egg": "雷鳞守卫者刷怪蛋",
   "item.twelvetrials.abyssal_warden_spawn_egg": "深渊监守者刷怪蛋",
+  "item.twelvetrials.nemean_lion_spawn_egg": "涅墨亚巨狮刷怪蛋",
   "itemGroup.twelvetrials": "赫拉克勒斯的12试炼"
 }

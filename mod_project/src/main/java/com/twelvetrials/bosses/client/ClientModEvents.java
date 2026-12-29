@@ -25,6 +25,7 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.THUNDER_SCALE_GUARDIAN.get(), ThunderScaleGuardianRenderer::new);
         event.registerEntityRenderer(ModEntities.ABYSSAL_WARDEN.get(), AbyssalWardenRenderer::new);
         event.registerEntityRenderer(ModEntities.NETHER_WRAITH.get(), NetherWraithRenderer::new);
+        event.registerEntityRenderer(ModEntities.NEMEAN_LION.get(), NemeanLionRenderer::new);
     }
 
     @SubscribeEvent
