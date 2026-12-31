@@ -9,5 +9,6 @@ execute if score @s tt_interact matches 8 if score #stage tt_stage matches 8 run
 execute if score @s tt_interact matches 9 if score #stage tt_stage matches 9 run function tt_story:enter_stage_10
 execute if score @s tt_interact matches 12 if score #stage tt_stage matches 12 run function tt_story:enter_stage_13
 execute if score @s tt_interact matches 14 if score #stage tt_stage matches 14 run function tt_story:finish_act4
+execute if score @s tt_interact matches 20..34 run function tt_story:next_act2
 scoreboard players set @s tt_interact 0
 scoreboard players enable @s tt_interact

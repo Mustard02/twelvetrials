@@ -71,6 +71,8 @@ public enum BossFate {
             0xE6AE35
     );
 
+    public static final int ALL_FATES_MASK = (1 << values().length) - 1;
+
     public final int bit;
     public final String cmdKey;
     public final String bossName;

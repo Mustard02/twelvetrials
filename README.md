@@ -14,6 +14,7 @@
 | **🐉 全生物图鉴与资源** | [`creatures/README.md`](creatures/README.md) | 全部 8 位 Boss / NPC / 精英召唤物最新图片、贴图、脚本与技能详解 |
 | **📖 策划与开发文档总目录** | [`docs/README.md`](docs/README.md) | 主线剧情、双路线、起始城镇与 IDE 环境指南 |
 | **起始城镇四幕主线** | [`docs/main_story_act1_4_design.md`](docs/main_story_act1_4_design.md) | 四幕主线状态机、分支对话、潜行与过场演出（`twelvetrials_story` 数据包） |
+| **主线剧情第二大幕** | [`docs/main_story_act2_design.md`](docs/main_story_act2_design.md) | 《焦土与金鬃——血仇的试金石》：狮王试炼、大鸟镜像支线、瓦伦旧债反转与干粮彩蛋 |
 | **双路线系统（初稿）** | [`docs/dual_path_system_design.md`](docs/dual_path_system_design.md) | 堕神线 × 新神线、不可逆兽化、双技能树与三结局 |
 | **起始村庄（300×300）** | [`docs/start_village_design.md`](docs/start_village_design.md) | 「赫拉圣城 · 曙光试炼镇」分区规划、俯视总图与 20 位 NPC 档案 |
 | **整合包 & 起始存档** | [`distribution/modpack/README.md`](distribution/modpack/README.md) | 成品模组包与 300×300 纯净起始存档 |

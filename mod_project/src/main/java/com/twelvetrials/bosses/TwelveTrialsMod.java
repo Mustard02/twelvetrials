@@ -3,6 +3,7 @@ package com.twelvetrials.bosses;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
 import com.twelvetrials.bosses.registry.ModItems;
+import com.twelvetrials.bosses.registry.ModSounds;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -56,6 +57,7 @@ public class TwelveTrialsMod {
         ModNetwork.register();
         ModEntities.ENTITIES.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModSounds.SOUND_EVENTS.register(modEventBus);
         CREATIVE_TABS.register(modEventBus);
         modEventBus.addListener(ModEntities::registerAttributes);
     }

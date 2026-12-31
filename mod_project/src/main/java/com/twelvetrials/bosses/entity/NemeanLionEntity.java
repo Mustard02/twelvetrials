@@ -130,6 +130,7 @@ public class NemeanLionEntity extends Monster implements GeoEntity {
     private boolean actionHitApplied = false;
     private boolean secondSwipeApplied = false;
     private boolean pillarsInitialized = false;
+    private boolean crystalHintShown = false;
     private Vec3 chargeDir = new Vec3(0, 0, 1);
 
     // 锁喉交互状态
@@ -257,6 +258,18 @@ public class NemeanLionEntity extends Monster implements GeoEntity {
 
         // 维护裂隙石柱与 P2 金爪地面信标
         tickPillarsAndClaws(sl);
+
+        // 第二大幕剧情狮王：血量 <= 30% 时胸腔透出紫色侵蚀晶石光粒并提示
+        if (this.getTags().contains("tt_act2_lion") && this.getHealth() <= this.getMaxHealth() * 0.30F) {
+            if (this.tickCount % 8 == 0) {
+                sl.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.8D, this.getZ(), 3, 0.45D, 0.4D, 0.45D, 0.08D);
+                sl.sendParticles(ParticleTypes.WITCH, this.getX(), this.getY() + 1.8D, this.getZ(), 2, 0.35D, 0.3D, 0.35D, 0.04D);
+            }
+            if (!crystalHintShown) {
+                crystalHintShown = true;
+                broadcastActionBarNearby(Component.literal("§5§l✦ 狮王胸口裂开紫光——它体内嵌着与北坡洞穴同源的侵蚀晶石！"));
+            }
+        }
 
         if (p2ClawSpawnCooldown > 0) p2ClawSpawnCooldown--;
 
@@ -1021,7 +1034,8 @@ public class NemeanLionEntity extends Monster implements GeoEntity {
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (!this.level().isClientSide()) {
+        // 剧情狮王由战后【净化】抉择直接授予黄金狮皮，避免吞噬线也凭空获得
+        if (!this.level().isClientSide() && !this.getTags().contains("tt_act2_lion")) {
             this.level().addFreshEntity(new ItemEntity(this.level(),
                     this.getX(), this.getY() + 1.0D, this.getZ(),
                     new ItemStack(ModItems.NEMEAN_GOLDEN_PELT.get())));

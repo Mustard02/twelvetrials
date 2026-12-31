@@ -12,3 +12,5 @@ execute if score #stage tt_stage matches 10 run function tt_story:enter_stage_11
 execute if score #stage tt_stage matches 11 run function tt_story:enter_stage_12
 execute if score #stage tt_stage matches 12 run function tt_story:enter_stage_13
 execute if score #stage tt_stage matches 13 run function tt_story:enter_stage_14
+execute if score #stage tt_stage matches 14 run function tt_story:finish_act4
+execute if score #stage tt_stage matches 20..34 run function tt_story:next_act2

@@ -2,20 +2,30 @@ package com.twelvetrials.bosses.event;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.entity.TrialSentinelEntity;
+import com.twelvetrials.bosses.music.CathedralScores;
+import com.twelvetrials.bosses.music.PipeOrganMusicManager;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.network.OpenDialoguePacket;
 import com.twelvetrials.bosses.network.OpenDialoguePacket.OptionEntry;
+import com.twelvetrials.bosses.quest.QuestSnapshot;
 import com.twelvetrials.bosses.quest.VillageQuests;
 import com.twelvetrials.bosses.registry.ModItems;
+import com.twelvetrials.bosses.world.Act2WorldBuilder;
+import com.twelvetrials.bosses.world.PipeOrganBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -78,13 +88,37 @@ public class TownDialogueManager {
             Map.entry("mother", "主角的母亲"),
             Map.entry("pig_farmer", "猪场主人"),
             Map.entry("doctor", "曙光医馆医师"),
-            Map.entry("dragon_girl", "圣裔守望者")
+            Map.entry("dragon_girl", "圣裔守望者"),
+            Map.entry("hode", "驿站幸存马夫"),
+            Map.entry("act2_lore", "冒险手记"),
+            Map.entry("organist", "圣殿管风琴师")
     );
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         Entity target = event.getTarget();
+
+        // 第二大幕：灰烬驿道幸存马夫霍德
+        if (target instanceof Villager v && v.getTags().contains(Act2WorldBuilder.TAG_HODE)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+            if (!event.getLevel().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
+                openNpcDialogue(sp, v.getId(), "hode", "驿站马夫 · 霍德", "root");
+            }
+            return;
+        }
+
+        // 圣殿管风琴师 · 塞巴斯蒂安（3D 立体声管风琴/钢琴点歌台）
+        if (target instanceof Villager v && v.getTags().contains(PipeOrganBuilder.TAG_ORGANIST)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+            if (!event.getLevel().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
+                openOrganistDialogue(sp, v.getId(), v.blockPosition());
+            }
+            return;
+        }
+
         if (!StorySceneDirector.isCustomNpc(target)) return;
 
         // 创造模式手持 NPC 魔杖时放行，方便团队可视化调整站位或皮肤
@@ -111,6 +145,20 @@ public class TownDialogueManager {
         int stage = readStoryStage(sp);
         String name = stage >= 13 ? "圣裔守望者" : (stage >= 6 ? "昏迷的守望者" : "重伤的守望者");
         openNpcDialogue(sp, dragon.getId(), "dragon_girl", name, nodeId);
+    }
+
+    public static void openAct2CampfireDialogue(ServerPlayer sp) {
+        TrialSentinelEntity sentinel = Act2StoryManager.findStorySentinel(sp.serverLevel());
+        openNpcDialogue(sp, sentinel != null ? sentinel.getId() : -1, "dragon_girl", "圣裔守望者", "act2_campfire_night");
+    }
+
+    public static void openLoreReader(ServerPlayer sp, String title, String subtitle, String body) {
+        send(sp, -1, "act2_lore", title, subtitle, "lore", body,
+                List.of(new OptionEntry("close", "收起卷轴", 3)));
+    }
+
+    public static void openOrganistDialogue(ServerPlayer sp, int speakerId, BlockPos nearPos) {
+        openNpcDialogue(sp, speakerId, "organist", "圣殿风琴师 · 塞巴斯蒂安", "root");
     }
 
     public static void handleChoice(ServerPlayer sp, int speakerId, String npcKey, String nodeId, String optionId) {
@@ -153,6 +201,50 @@ public class TownDialogueManager {
                 runFunction(sp, "tt_story:finish_act4");
                 return;
             }
+            if ("start_act2".equals(optionId) && st == 15) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 20);
+                return;
+            }
+            if ("campfire_to_22".equals(optionId) && st == 21) {
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 22);
+                openNpcDialogue(sp, speakerId, npcKey, "圣裔守望者", "act2_fork");
+                return;
+            }
+            if ("act2_go_canyon".equals(optionId) && (st >= 22 && st <= 24)) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 25);
+                return;
+            }
+            if ("act2_choose_bird".equals(optionId) && st == 22) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                CrazyBirdStoryEvents.setAct2Flag(sp, QuestSnapshot.ACT2_CHOSE_BIRD_DETOUR);
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 23);
+                return;
+            }
+            if ("confront_opt3".equals(optionId) && st == 29) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                Entity ent = sp.serverLevel().getEntity(speakerId);
+                if (ent instanceof TrialSentinelEntity dragon) {
+                    ModNetwork.sendSpeechBubble(dragon, "……我欠你的，会在那一战里还清。", 0xB8C8DF, 110);
+                }
+                sp.sendSystemMessage(Component.literal("§7[圣裔守望者] §o（沉默良久，默默跟在你身后三步远……）"));
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 30);
+                return;
+            }
+            if ("confront_to_30".equals(optionId) && st == 29) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 30);
+                return;
+            }
+            if ("open_pending_fate".equals(optionId)) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                int bit = st == 27 ? 5 : (st == 33 ? 0 : -1);
+                if (bit >= 0) {
+                    ModNetwork.sendOpenFateChoice(sp, bit);
+                }
+                return;
+            }
             if ("toggle_follow".equals(optionId)) {
                 Entity ent = sp.serverLevel().getEntity(speakerId);
                 if (ent instanceof TrialSentinelEntity dragon && !dragon.isDowned()) {
@@ -161,6 +253,82 @@ public class TownDialogueManager {
                     openNpcDialogue(sp, speakerId, npcKey, "圣裔守望者", next ? "follow_on" : "follow_off");
                     return;
                 }
+            }
+        }
+
+        // ---- 1.6 圣殿管风琴师点歌交互 ----
+        if ("organist".equals(npcKey)) {
+            PipeOrganMusicManager.OrganInstance inst = resolveNearestOrgan(sp, speakerId);
+            if (inst == null) {
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "no_organ");
+                return;
+            }
+            if (optionId.startsWith("organ_play:")) {
+                String songId = optionId.substring(11);
+                CathedralScores.Song song = CathedralScores.byId(songId);
+                PipeOrganMusicManager.playSong(sp.serverLevel(), inst, songId);
+                Entity npc = sp.serverLevel().getEntity(speakerId);
+                if (npc != null) {
+                    ModNetwork.sendSpeechBubble(npc, "请欣赏——《" + song.title() + "》！", 0xFFE6BE5A, 100);
+                }
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "root");
+                return;
+            }
+            if ("organ_toggle_mode".equals(optionId)) {
+                PipeOrganMusicManager.setMode(sp.serverLevel(), inst, inst.mode.next());
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "root");
+                return;
+            }
+            if ("organ_toggle_loop".equals(optionId)) {
+                PipeOrganMusicManager.setLoopMode(sp.serverLevel(), inst, inst.loopMode.next());
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "root");
+                return;
+            }
+            if ("organ_toggle_play".equals(optionId)) {
+                PipeOrganMusicManager.setPlaying(sp.serverLevel(), inst, !inst.playing);
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "root");
+                return;
+            }
+        }
+
+        // ---- 1.5 第二大幕马夫霍德分支推进 ----
+        if ("hode".equals(npcKey)) {
+            if ("hode_take_mail".equals(optionId)) {
+                Act2StoryManager.giveUniqueStoryItem(sp, Act2StoryManager.createSeleneLetter(), "selene_letter");
+                Act2StoryManager.giveUniqueStoryItem(sp, Act2StoryManager.createBarlowWhetstone(), "barlow_whetstone");
+                sp.serverLevel().playSound(null, sp.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 1.0F, 1.1F);
+                if (st == 20) {
+                    Act2StoryManager.enterAct2Stage(sp.getServer(), 21);
+                }
+                openNpcDialogue(sp, speakerId, npcKey, speakerName, "hode_mail_given");
+                return;
+            }
+            if ("hode_give_bread".equals(optionId)) {
+                int slot = findBreadSlotForHode(sp);
+                if (slot >= 0) {
+                    sp.getInventory().getItem(slot).shrink(1);
+                    CrazyBirdStoryEvents.setAct2Flag(sp, QuestSnapshot.ACT2_HELPED_HODE);
+                    sp.serverLevel().playSound(null, sp.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.05F);
+                    openNpcDialogue(sp, speakerId, npcKey, speakerName, "hode_flank_tip");
+                } else {
+                    openNpcDialogue(sp, speakerId, npcKey, speakerName, "hode_no_bread");
+                }
+                return;
+            }
+            if ("hode_cleared_scouts".equals(optionId)) {
+                if (Act2StoryManager.countAliveTagged(sp.serverLevel(), Act2StoryManager.TAG_SCOUT) == 0) {
+                    CrazyBirdStoryEvents.setAct2Flag(sp, QuestSnapshot.ACT2_HELPED_HODE);
+                    openNpcDialogue(sp, speakerId, npcKey, speakerName, "hode_flank_tip");
+                } else {
+                    openNpcDialogue(sp, speakerId, npcKey, speakerName, "hode_scouts_left");
+                }
+                return;
+            }
+            if ("act2_choose_bird".equals(optionId)) {
+                ModNetwork.sendOpenDialogue(sp, OpenDialoguePacket.close());
+                CrazyBirdStoryEvents.setAct2Flag(sp, QuestSnapshot.ACT2_CHOSE_BIRD_DETOUR);
+                Act2StoryManager.enterAct2Stage(sp.getServer(), 23);
+                return;
             }
         }
 
@@ -258,7 +426,81 @@ public class TownDialogueManager {
         }
 
         switch (npcKey) {
+            case "organist" -> {
+                PipeOrganMusicManager.OrganInstance inst = resolveNearestOrgan(sp, speakerId);
+                if (inst == null || "no_organ".equals(nodeId)) {
+                    body = "「管风琴风箱似乎还没接通……请用 /twelvetrials build_organ 或前往大圣殿后殿。」";
+                    opts.add(new OptionEntry("close", "我这就去看看。", 3));
+                } else if ("organ_list".equals(nodeId)) {
+                    body = "「挑一首你想听的乐章吧——这架单区块管风琴自带 3D 立体声分轨与彩色音符共鸣，即使你远行也不会断掉。」";
+                    for (CathedralScores.Song song : CathedralScores.ALL_SONGS) {
+                        String tag = song.preferPiano() ? " [推荐钢琴]" : " [管风琴]";
+                        String cur = song.id().equals(inst.songId) ? " ★" : "";
+                        opts.add(new OptionEntry("organ_play:" + song.id(),
+                                "《" + song.title() + "》· " + song.composer() + tag + cur,
+                                song.id().equals(inst.songId) ? 1 : 0));
+                    }
+                    opts.add(new OptionEntry("root", "返回点歌台菜单", 2));
+                } else {
+                    CathedralScores.Song cur = CathedralScores.byId(inst.songId);
+                    String playState = inst.playing ? "正在演奏" : "已暂停";
+                    body = "「欢迎来到圣殿音乐席！当前状态：" + playState
+                            + "\n曲目：《" + cur.title() + "》（" + cur.composer() + "）"
+                            + "\n音色：" + inst.mode.label + "  ｜  模式：" + inst.loopMode.label
+                            + "\n" + cur.description() + "」";
+                    opts.add(new OptionEntry("organ_list", "点播曲目（巴赫 G小调小赋格 / 托卡塔 / 月光 / 卡农 / 晨曦）", 1));
+                    opts.add(new OptionEntry("organ_toggle_mode", "切换音色：" + inst.mode.label + " ⇄ " + inst.mode.next().label, 2));
+                    opts.add(new OptionEntry("organ_toggle_loop", "切换循环：" + inst.loopMode.label + " ⇄ " + inst.loopMode.next().label, 2));
+                    opts.add(new OptionEntry("organ_toggle_play", inst.playing ? "暂停演奏" : "继续演奏", 0));
+                    opts.add(new OptionEntry("close", "静静聆听", 3));
+                }
+            }
+            case "hode" -> {
+                QuestSnapshot snap = CrazyBirdStoryEvents.buildSnapshot(sp);
+                boolean helped = snap.hasAct2Flag(QuestSnapshot.ACT2_HELPED_HODE);
+                boolean scoutsDead = Act2StoryManager.countAliveTagged(sp.serverLevel(), Act2StoryManager.TAG_SCOUT) == 0;
+                if ("hode_mail_given".equals(nodeId)) {
+                    body = "（霍德把蓝色蜡封的信鸽卷轴和破皮纸包着的磨刀石塞进你手里）\n「差点忘了！赫拉圣城那位法师小姐和巴洛铁匠托我顺路带给你的！南边坡道刚冲过来几个绿光怪人，小心点！」";
+                    if (!helped) {
+                        opts.add(new OptionEntry("hode_give_bread", "分一块面包给霍德包扎充饥", 2));
+                    }
+                    opts.add(new OptionEntry("hode_bird_rumor", "顺口问问附近有没有别的异动？", 0));
+                    opts.add(new OptionEntry("close", "我这就去清掉那些斥候。", 3));
+                } else if ("hode_flank_tip".equals(nodeId)) {
+                    body = "「哎哟，你真是个好人！这秘密我本来不想讲的——灾厄王军营东面有条以前运粮用的小路，穿过木栅缺口能直接摸到 §a(54, 65, 306)§f 侧翼，少挨好多暗箭！」";
+                    opts.add(new OptionEntry("hode_bird_rumor", "对了，刚才听你提东边有个村子？", 0));
+                    opts.add(new OptionEntry("close", "谢了，霍德！照看好你的盐袋。", 3));
+                } else if ("hode_no_bread".equals(nodeId)) {
+                    body = "「呃……你兜里好像也没带多余面包。没事儿，要是能帮我把南坡那几个斥候赶跑，我也把小路告诉你！」";
+                    opts.add(new OptionEntry("close", "我先去处理斥候。", 3));
+                } else if ("hode_scouts_left".equals(nodeId)) {
+                    body = "「南边坡道还有几个绿眼怪人晃悠呢！帮我赶跑他们，咱再细聊！」";
+                    opts.add(new OptionEntry("close", "这就去。", 3));
+                } else if ("hode_bird_rumor".equals(nodeId)) {
+                    body = "「嘿，你往东边山脚走，有个叫『翠羽村』的地方 (92, 65, 192)，最近闹疯鸟复仇——往老农汤锅里拉屎、撞散鸡圈，鸡飞狗跳的！要是嫌赶路太闷，倒可以去瞧瞧热闹。」";
+                    if (st == 22) {
+                        opts.add(new OptionEntry("act2_choose_bird", "先去东边翠羽村看看（可选支线）", 2));
+                    }
+                    opts.add(new OptionEntry("close", "记下了，多谢。", 3));
+                } else if (st == 20) {
+                    body = "「大爷，别踩我盐袋！这车翻了，全家冬天就得吃土……你要问那些绿光怪人？刚往南坡去了！对了，我还替圣城里的塞勒涅和巴洛给你带了两样东西。」";
+                    opts.add(new OptionEntry("hode_take_mail", "接过「塞勒涅的密信」与「巴洛的淬火砥石」", 1));
+                    opts.add(new OptionEntry("close", "我先看看四周。", 3));
+                } else {
+                    body = "「盐袋总算保住了大半……南边那伙黑曜旗帜的人凶得很，大爷千万当心！巴洛的磨刀石拿右键使，剑刃马上锃亮。」";
+                    if (!helped) {
+                        opts.add(new OptionEntry("hode_give_bread", "分一块面包给霍德", 2));
+                        if (st >= 21 && scoutsDead) {
+                            opts.add(new OptionEntry("hode_cleared_scouts", "斥候已经清理干净了", 2));
+                        }
+                    }
+                    opts.add(new OptionEntry("hode_bird_rumor", "打听东边翠羽村的怪鸟传闻", 0));
+                    opts.add(new OptionEntry("close", "保重。", 3));
+                }
+            }
             case "dragon_girl" -> {
+                QuestSnapshot snap = CrazyBirdStoryEvents.buildSnapshot(sp);
+                boolean corrupted = snap.corruptionCount() >= 1;
                 if (st == 5) {
                     Entity ent = sp.serverLevel().getEntity(speakerId);
                     boolean atHome = ent != null && ent.blockPosition().distSqr(new BlockPos(-35, 75, 17)) < 100.0D;
@@ -294,6 +536,88 @@ public class TownDialogueManager {
                         opts.add(new OptionEntry("show_shard", "掏出洞穴里捡到的异常侵蚀晶石碎片", 1));
                         opts.add(new OptionEntry("close", "再静静站一会儿", 3));
                     }
+                } else if ("act2_campfire_night".equals(nodeId)
+                        || (st == 21 && "root".equals(nodeId) && Act2StoryManager.countAliveTagged(sp.serverLevel(), Act2StoryManager.TAG_SCOUT) == 0)) {
+                    body = "「你那招劈砍的发力习惯……是跟着铁匠铺抡锤学的吧？」\n（略微停顿）「难看。破绽也大。但很沉。」\n（望向远处翡翠烟柱，压低声音）「瓦伦——那个戴黑曜王冠的灾厄之王——就在山后。可你现在冲上去，连他身边的王旗护卫都砍不开，不过是去陪你父母。」";
+                    opts.add(new OptionEntry("campfire_reply1", "“那你说怎么办？让我在这里干等？”", 1));
+                    opts.add(new OptionEntry("campfire_reply2", "“你早就认识他，对吗？刚才你看他旗帜时的眼神不对。”", 0));
+                    opts.add(new OptionEntry("campfire_reply3", "（把塞勒涅的密信递给守望者，一言不发）", 0));
+                } else if ("campfire_reply1".equals(nodeId)) {
+                    body = "「不是干等。去圣阳裂谷，斩落第一道试炼的涅墨亚狮王。你连一头古兽的金皮都撬不开，就别谈向旧神之力讨债。」";
+                    opts.add(new OptionEntry("campfire_to_22", "我明白了——先休整片刻再定去向", 1));
+                } else if ("campfire_reply2".equals(nodeId)) {
+                    body = "（翼羽微微收紧，沉默片刻）\n「……先把眼前这一仗打赢。活着回来，你想问什么，我都告诉你。」";
+                    opts.add(new OptionEntry("campfire_to_22", "好。那接下来怎么走？", 1));
+                } else if ("campfire_reply3".equals(nodeId)) {
+                    body = "（扫过蓝色蜡封，目光沉了下去）\n「星辉法师说得没错……这股紫晶的催蚀气息，和我记忆里那场火一模一样。跟我走，先去圣阳裂谷。」";
+                    opts.add(new OptionEntry("campfire_to_22", "好。整备完就出发", 1));
+                } else if ("act2_fork".equals(nodeId) || (st == 22 && "root".equals(nodeId))) {
+                    body = "篝火噼啪作响。西南是涅墨亚圣阳裂谷；东边山脚则是霍德提到的翠羽村。\n「……别急着拔剑，我不想再亲手埋葬第二个试炼者。」";
+                    opts.add(new OptionEntry("act2_go_canyon", "直奔西南方的涅墨亚圣阳裂谷，直面第一试炼！", 1));
+                    opts.add(new OptionEntry("act2_choose_bird", "先绕道东边翠羽村看看‘怪鸟复仇’（可选支线）", 2));
+                    opts.add(new OptionEntry("close", "我先整理一下装备和信件", 3));
+                } else if ((st == 23 || st == 24) && "root".equals(nodeId)) {
+                    body = "「……为一只死去的鸟发疯，听着很可笑？可你看村民的眼神，也未必全是无辜。」\n（随时也可直接前往圣阳裂谷继续主线。）";
+                    opts.add(new OptionEntry("act2_go_canyon", "直接动身前往涅墨亚圣阳裂谷", 1));
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "再在这里查探一会儿", 3));
+                } else if (st == 25 && "root".equals(nodeId)) {
+                    body = "「停下。别碰那些发紫的碎块……圣阳裂谷的涅墨亚狮王就在前面环形斗兽场 (-92, 65, 276)。记住：金皮刀枪不入，引它撞碎石柱、或趁咆哮时打断口腔，晕眩后空手锁喉！」";
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "明白。", 3));
+                } else if (st == 26 && "root".equals(nodeId)) {
+                    body = "「稳住呼吸！诱它撞裂隙石柱、盾反飞扑，或者咆哮时直击口腔——眩晕时立刻空手右键锁喉！」";
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "继续迎战！", 3));
+                } else if (st == 27 && "root".equals(nodeId)) {
+                    body = "狮王胸口浮出的紫晶正在跳动。你的决定，将塑造你走上的第一条道路。";
+                    opts.add(new OptionEntry("open_pending_fate", "处置涅墨亚狮王的黄金魂核", 1));
+                    opts.add(new OptionEntry("close", "稍等片刻", 3));
+                } else if (st == 28 && "root".equals(nodeId)) {
+                    body = corrupted
+                            ? "（他瞥了你掌心残留的紫烟一眼，语气骤冷）「……去斗兽场西南的暗石祭坛 (-114, 65, 294) 查探吧。」"
+                            : "「你守住了心神。斗兽场西南有座暗石祭坛 (-114, 65, 294)，去比对一下狮王体内脱落的晶石刻纹吧。」";
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "这就去。", 3));
+                } else if ("act2_confront".equals(nodeId) || (st == 29 && "root".equals(nodeId))) {
+                    body = "「……是的。这枚徽记，是我亲手别在瓦伦披风上的。」\n「当年他和你一样，家乡遭了灾，拿着一把卷刃的铁剑来求我指引。我告诉他，只要通过试炼就能拯救更多人。」\n（下颌微张，气音发哑）「但我没告诉他，试炼残骸里藏着令人上瘾的饥渴。为了赢下下一战，他吞了一只，又吞了一只……直到他反过来烧了我的宫殿，笑着说这才是守护。」";
+                    opts.add(new OptionEntry("confront_reply1", "“所以你在赫拉圣城倒地时，说‘别去宫殿’，是怕我变成下一个他？”", 1));
+                    opts.add(new OptionEntry("confront_reply2", "“他变成怪物是他自己的选择，我不会重蹈覆辙。”", 0));
+                    opts.add(new OptionEntry("confront_opt3", "（冷冷盯着他，捡起徽记收进怀里，转身走向断翼军营）", 2));
+                } else if ("confront_reply1".equals(nodeId)) {
+                    body = "（缓缓点头）「……是。我把你卷进来了，这是我的罪。如果你现在要走，我不拦你。」";
+                    opts.add(new OptionEntry("confront_to_30", "不会走。该去断翼军营清算这笔账了", 1));
+                } else if ("confront_reply2".equals(nodeId)) {
+                    body = !corrupted
+                            ? "「……但愿如此。若你守得住这把剑的干净，我这一回绝不退后半步。」"
+                            : "「……希望如此。但你自己闻一闻，刚刚你手里那股紫烟，是不是还没散干净？」";
+                    opts.add(new OptionEntry("confront_to_30", "走吧，去断翼军营", 1));
+                } else if ((st >= 30 && st <= 32) && "root".equals(nodeId)) {
+                    String extra = snap.hasAct2Flag(QuestSnapshot.ACT2_HELPED_HODE)
+                            ? "\n记得霍德提过的东侧运粮小路 (54, 65, 306)，可以绕开正门箭雨。"
+                            : "";
+                    body = (corrupted
+                            ? "「……先拆散他身边的王旗护卫，再打断斩首号令。」"
+                            : "「王旗护卫在场时瓦伦几乎刀枪不入——先清外围，再近战打断他的斩首号令。我护着你。」") + extra;
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "上吧。", 3));
+                } else if (st == 33 && "root".equals(nodeId)) {
+                    body = "瓦伦的黑曜王冠滚落在石阶前。做出你的最终抉择吧。";
+                    opts.add(new OptionEntry("open_pending_fate", "处置灾厄之王瓦伦的残骸", 1));
+                    opts.add(new OptionEntry("close", "稍等片刻", 3));
+                } else if (st == 34 && "root".equals(nodeId)) {
+                    body = "「……去开启圣殿高台后方的遗物石匣 (28, 68, 338) 吧。他临终说‘地下和海上还有两个醒了’——我们必须查清源头。」";
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "这就去。", 3));
+                } else if (st >= 35 && "root".equals(nodeId)) {
+                    body = "「第三大幕的试炼航路已经展开：幽冥骨皇、雷鳞守卫者、深渊监守者，还有高地河谷的牛粪山传闻。按你自己的节奏去准备吧，我一直在你身侧。」";
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "保重。", 3));
+                } else if (st == 15 && "root".equals(nodeId)) {
+                    body = "「十二试炼之路漫长而凶险，南门外的灰烬驿道已经能看见灾厄先锋的火光了。准备好了吗？」";
+                    opts.add(new OptionEntry("start_act2", "启程踏入第二大幕《焦土与金鬃》！", 1));
+                    addFollowOption(sp, speakerId, opts);
+                    opts.add(new OptionEntry("close", "再整备一会儿。", 3));
                 } else if ("follow_on".equals(nodeId)) {
                     body = "「放心吧，我的剑与羽翼永远护在你身侧！发现敌对魔物我会自动迎击。」";
                     opts.add(new OptionEntry("close", "好，我们走！", 3));
@@ -504,6 +828,41 @@ public class TownDialogueManager {
         }
 
         send(sp, speakerId, npcKey, speakerName, title, nodeId, body, opts);
+    }
+
+    private static PipeOrganMusicManager.OrganInstance resolveNearestOrgan(ServerPlayer sp, int speakerId) {
+        Entity npc = sp.serverLevel().getEntity(speakerId);
+        BlockPos ref = npc != null ? npc.blockPosition() : sp.blockPosition();
+        PipeOrganMusicManager.OrganInstance inst = PipeOrganMusicManager.findNearestOrgan(sp.serverLevel(), ref, 24.0);
+        if (inst == null) {
+            inst = PipeOrganMusicManager.findNearestOrgan(sp.serverLevel(), sp.blockPosition(), 64.0);
+        }
+        return inst;
+    }
+
+    private static void addFollowOption(ServerPlayer sp, int speakerId, List<OptionEntry> opts) {
+        Entity ent = sp.serverLevel().getEntity(speakerId);
+        if (ent instanceof TrialSentinelEntity d && !d.isDowned()) {
+            boolean following = d.isFollowAlly();
+            opts.add(new OptionEntry("toggle_follow",
+                    following ? "你先在这里休整驻守" : "请继续与我并肩作战！", 2));
+        }
+    }
+
+    private static int findBreadSlotForHode(ServerPlayer sp) {
+        int rationFallback = -1;
+        for (int i = 0; i < sp.getInventory().getContainerSize(); i++) {
+            ItemStack st = sp.getInventory().getItem(i);
+            if (st.is(Items.BREAD)) {
+                if (!Act2StoryManager.isParentsRation(st)) {
+                    return i;
+                }
+                if (rationFallback < 0) {
+                    rationFallback = i;
+                }
+            }
+        }
+        return rationFallback;
     }
 
     private static void addVillageQuestOption(ServerPlayer sp, List<OptionEntry> opts, String id) {

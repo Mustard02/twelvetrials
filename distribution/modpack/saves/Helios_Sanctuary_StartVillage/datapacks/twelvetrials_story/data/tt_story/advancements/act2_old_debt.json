@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:prismarine_crystals"
+    },
+    "title": {
+      "text": "旧债裂痕 · 银龙往事"
+    },
+    "description": {
+      "text": "揭开灾厄之王原名「铁誓者 · 瓦伦」曾是前代试炼者的真相"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act2_nemean_lion"
+}

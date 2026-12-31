@@ -2,6 +2,7 @@ package com.twelvetrials.bosses.event;
 
 import com.twelvetrials.bosses.TwelveTrialsMod;
 import com.twelvetrials.bosses.entity.CrazyBirdEntity;
+import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.network.QuestSyncPacket;
 import com.twelvetrials.bosses.quest.QuestSnapshot;
@@ -71,6 +72,7 @@ public class CrazyBirdStoryEvents {
     public static final String NBT_DIVINITY_TREE_MASK = "twelvetrials_divinity_tree_mask";
     public static final String NBT_FALLEN_DUEL_MODE = "twelvetrials_fallen_duel_mode";
     public static final String NBT_MAIN_STORY_STAGE = "twelvetrials_main_story_stage";
+    public static final String NBT_ACT2_FLAGS = "twelvetrials_act2_flags";
     public static final String NBT_VILLAGE_ACCEPTED_MASK = "twelvetrials_village_accepted_mask";
     public static final String NBT_VILLAGE_COMPLETED_MASK = "twelvetrials_village_completed_mask";
     private static final String NBT_VILLAGE_PROG_HASH = "twelvetrials_village_prog_hash";
@@ -135,6 +137,7 @@ public class CrazyBirdStoryEvents {
         newData.putInt(NBT_DIVINITY_TREE_MASK, oldData.getInt(NBT_DIVINITY_TREE_MASK));
         newData.putBoolean(NBT_FALLEN_DUEL_MODE, oldData.getBoolean(NBT_FALLEN_DUEL_MODE));
         newData.putInt(NBT_MAIN_STORY_STAGE, oldData.getInt(NBT_MAIN_STORY_STAGE));
+        newData.putInt(NBT_ACT2_FLAGS, oldData.getInt(NBT_ACT2_FLAGS));
         newData.putInt(NBT_VILLAGE_ACCEPTED_MASK, oldData.getInt(NBT_VILLAGE_ACCEPTED_MASK));
         newData.putInt(NBT_VILLAGE_COMPLETED_MASK, oldData.getInt(NBT_VILLAGE_COMPLETED_MASK));
     }
@@ -207,36 +210,60 @@ public class CrazyBirdStoryEvents {
                 mainStage,
                 data.getInt(NBT_VILLAGE_ACCEPTED_MASK),
                 data.getInt(NBT_VILLAGE_COMPLETED_MASK),
-                vProg[0], vProg[1], vProg[2], vProg[3]
+                vProg[0], vProg[1], vProg[2], vProg[3],
+                data.getInt(NBT_ACT2_FLAGS)
         );
+    }
+
+    public static void setAct2Flag(ServerPlayer player, int bit) {
+        CompoundTag data = player.getPersistentData();
+        int next = data.getInt(NBT_ACT2_FLAGS) | (1 << bit);
+        data.putInt(NBT_ACT2_FLAGS, next);
+        syncQuestToPlayer(player);
+    }
+
+    public static boolean hasAct2Flag(ServerPlayer player, int bit) {
+        return (player.getPersistentData().getInt(NBT_ACT2_FLAGS) & (1 << bit)) != 0;
     }
 
     public static String activeMainQuestId(int stage) {
         if (stage <= 5) return "main_act1";
         if (stage <= 9) return "main_act2";
         if (stage <= 13) return "main_act3";
-        return "main_act4";
+        if (stage <= 19) return "main_act4";
+        if (stage <= 22) return "main_act2_1";
+        if (stage <= 24) return "main_act2_2";
+        if (stage <= 27) return "main_act2_3";
+        if (stage <= 30) return "main_act2_4";
+        return "main_act2_5";
     }
 
     public static void setMainStoryStage(ServerPlayer player, int stage, boolean showToast) {
-        int clamped = Math.max(0, Math.min(15, stage));
+        int clamped = Math.max(0, Math.min(35, stage));
         CompoundTag data = player.getPersistentData();
         int prev = data.getInt(NBT_MAIN_STORY_STAGE);
         data.putInt(NBT_MAIN_STORY_STAGE, clamped);
         String nextQuest = activeMainQuestId(clamped);
-        if (clamped > 0 && clamped <= 14) {
+        if (clamped > 0 && clamped <= 35) {
             data.putString(NBT_TRACKED_QUEST, nextQuest);
         }
         if (!showToast || clamped == prev) {
             syncQuestToPlayer(player);
             return;
         }
-        int toastType = (clamped == 1 || clamped == 6 || clamped == 10 || clamped == 14) ? 1 : (clamped == 15 ? 3 : 2);
+        int toastType = (clamped == 1 || clamped == 6 || clamped == 10 || clamped == 14
+                || clamped == 20 || clamped == 23 || clamped == 25 || clamped == 28 || clamped == 31)
+                ? 1 : ((clamped == 15 || clamped == 35) ? 3 : 2);
         String title = switch (nextQuest) {
             case "main_act1" -> "第一幕：平静日常与林中坠星";
             case "main_act2" -> "第二幕：求医问药与侵蚀谜团";
             case "main_act3" -> "第三幕：暗夜袭村与潜行救人";
-            default -> "第四幕：黎明余波与踏上旅途";
+            case "main_act4" -> "第四幕：黎明余波与踏上旅途";
+            case "main_act2_1" -> "2.1 灰烬驿道：追猎与受挫";
+            case "main_act2_2" -> "2.2 翠羽余音：复仇的镜像";
+            case "main_act2_3" -> "2.3 圣阳裂谷：金鬃试炼";
+            case "main_act2_4" -> "2.4 旧债裂痕：银龙往事";
+            default -> "2.5 断翼军营：血仇清算";
         };
         String sub = switch (clamped) {
             case 1 -> "铁匠铺打工：修复受损铁剑并交给艾瑞克";
@@ -254,6 +281,22 @@ public class CrazyBirdStoryEvents {
             case 13 -> "与守望者在南凯旋门击退灾厄代行者";
             case 14 -> "黎明余波：核对侵蚀晶石碎片";
             case 15 -> "序章完结 · 踏上十二试炼征途";
+            case 20 -> "沿南门外灰烬驿道寻找马夫霍德";
+            case 21 -> "清理斥候后在熄灭篝火旁整备对话";
+            case 22 -> "前往圣阳裂谷，或顺路探查翠羽村";
+            case 23 -> "翠羽村多村民调查（可选镜像支线）";
+            case 24 -> "直面疯狂大鸟并在案板前作出抉择";
+            case 25 -> "查探圣阳裂谷试炼碑林与紫晶异状";
+            case 26 -> "击败涅墨亚狮王（撞柱/盾反/锁喉）";
+            case 27 -> "首次抉择：吞噬还是净化黄金魂核";
+            case 28 -> "前往暗石祭坛比对晶石与刻纹";
+            case 29 -> "携碎裂银龙徽记返营对质守望者";
+            case 30 -> "带着真相与情谊向断翼军营进发";
+            case 31 -> "突入断翼军营，瓦解王旗护卫";
+            case 32 -> "旧圣殿前阶决战灾厄之王 · 瓦伦";
+            case 33 -> "第二次抉择：吞噬还是净化瓦伦残骸";
+            case 34 -> "开启圣殿后方遗物石匣获取第三幕线索";
+            case 35 -> "第二大幕完结 · 第三大幕试炼航路已开放";
             default -> "主线状态已更新";
         };
         syncQuestToPlayer(player, toastType, title, sub);
@@ -289,7 +332,7 @@ public class CrazyBirdStoryEvents {
                 }
             }
             int cur = data.getInt(NBT_MAIN_STORY_STAGE);
-            if (sbStage != cur && (sbStage > 0 || cur == 0)) {
+            if (sbStage != cur && (sbStage > 0 || cur == 0) && !(sbStage == 15 && cur >= 20)) {
                 setMainStoryStage(player, sbStage, true);
                 return;
             }
@@ -315,6 +358,7 @@ public class CrazyBirdStoryEvents {
             data.putInt(NBT_BIRD_STORY_STAGE, newStage);
             syncQuestToPlayer(player, 2, "翠羽村的疯鸟传说", stageSubtitle(newStage));
             sendLine(player, "[日志更新] ", "《十二试炼 · 冒险日志》已记录新章节！按 [J] 键查看详情。", ChatFormatting.GOLD, ChatFormatting.GRAY);
+            Act2StoryManager.onCrazyBirdStageChanged(player, newStage);
         }
     }
 
@@ -338,6 +382,7 @@ public class CrazyBirdStoryEvents {
         String endSub = (ending == 1) ? "结局一 · 重获自由的回旋舞" : "结局二 · 村庄的丰盛晚宴";
         syncQuestToPlayer(player, 3, "翠羽村的疯鸟传说", endSub);
         sendLine(player, "[史册铭刻] ", "你已达成「" + endSub + "」！回翠羽村看看大家的反应，或按 [J] 键重温结局。", ChatFormatting.AQUA, ChatFormatting.YELLOW);
+        Act2StoryManager.onCrazyBirdEnding(player, ending);
     }
 
     @SubscribeEvent
@@ -351,7 +396,7 @@ public class CrazyBirdStoryEvents {
         Role role = identifyRole(villager);
         CompoundTag data = player.getPersistentData();
         int stage = data.getInt(NBT_BIRD_STORY_STAGE);
-        int corruption = Integer.bitCount(data.getInt(NBT_DEVOURED_MASK) & 0x1F);
+        int corruption = Integer.bitCount(data.getInt(NBT_DEVOURED_MASK) & BossFate.ALL_FATES_MASK);
 
         // 堕化度 >= 3：翠羽村村民惊恐躲避、拒绝对话（顶级 Show, Don't Tell 反馈）
         if (corruption >= 3 && role != Role.GENERIC && stage != 1) {

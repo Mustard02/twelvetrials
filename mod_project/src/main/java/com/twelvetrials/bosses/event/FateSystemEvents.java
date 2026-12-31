@@ -7,6 +7,7 @@ import com.twelvetrials.bosses.fate.BossFate;
 import com.twelvetrials.bosses.network.FateActionPacket;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.quest.QuestSnapshot;
+import com.twelvetrials.bosses.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -123,6 +125,7 @@ public class FateSystemEvents {
         ModNetwork.sendSpeechBubble(player, "……" + fate.skillName + "，归我了。", 0xFF5566, 95);
         CrazyBirdStoryEvents.syncQuestToPlayer(player, 3, "吞噬残骸 · 堕化加深",
                 "已掠夺「" + fate.skillName + "」并发生不可逆兽化（[R] 施放）");
+        Act2StoryManager.onBossFateResolved(player, bossBit, true);
     }
 
     private static void handlePurify(ServerPlayer player, int bossBit) {
@@ -141,9 +144,25 @@ public class FateSystemEvents {
         sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.2, player.getZ(), 32, 0.7, 1.0, 0.7, 0.08);
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.4, player.getZ(), 18, 0.6, 0.6, 0.6, 0.05);
         sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.2F, 1.3F);
+        if (bossBit == BossFate.NEMEAN_LION.bit && !hasItem(player, ModItems.NEMEAN_GOLDEN_PELT.get())) {
+            ItemStack pelt = new ItemStack(ModItems.NEMEAN_GOLDEN_PELT.get());
+            if (!player.getInventory().add(pelt)) player.drop(pelt, false);
+        } else if (bossBit == BossFate.ILLAGER_KING.bit && !hasItem(player, ModItems.WAR_GOD_BELT.get())) {
+            ItemStack belt = new ItemStack(ModItems.WAR_GOD_BELT.get());
+            if (!player.getInventory().add(belt)) player.drop(belt, false);
+        }
+
         ModNetwork.sendSpeechBubble(player, "安息吧……" + fate.bossName + "。", 0xFFE6BE5A, 90);
         CrazyBirdStoryEvents.syncQuestToPlayer(player, 3, "净化超度 · 神性觉醒",
                 "获得 1 点新神神格点（按 [J] → 神格加点）");
+        Act2StoryManager.onBossFateResolved(player, bossBit, false);
+    }
+
+    private static boolean hasItem(ServerPlayer player, net.minecraft.world.item.Item item) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) return true;
+        }
+        return false;
     }
 
     private static void handleCycleSkill(ServerPlayer player) {
@@ -560,6 +579,27 @@ public class FateSystemEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!event.getItem().isEdible()) return;
         QuestSnapshot s = CrazyBirdStoryEvents.buildSnapshot(player);
+        FoodProperties fp = event.getItem().getFoodProperties(player);
+
+        // §4.4 机制级叙事彩蛋：父母留下的「温热的干粮」
+        if (Act2StoryManager.isParentsRation(event.getItem())) {
+            ServerLevel sl = player.serverLevel();
+            if (s.corruptionCount() == 0) {
+                sl.playSound(null, player.blockPosition(), SoundEvents.CAMPFIRE_CRACKLE, SoundSource.PLAYERS, 0.7F, 1.1F);
+                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.3, player.getZ(), 5, 0.3, 0.3, 0.3, 0.02);
+                player.displayClientMessage(Component.literal("§6§o干粮早已冷硬，却依然带着麦香与家里的炉火味。"), true);
+            } else {
+                applyCookedFoodPenalty(player, fp);
+                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 55, 0));
+                sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.8F, 0.75F);
+                String bitter = "你咬下父母留给你的干粮，却只尝到一股令人作呕的铁锈与苦味。";
+                player.displayClientMessage(Component.literal("§4§o" + bitter), true);
+                player.sendSystemMessage(Component.literal("§4§o" + bitter));
+                ModNetwork.sendSpeechBubble(player, "……怎么全是铁锈味……", 0xAA3344, 75);
+            }
+            return;
+        }
+
         if (s.corruptionCount() <= 0) return;
 
         var item = event.getItem().getItem();
@@ -568,9 +608,18 @@ public class FateSystemEvents {
             player.getFoodData().eat(2, 0.4F);
             player.displayClientMessage(Component.literal("§6[异化味觉] 血肉的味道意外地甘甜……"), true);
         } else if (item == Items.COOKED_BEEF || item == Items.COOKED_PORKCHOP || item == Items.COOKED_CHICKEN || item == Items.BREAD) {
+            applyCookedFoodPenalty(player, fp);
             player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 45, 0));
-            player.displayClientMessage(Component.literal("§7[异化味觉] 熟食尝起来像灰烬一样令人反胃……"), true);
+            player.displayClientMessage(Component.literal("§7[异化味觉] 熟食效率 -40%，尝起来像灰烬一样令人反胃……"), true);
         }
+    }
+
+    private static void applyCookedFoodPenalty(ServerPlayer player, FoodProperties fp) {
+        if (fp == null) return;
+        int nutPenalty = Math.max(1, Math.round(fp.getNutrition() * 0.4F));
+        float satPenalty = fp.getNutrition() * fp.getSaturationModifier() * 2.0F * 0.4F;
+        player.getFoodData().setFoodLevel(Math.max(0, player.getFoodData().getFoodLevel() - nutPenalty));
+        player.getFoodData().setSaturation(Math.max(0.0F, player.getFoodData().getSaturationLevel() - satPenalty));
     }
 
     @SubscribeEvent

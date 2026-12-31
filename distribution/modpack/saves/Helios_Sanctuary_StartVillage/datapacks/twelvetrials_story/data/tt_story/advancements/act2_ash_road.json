@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:campfire"
+    },
+    "title": {
+      "text": "第二大幕 · 灰烬驿道"
+    },
+    "description": {
+      "text": "遇马夫霍德，收老熟人来信，于篝火初夜整备再战"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act4_journey"
+}

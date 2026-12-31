@@ -56,6 +56,7 @@ public class QuestSyncPacket {
         buf.writeVarInt(s.coalCount());
         buf.writeVarInt(s.oakLogCount());
         buf.writeVarInt(s.wheatCount());
+        buf.writeVarInt(s.act2Flags());
         buf.writeVarInt(msg.toastType);
         buf.writeUtf(msg.toastTitle, 128);
         buf.writeUtf(msg.toastSubtitle, 128);
@@ -84,6 +85,7 @@ public class QuestSyncPacket {
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readBoolean(),
+                buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readVarInt(),

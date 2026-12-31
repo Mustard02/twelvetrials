@@ -468,17 +468,17 @@ def build_roads_and_bridge(cv: VoxelCanvas) -> None:
                 _place_brazier(cv, 9, y_top + 1, z)
         else:
             zz = z if i < 6 else z - 1
+            step_base = y_top if i < 6 else (y_top - 1)
             for x in range(-6, 7):
-                cv.fill_foundation_down(x, y_top, zz, cv.sid("minecraft:calcite"), 20)
+                cv.fill_foundation_down(x, step_base, zz, cv.sid("minecraft:calcite"), 20)
                 if abs(x) == 6:
-                    cv.set(x, y_top + 1, zz, cv.sid("minecraft:gold_block") if i % 4 == 0 else cv.sid("minecraft:quartz_pillar"))
+                    cv.set(x, step_base + 1, zz, cv.sid("minecraft:gold_block") if i % 4 == 0 else cv.sid("minecraft:quartz_pillar"))
                 else:
-                    if i < 12:
-                        cv.set(x, y_top + 1, zz, cv.sid("minecraft:smooth_quartz_stairs", facing="north", half="bottom"))
-                    cv.fill(x, y_top + 2, zz, x, y_top + 9, zz, cv.sid("minecraft:air"))
+                    cv.set(x, step_base + 1, zz, cv.sid("minecraft:smooth_quartz_stairs", facing="north", half="bottom"))
+                    cv.fill(x, step_base + 2, zz, x, step_base + 9, zz, cv.sid("minecraft:air"))
             if i in (0, 4, 9, 12):
-                _place_brazier(cv, -6, y_top + 2, zz)
-                _place_brazier(cv, 6, y_top + 2, zz)
+                _place_brazier(cv, -6, step_base + 2, zz)
+                _place_brazier(cv, 6, step_base + 2, zz)
 
     # Acropolis East/West Connecting Terrace Walk (Z=-66..-58, Y_top=84 -> walk 85)
     for x in range(-84, 88):
@@ -502,22 +502,25 @@ def build_acropolis_sanctuary(cv: VoxelCanvas) -> None:
 
     # Flatten Acropolis Center Plaza (X=-32..+32, Z=-126..-54, Y_top=86 -> walk 87)
     for x in range(-32, 33):
-        for z in range(-126, -54):
+        for z in range(-126, -53):
             cv.fill_foundation_down(x, 86, z, calcite if ((x + z) & 1) == 0 else quartz, 16)
             cv.fill(x, 87, z, x, 126, z, cv.sid("minecraft:air"))
     # Plaza red-gold ceremonial runner
-    for z in range(-70, -54):
+    for z in range(-70, -53):
         cv.set(0, 86, z, gold)
         cv.set(-1, 86, z, red_wool)
         cv.set(1, 86, z, red_wool)
 
     # Raised Sanctuary Podium (X=-22..+22, Z=-118..-72, Y_top=89 -> walk 90)
     cv.fill(-22, 87, -118, 22, 89, -72, quartz)
-    # Front broad ceremonial steps (Z=-72..-69)
+    # Front broad ceremonial steps (Z=-72..-69) with solid support underneath
     for step in range(3):
         z = -69 - step
         y = 87 + step
         for x in range(-12, 13):
+            support = gold if abs(x) == 12 else quartz
+            for by in range(87, y):
+                cv.set(x, by, z, support)
             cv.set(x, y, z, cv.sid("minecraft:smooth_quartz_stairs", facing="north", half="bottom"))
             if abs(x) == 12:
                 cv.set(x, y, z, gold)

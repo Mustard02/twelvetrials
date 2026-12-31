@@ -15,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.List;
 
 public class ModNetwork {
-    private static final String PROTOCOL = "7";
+    private static final String PROTOCOL = "9";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TwelveTrialsMod.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -73,6 +73,16 @@ public class ModNetwork {
                 .decoder(DialogueChoicePacket::decode)
                 .consumerMainThread(DialogueChoicePacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(OrganBgmSuppressPacket.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OrganBgmSuppressPacket::encode)
+                .decoder(OrganBgmSuppressPacket::decode)
+                .consumerMainThread(OrganBgmSuppressPacket::handle)
+                .add();
+    }
+
+    public static void sendOrganBgmSuppress(ServerPlayer player, int suppressTicks) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new OrganBgmSuppressPacket(suppressTicks));
     }
 
     public static void sendOpenDialogue(ServerPlayer player, OpenDialoguePacket packet) {

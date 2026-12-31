@@ -1,0 +1,18 @@
+{
+  "organ_short_c2": { "sounds": [ { "name": "twelvetrials:organ/organ_short_c2", "attenuation_distance": 48 } ] },
+  "organ_short_c3": { "sounds": [ { "name": "twelvetrials:organ/organ_short_c3", "attenuation_distance": 48 } ] },
+  "organ_short_c4": { "sounds": [ { "name": "twelvetrials:organ/organ_short_c4", "attenuation_distance": 48 } ] },
+  "organ_short_c5": { "sounds": [ { "name": "twelvetrials:organ/organ_short_c5", "attenuation_distance": 48 } ] },
+  "organ_long_c2":  { "sounds": [ { "name": "twelvetrials:organ/organ_long_c2",  "attenuation_distance": 48 } ] },
+  "organ_long_c3":  { "sounds": [ { "name": "twelvetrials:organ/organ_long_c3",  "attenuation_distance": 48 } ] },
+  "organ_long_c4":  { "sounds": [ { "name": "twelvetrials:organ/organ_long_c4",  "attenuation_distance": 48 } ] },
+  "organ_long_c5":  { "sounds": [ { "name": "twelvetrials:organ/organ_long_c5",  "attenuation_distance": 48 } ] },
+  "organ_halo_c2":  { "sounds": [ { "name": "twelvetrials:organ/organ_halo_c2",  "attenuation_distance": 48 } ] },
+  "organ_halo_c3":  { "sounds": [ { "name": "twelvetrials:organ/organ_halo_c3",  "attenuation_distance": 48 } ] },
+  "organ_halo_c4":  { "sounds": [ { "name": "twelvetrials:organ/organ_halo_c4",  "attenuation_distance": 48 } ] },
+  "organ_halo_c5":  { "sounds": [ { "name": "twelvetrials:organ/organ_halo_c5",  "attenuation_distance": 48 } ] },
+  "piano_c2":       { "sounds": [ { "name": "twelvetrials:organ/piano_c2",       "attenuation_distance": 48 } ] },
+  "piano_c3":       { "sounds": [ { "name": "twelvetrials:organ/piano_c3",       "attenuation_distance": 48 } ] },
+  "piano_c4":       { "sounds": [ { "name": "twelvetrials:organ/piano_c4",       "attenuation_distance": 48 } ] },
+  "piano_c5":       { "sounds": [ { "name": "twelvetrials:organ/piano_c5",       "attenuation_distance": 48 } ] }
+}

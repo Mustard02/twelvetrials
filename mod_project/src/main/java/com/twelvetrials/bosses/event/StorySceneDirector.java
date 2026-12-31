@@ -107,7 +107,7 @@ public final class StorySceneDirector {
                 resetAllNpcs(sl);
                 yield true;
             }
-            default -> false;
+            default -> Act2StoryManager.executeSceneAction(sl, action);
         };
     }
 
@@ -240,6 +240,7 @@ public final class StorySceneDirector {
                 "tt_wounded_dragon", "tt_story_dragon",
                 "tt_lake_mob", "tt_cave_mob", "tt_story_drop"
         ), false);
+        Act2StoryManager.clearAct2Mobs(sl);
         restoreVillagers(sl, true);
     }
 

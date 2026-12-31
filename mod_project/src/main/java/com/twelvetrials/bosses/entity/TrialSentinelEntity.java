@@ -1,5 +1,6 @@
 package com.twelvetrials.bosses.entity;
 
+import com.twelvetrials.bosses.event.CrazyBirdStoryEvents;
 import com.twelvetrials.bosses.event.TownDialogueManager;
 import com.twelvetrials.bosses.network.ModNetwork;
 import com.twelvetrials.bosses.registry.ModEntities;
@@ -245,8 +246,23 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         if (this.isInvulnerableTo(source)) {
             return false;
         }
-        // 拦截致命伤害：绝不死亡消失！清场召唤敌怪并留在原处等待下一次交互
+        // 拦截致命伤害：绝不死亡消失！
         if (!this.level().isClientSide() && this.getHealth() - amount <= 1.0F) {
+            if (isStoryNpc()) {
+                // 剧情同伴保护：绝不调用 handleTrialFailureReset()，以免 cleanupRaidersOnFail 误删灾厄之王/第二大幕 Boss
+                this.setHealth(this.getMaxHealth() * 0.4F);
+                this.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 1, true, false));
+                this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 1, true, false));
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.SHIELD_BLOCK, SoundSource.NEUTRAL, 1.2F, 0.9F);
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.END_ROD,
+                            this.getX(), this.getY() + 1.4, this.getZ(),
+                            18, 0.55, 0.65, 0.55, 0.08);
+                }
+                ModNetwork.sendSpeechBubble(this, "唔……别管我，守住你自己！", 0xFFE6BE5A, 75);
+                return false;
+            }
             handleTrialFailureReset();
             return false;
         }
@@ -477,97 +493,141 @@ public class TrialSentinelEntity extends PathfinderMob implements GeoEntity {
         }
     }
 
+    private static boolean isMajorBoss(Mob m) {
+        return m instanceof NemeanLionEntity
+                || m instanceof IllagerKingEntity
+                || m instanceof CrazyBirdEntity
+                || m instanceof NetherSovereignEntity
+                || m instanceof ThunderScaleGuardianEntity
+                || m instanceof AbyssalWardenEntity;
+    }
+
+    private void warpBesidePlayer(ServerLevel sl, Player player, double offset) {
+        double angle = (player.getYRot() + 140.0F) * Mth.DEG_TO_RAD;
+        double tx = player.getX() - Math.sin(angle) * offset;
+        double tz = player.getZ() + Math.cos(angle) * offset;
+        int ty = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(tx), Mth.floor(tz));
+        if (Math.abs(ty - player.getY()) > 6) {
+            ty = Mth.floor(player.getY());
+        }
+        this.teleportTo(tx, ty + 0.05D, tz);
+        this.getNavigation().stop();
+        this.setTarget(null);
+        sl.sendParticles(ParticleTypes.END_ROD, tx, ty + 1.2D, tz, 10, 0.35D, 0.5D, 0.35D, 0.04D);
+    }
+
     private void handleStoryAllyCombat() {
         if (this.tickCount % 40 == 0 && this.getHealth() < this.getMaxHealth()) {
             this.heal(1.0F);
         }
 
-        List<Mob> hostiles = this.level().getEntitiesOfClass(Mob.class,
-                this.getBoundingBox().inflate(24.0D, 12.0D, 24.0D),
-                m -> m.isAlive()
-                        && (m instanceof Monster || m.getTags().contains("tt_enforcer"))
-                        && !m.isInvulnerable()
-                        && !m.getTags().contains("tt_raid_boss")
-                        && !m.getTags().contains("tt_raid_guard")
-                        && !(m instanceof TrialSentinelEntity));
+        Player nearest = this.level().getNearestPlayer(this, 64.0D);
+        boolean validPlayer = nearest != null && nearest.isAlive() && !nearest.isSpectator();
 
-        if (!hostiles.isEmpty()) {
-            Mob target = null;
-            int bestPriority = Integer.MAX_VALUE;
-            double bestDistSq = Double.MAX_VALUE;
-            for (Mob m : hostiles) {
-                int prio = m.getTags().contains("tt_enforcer") ? 0 : (m.getTarget() instanceof Player ? 1 : 2);
-                double dSq = this.distanceToSqr(m);
-                if (prio < bestPriority || (prio == bestPriority && dSq < bestDistSq)) {
-                    bestPriority = prio;
-                    bestDistSq = dSq;
-                    target = m;
-                }
-            }
-            if (target != null) {
-                this.getLookControl().setLookAt(target, 35.0F, 35.0F);
-                this.getNavigation().moveTo(target, 1.32D);
-
-                if (bestDistSq <= 12.25D && defendCooldown <= 0) {
-                    defendCooldown = 20;
-                    this.entityData.set(DATA_ATTACK_ANIM_TICKS, 14);
-                    target.hurt(this.damageSources().mobAttack(this), 8.5F);
-                    Vec3 kb = target.position().subtract(this.position());
-                    Vec3 flat = new Vec3(kb.x, 0, kb.z);
-                    if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
-                    target.push(flat.x * 0.38D, 0.18D, flat.z * 0.38D);
-                    target.hurtMarked = true;
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 0.9F, 1.05F);
-                    if (this.level() instanceof ServerLevel sl) {
-                        sl.sendParticles(ParticleTypes.SWEEP_ATTACK,
-                                (this.getX() + target.getX()) * 0.5,
-                                this.getY() + 1.3,
-                                (this.getZ() + target.getZ()) * 0.5,
-                                1, 0, 0, 0, 0);
-                    }
-                }
-
-                // 圣光守护震波：被围攻或怪物逼近玩家时 AoE 击退并给予玩家短暂再生
-                long closeCount = hostiles.stream().filter(m -> this.distanceToSqr(m) <= 25.0D).count();
-                Player nearPlayer = this.level().getNearestPlayer(this, 12.0D);
-                boolean playerInDanger = nearPlayer != null && hostiles.stream().anyMatch(m -> nearPlayer.distanceToSqr(m) <= 16.0D);
-                if ((closeCount >= 2 || playerInDanger) && pulseCooldown <= 0) {
-                    pulseCooldown = 100;
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.SHIELD_BLOCK, SoundSource.NEUTRAL, 1.1F, 1.25F);
-                    if (this.level() instanceof ServerLevel sl) {
-                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.2, this.getZ(),
-                                22, 1.4, 0.6, 1.4, 0.12);
-                    }
-                    for (Mob h : hostiles) {
-                        if (this.distanceToSqr(h) <= 30.25D) {
-                            h.hurt(this.damageSources().mobAttack(this), 5.0F);
-                            Vec3 kb = h.position().subtract(this.position());
-                            Vec3 flat = new Vec3(kb.x, 0, kb.z);
-                            if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
-                            h.push(flat.x * 0.65D, 0.25D, flat.z * 0.65D);
-                            h.hurtMarked = true;
-                        }
-                    }
-                    if (nearPlayer != null) {
-                        nearPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
-                    }
-                }
+        // 1. 远离后智能折跃跟上，避免剧情随从被甩在远处或未加载区块
+        if (isFollowAlly() && validPlayer && this.level() instanceof ServerLevel sl) {
+            if (this.distanceToSqr(nearest) > 26.0D * 26.0D) {
+                warpBesidePlayer(sl, nearest, 4.0D);
                 return;
             }
         }
 
-        // 无敌情时按需跟随玩家
-        if (isFollowAlly()) {
-            Player nearest = this.level().getNearestPlayer(this, 32.0D);
-            if (nearest != null) {
-                double dSq = this.distanceToSqr(nearest);
-                if (dSq > 25.0D) {
-                    this.getNavigation().moveTo(nearest, 1.18D);
-                } else if (dSq < 12.25D) {
-                    this.getNavigation().stop();
+        // 2. 不抢仇恨、不替主角抗伤：把误锁定守望者的敌怪/Boss 仇恨交回主角
+        if (this.tickCount % 10 == 0 && validPlayer && !nearest.isCreative()) {
+            List<Mob> targetedMe = this.level().getEntitiesOfClass(Mob.class,
+                    this.getBoundingBox().inflate(20.0D, 10.0D, 20.0D),
+                    m -> m.isAlive() && m.getTarget() == this && !(m instanceof TrialSentinelEntity));
+            for (Mob m : targetedMe) {
+                m.setTarget(nearest);
+            }
+        }
+
+        // 3. 克制的护主微愈（替代高伤害 AoE 震波）：仅在主角血量 <= 55% 且交战中时给予短暂再生与吸收，不造成伤害也不抢仇恨
+        if (validPlayer && !nearest.isCreative() && pulseCooldown <= 0
+                && nearest.getHealth() <= nearest.getMaxHealth() * 0.55F) {
+            boolean inDanger = !this.level().getEntitiesOfClass(Mob.class,
+                    nearest.getBoundingBox().inflate(12.0D, 6.0D, 12.0D),
+                    m -> m.isAlive() && (m instanceof Monster || isMajorBoss(m)) && !m.isInvulnerable()).isEmpty();
+            if (inDanger) {
+                pulseCooldown = 260;
+                nearest.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 0, true, false));
+                nearest.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 80, 0, true, false));
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.END_ROD, nearest.getX(), nearest.getY() + 1.2, nearest.getZ(),
+                            10, 0.45, 0.5, 0.45, 0.04);
                 }
+            }
+        }
+
+        // 4. 仅在主角附近协助牵制非 Boss 常规敌怪（低攻、慢节奏、不抢仇恨）
+        if (validPlayer) {
+            List<Mob> regularThreats = this.level().getEntitiesOfClass(Mob.class,
+                    nearest.getBoundingBox().inflate(8.0D, 5.0D, 8.0D),
+                    m -> m.isAlive()
+                            && !isMajorBoss(m)
+                            && (m instanceof Monster
+                            || m.getTags().contains("tt_enforcer")
+                            || m.getTags().contains("tt_act2_scout")
+                            || m.getTags().contains("tt_act2_guard")
+                            || m.getTags().contains("tt_act2_valen_guard"))
+                            && (m.getTarget() != null || m.getLastHurtByMob() != null)
+                            && !m.isInvulnerable()
+                            && !m.getTags().contains("tt_raid_boss")
+                            && !m.getTags().contains("tt_raid_guard")
+                            && !(m instanceof TrialSentinelEntity));
+
+            if (!regularThreats.isEmpty()) {
+                Mob target = regularThreats.get(0);
+                double bestDistSq = this.distanceToSqr(target);
+                for (Mob m : regularThreats) {
+                    double d = this.distanceToSqr(m);
+                    if (d < bestDistSq) {
+                        bestDistSq = d;
+                        target = m;
+                    }
+                }
+                // 不要追离主角超过 10 格，避免抢先开怪
+                if (target.distanceToSqr(nearest) <= 64.0D && this.distanceToSqr(nearest) <= 100.0D) {
+                    this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                    if (bestDistSq > 9.0D) {
+                        this.getNavigation().moveTo(target, 1.05D);
+                    } else {
+                        this.getNavigation().stop();
+                    }
+                    if (bestDistSq <= 10.5D && defendCooldown <= 0) {
+                        defendCooldown = 55;
+                        this.entityData.set(DATA_ATTACK_ANIM_TICKS, 12);
+                        target.hurt(this.damageSources().mobAttack(this), 3.5F);
+                        // 立即把仇恨留给主角，防止守望者变成肉盾
+                        if (!nearest.isCreative()) {
+                            target.setTarget(nearest);
+                        }
+                        Vec3 kb = target.position().subtract(this.position());
+                        Vec3 flat = new Vec3(kb.x, 0, kb.z);
+                        if (flat.lengthSqr() > 1e-4) flat = flat.normalize();
+                        target.push(flat.x * 0.22D, 0.12D, flat.z * 0.22D);
+                        target.hurtMarked = true;
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 0.7F, 1.05F);
+                    }
+                    return;
+                }
+            }
+        }
+
+        // 5. 无敌情或面对 Boss 时安静保持在主角侧后方（若第二大幕后半段玩家已堕化，守望者会保持更疏离的距离）
+        if (isFollowAlly() && validPlayer) {
+            boolean coldDistance = false;
+            if (nearest instanceof ServerPlayer sp && readStoryStage() >= 28) {
+                coldDistance = CrazyBirdStoryEvents.buildSnapshot(sp).corruptionCount() >= 1;
+            }
+            double moveSq = coldDistance ? 64.0D : 36.0D;
+            double stopSq = coldDistance ? 36.0D : 16.0D;
+            double dSq = this.distanceToSqr(nearest);
+            if (dSq > moveSq) {
+                this.getNavigation().moveTo(nearest, coldDistance ? 1.02D : 1.12D);
+            } else if (dSq < stopSq) {
+                this.getNavigation().stop();
             }
         }
     }

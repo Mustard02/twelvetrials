@@ -97,6 +97,18 @@ def write_story_datapack(save_dir: str) -> str:
     _write_json(os.path.join(adv_dir, "act4_journey.json"), _adv(
         "minecraft:totem_of_undying", "第四幕 · 复仇之途", "带着谜团与守望者踏上追查幕后真相的旅途", "tt_story:act3_tragedy", "challenge"
     ))
+    _write_json(os.path.join(adv_dir, "act2_ash_road.json"), _adv(
+        "minecraft:campfire", "第二大幕 · 灰烬驿道", "遇马夫霍德，收老熟人来信，于篝火初夜整备再战", "tt_story:act4_journey", "goal"
+    ))
+    _write_json(os.path.join(adv_dir, "act2_nemean_lion.json"), _adv(
+        "minecraft:golden_helmet", "第一试炼 · 金鬃破皮", "击败涅墨亚狮王，并在黄金魂核前作出首次命运抉择", "tt_story:act2_ash_road", "goal"
+    ))
+    _write_json(os.path.join(adv_dir, "act2_old_debt.json"), _adv(
+        "minecraft:prismarine_crystals", "旧债裂痕 · 银龙往事", "揭开灾厄之王原名「铁誓者 · 瓦伦」曾是前代试炼者的真相", "tt_story:act2_nemean_lion", "goal"
+    ))
+    _write_json(os.path.join(adv_dir, "act2_vengeance_done.json"), _adv(
+        "minecraft:soul_lantern", "焦土与金鬃 · 血仇落幕", "清算铁誓者 · 瓦伦，取得冥火裂隙魂灯与风暴海图残页", "tt_story:act2_old_debt", "challenge"
+    ))
 
     # 3. load.mcfunction
     _write(os.path.join(fn_dir, "load.mcfunction"), f"""
@@ -114,7 +126,7 @@ bossbar add tt_story:quest {{"text":"赫拉圣城 · 主线剧情","color":"gold
 bossbar set tt_story:quest players @a
 bossbar set tt_story:quest visible false
 scoreboard players enable @a tt_interact
-execute unless score #stage tt_stage matches 1..14 run scoreboard players set #stage tt_stage 0
+execute unless score #stage tt_stage matches 1..35 run scoreboard players set #stage tt_stage 0
 execute unless score #busy tt_busy matches 0..1 run scoreboard players set #busy tt_busy 0
 {_tellraw_obj([
     {"text": "[十二试炼 · 主线] ", "color": "gold", "bold": True},
@@ -192,6 +204,82 @@ execute if score #stage tt_stage matches 10 run function tt_story:enter_stage_11
 execute if score #stage tt_stage matches 11 run function tt_story:enter_stage_12
 execute if score #stage tt_stage matches 12 run function tt_story:enter_stage_13
 execute if score #stage tt_stage matches 13 run function tt_story:enter_stage_14
+execute if score #stage tt_stage matches 14 run function tt_story:finish_act4
+execute if score #stage tt_stage matches 20..34 run function tt_story:next_act2
+""")
+
+    _write(os.path.join(fn_dir, "next_act2.mcfunction"), """
+execute if score #stage tt_stage matches 20 run function tt_story:enter_stage_21
+execute if score #stage tt_stage matches 21 run function tt_story:enter_stage_22
+execute if score #stage tt_stage matches 22 run function tt_story:enter_stage_25
+execute if score #stage tt_stage matches 23 run function tt_story:enter_stage_24
+execute if score #stage tt_stage matches 24 run function tt_story:enter_stage_25
+execute if score #stage tt_stage matches 25 run function tt_story:enter_stage_26
+execute if score #stage tt_stage matches 26 run function tt_story:enter_stage_27
+execute if score #stage tt_stage matches 27 run function tt_story:enter_stage_28
+execute if score #stage tt_stage matches 28 run function tt_story:enter_stage_29
+execute if score #stage tt_stage matches 29 run function tt_story:enter_stage_30
+execute if score #stage tt_stage matches 30 run function tt_story:enter_stage_31
+execute if score #stage tt_stage matches 31 run function tt_story:enter_stage_32
+execute if score #stage tt_stage matches 32 run function tt_story:enter_stage_33
+execute if score #stage tt_stage matches 33 run function tt_story:enter_stage_34
+execute if score #stage tt_stage matches 34 run function tt_story:finish_act2
+""")
+
+    # Act 2 enter_stage_20..34 + finish_act2 + goto_act2_1..5
+    for st_num in range(20, 35):
+        _write(os.path.join(fn_dir, f"enter_stage_{st_num}.mcfunction"), f"""
+twelvetrials act2 enter {st_num}
+""")
+
+    _write(os.path.join(fn_dir, "finish_act2.mcfunction"), """
+twelvetrials act2 enter 35
+""")
+
+    _write(os.path.join(fn_dir, "goto_act2_1.mcfunction"), """
+twelvetrials scene ensure_act2_world
+give @a minecraft:iron_sword 1
+give @a minecraft:shield 1
+give @a minecraft:bread{tt_parents_ration:1b,display:{Name:'{"text":"温热的干粮","color":"gold","italic":false}',Lore:['{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}']}} 2
+give @a minecraft:amethyst_shard{display:{Name:'{"text":"异常侵蚀晶石碎片","color":"dark_purple","italic":false}',Lore:['{"text":"从北坡洞穴变异怪身上剥离，渗着黑雾。","color":"gray","italic":false}']}} 1
+tp @a 0.5 65.1 166.5 0 0
+twelvetrials act2 enter 20
+""")
+    _write(os.path.join(fn_dir, "goto_act2_2.mcfunction"), """
+twelvetrials scene ensure_act2_world
+twelvetrials scene ensure_crazy_bird_village
+give @a minecraft:iron_sword 1
+give @a minecraft:shield 1
+give @a minecraft:bread{tt_parents_ration:1b,display:{Name:'{"text":"温热的干粮","color":"gold","italic":false}',Lore:['{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}']}} 2
+tp @a 76.5 65.1 192.5 -90 0
+twelvetrials act2 enter 23
+""")
+    _write(os.path.join(fn_dir, "goto_act2_3.mcfunction"), """
+twelvetrials scene ensure_act2_world
+give @a minecraft:iron_sword 1
+give @a minecraft:shield 1
+give @a minecraft:bow 1
+give @a minecraft:arrow 24
+give @a minecraft:bread{tt_parents_ration:1b,display:{Name:'{"text":"温热的干粮","color":"gold","italic":false}',Lore:['{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}']}} 2
+tp @a -60.5 65.1 246.5 45 0
+twelvetrials act2 enter 25
+""")
+    _write(os.path.join(fn_dir, "goto_act2_4.mcfunction"), """
+twelvetrials scene ensure_act2_world
+give @a minecraft:bread{tt_parents_ration:1b,display:{Name:'{"text":"温热的干粮","color":"gold","italic":false}',Lore:['{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}']}} 2
+give @a minecraft:amethyst_shard{tt_item_id:"lion_crystal_shard",display:{Name:'{"text":"涅墨亚晶石残片","color":"dark_purple","bold":true,"italic":false}',Lore:['{"text":"从涅墨亚狮王胸口剥离的紫晶，与北坡洞穴同源。","color":"gray","italic":false}']}} 1
+tp @a -106.5 65.1 286.5 45 0
+twelvetrials act2 enter 28
+""")
+    _write(os.path.join(fn_dir, "goto_act2_5.mcfunction"), """
+twelvetrials scene ensure_act2_world
+give @a minecraft:iron_sword 1
+give @a minecraft:shield 1
+give @a minecraft:golden_apple 2
+give @a minecraft:bread{tt_parents_ration:1b,display:{Name:'{"text":"温热的干粮","color":"gold","italic":false}',Lore:['{"text":"母亲塞进你行囊里的面包，还带着麦香。","color":"gray","italic":false}']}} 2
+give @a minecraft:prismarine_crystals{tt_item_id:"silver_dragon_badge",display:{Name:'{"text":"碎裂的银龙旧徽记","color":"aqua","bold":true,"italic":false}',Lore:['{"text":"圣裔守望者曾赐予前代试炼者的披风徽记。","color":"gray","italic":false}']}} 1
+tp @a 28.5 65.1 276.5 0 0
+twelvetrials act2 enter 31
 """)
 
     guide_lines = [
@@ -210,6 +298,21 @@ execute if score #stage tt_stage matches 13 run function tt_story:enter_stage_14
         (12, "第三幕 3/4：靠近病床 (-35, 75, 17) 用治愈水晶唤醒守望者 ", _btn("[治愈守望者]", "/trigger tt_interact set 12")),
         (13, "第三幕 4/4：前往南凯旋门 (0, 65, 118) 与守望者击退袭击代行者！", None),
         (14, "第四幕 · 尾声：在南凯旋门 (0, 65, 120) 与守望者核对侵蚀晶石碎片 ", _btn("[踏上旅途]", "/trigger tt_interact set 14")),
+        (20, "第二大幕 2.1：沿南门外灰烬驿道 (0, 65, 182) 寻找马夫霍德接取密信与砥石", None),
+        (21, "第二大幕 2.1：清理斥候后，回到熄灭篝火 (7, 65, 186) 右键生火整备对话", None),
+        (22, "第二大幕 2.1：前往圣阳裂谷 (-68, 65, 252)，或绕道东侧翠羽村 (92, 65, 192)", None),
+        (23, "第二大幕 2.2（可选）：在翠羽村 (92, 65, 192) 与四位村民对话搜集线索", None),
+        (24, "第二大幕 2.2（可选）：击败疯狂大鸟并在案板前作出抉择", None),
+        (25, "第二大幕 2.3：抵达圣阳裂谷试炼碑林 (-68, 65, 252) 并步入斗兽场", None),
+        (26, "第二大幕 2.3：击败涅墨亚狮王（撞柱/盾反/咆哮打断 → 空手锁喉）", None),
+        (27, "第二大幕 2.3：按 [J] → 神格或与守望者对话，处置涅墨亚黄金魂核", None),
+        (28, "第二大幕 2.4：前往裂谷深处暗石祭坛 (-114, 65, 294) 检出旧徽记与残页", None),
+        (29, "第二大幕 2.4：返营 (-62, 65, 240) 右键圣裔守望者当面对质", None),
+        (30, "第二大幕 2.4：向断翼军营 (28, 65, 286) 或东侧运粮小路 (54, 65, 306) 进发", None),
+        (31, "第二大幕 2.5：清理断翼军营外环王旗护卫（≥3 名时王享 75% 减伤）", None),
+        (32, "第二大幕 2.5：在旧圣殿前阶 (28, 68, 334) 击败灾厄之王 · 铁誓者瓦伦", None),
+        (33, "第二大幕 2.5：处置瓦伦残骸：【吞噬】vs【净化】", None),
+        (34, "第二大幕 2.5：右键圣殿后方遗物石匣 (28, 68, 338) 开启第三大幕线索", None),
     ]
     g_cmds = []
     for st, msg, btn in guide_lines:
@@ -559,18 +662,19 @@ title @a subtitle {{"text":"复仇与真相的起点","color":"yellow"}}
 
     _write(os.path.join(fn_dir, "finish_act4.mcfunction"), f"""
 advancement grant @a only tt_story:act4_journey
-scoreboard players set #stage tt_stage 0
+scoreboard players set #stage tt_stage 15
 twelvetrials set_main_stage 15
 bossbar set tt_story:quest visible false
 playsound minecraft:ui.toast.challenge_complete master @a ~ ~ ~ 1.2 1.1
 {_tellraw_obj([
     {"text": "══════ 序章 · 四幕主线完成 ══════\n", "color": "gold", "bold": True},
     {"text": "为了替父母报仇、查明侵蚀晶石背后的黑手，你决定与守望者离开赫拉圣城，踏上十二试炼的征程！\n", "color": "yellow"},
-    {"text": "按 ", "color": "gray"},
-    {"text": "[J]", "color": "aqua", "bold": True},
-    {"text": " 翻开《十二试炼 · 冒险日志》，前往探索翠羽村、幽冥骨皇与雷鳞守卫者吧！\n", "color": "gray"},
-    _btn("[重新体验主线]", "/function tt_story:start", "green"),
+    {"text": "4 秒后自动启程进入第二大幕《焦土与金鬃》……也可立即点击 ", "color": "gray"},
+    _btn("[立即开启第二大幕]", "/function tt_story:goto_act2_1", "gold", "前往灰烬驿道开启第二大幕"),
+    {"text": "  ", "color": "white"},
+    _btn("[重玩序章]", "/function tt_story:start", "green"),
 ])}
+schedule function tt_story:enter_stage_20 4s replace
 """)
 
     # 8. tick.mcfunction — smooth guidance, triggers, proximity & combat detection
@@ -596,6 +700,7 @@ execute if score @s tt_interact matches 8 if score #stage tt_stage matches 8 run
 execute if score @s tt_interact matches 9 if score #stage tt_stage matches 9 run function tt_story:enter_stage_10
 execute if score @s tt_interact matches 12 if score #stage tt_stage matches 12 run function tt_story:enter_stage_13
 execute if score @s tt_interact matches 14 if score #stage tt_stage matches 14 run function tt_story:finish_act4
+execute if score @s tt_interact matches 20..34 run function tt_story:next_act2
 scoreboard players set @s tt_interact 0
 scoreboard players enable @s tt_interact
 """)

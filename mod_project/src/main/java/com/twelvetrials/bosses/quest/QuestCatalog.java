@@ -82,6 +82,34 @@ public final class QuestCatalog {
                 default -> st < 10 ? new QuestWaypoint(0, 75, 46, "曙光广场") : null;
             };
             case "main_act4" -> st <= 14 ? new QuestWaypoint(0, 65, 120, "南凯旋门 · 守望者") : null;
+            case "main_act2_1" -> switch (st) {
+                case 20 -> new QuestWaypoint(-3, 65, 181, "灰烬驿道 · 右键马夫霍德");
+                case 21 -> new QuestWaypoint(7, 65, 186, "驿道斥候与熄灭篝火");
+                case 22 -> new QuestWaypoint(-68, 65, 252, "圣阳裂谷 / 东侧翠羽村");
+                default -> null;
+            };
+            case "main_act2_2" -> (st == 23 || st == 24) ? new QuestWaypoint(84, 65, 195, "翠羽村 · 右键老农福伯") : null;
+            case "main_act2_3" -> switch (st) {
+                case 25 -> s.hasAct2Flag(QuestSnapshot.ACT2_INSPECTED_STELES)
+                        ? new QuestWaypoint(-92, 65, 276, "圣阳裂谷 · 步入环形斗兽场")
+                        : new QuestWaypoint(-68, 65, 252, "圣阳裂谷 · 试炼碑林");
+                case 26, 27 -> new QuestWaypoint(-92, 65, 276, "环形斗兽场 · 涅墨亚狮王");
+                default -> null;
+            };
+            case "main_act2_4" -> switch (st) {
+                case 28 -> new QuestWaypoint(-114, 65, 294, "裂谷深处 · 暗石祭坛");
+                case 29 -> new QuestWaypoint(-62, 65, 240, "裂谷外营地 · 右键对质守望者");
+                case 30 -> s.hasAct2Flag(QuestSnapshot.ACT2_HELPED_HODE)
+                        ? new QuestWaypoint(54, 65, 306, "断翼军营 · 东侧运粮小路")
+                        : new QuestWaypoint(28, 65, 286, "断翼军营 · 正门");
+                default -> null;
+            };
+            case "main_act2_5" -> switch (st) {
+                case 31 -> new QuestWaypoint(28, 65, 298, "断翼军营 · 外环护卫");
+                case 32, 33 -> new QuestWaypoint(28, 68, 334, "旧圣殿前阶 · 灾厄之王");
+                case 34 -> new QuestWaypoint(28, 68, 338, "圣殿后方 · 右键遗物石匣");
+                default -> null;
+            };
             default -> null;
         };
     }
@@ -99,6 +127,25 @@ public final class QuestCatalog {
         }
         if (st >= 14) {
             list.add(buildMainAct4(s));
+        }
+        // 第二大幕：《焦土与金鬃——血仇的试金石》（tt_stage 20..35）
+        if (st >= 20) {
+            list.add(buildMainAct2_1(s));
+        }
+        if (st == 23 || st == 24 || s.hasAct2Flag(QuestSnapshot.ACT2_CHOSE_BIRD_DETOUR)) {
+            list.add(buildMainAct2_2(s));
+        }
+        if (st >= 25) {
+            list.add(buildMainAct2_3(s));
+        }
+        if (st >= 28) {
+            list.add(buildMainAct2_4(s));
+        }
+        if (st >= 31) {
+            list.add(buildMainAct2_5(s));
+        }
+        if (st >= 35) {
+            list.add(buildAct3Horizon(s));
         }
         // 支线任务（接取后才写入日志）
         if (s.birdStage() >= 1) {
@@ -413,6 +460,179 @@ public final class QuestCatalog {
                 obj, ch, rewards,
                 false, 0, false, false
         );
+    }
+
+    private static QuestView buildMainAct2_1(QuestSnapshot s) {
+        int st = s.mainStoryStage();
+        boolean done = st >= 23;
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("沿南门外灰烬驿道 (0, 65, 182) 寻找马夫霍德，接取来信与砥石", st >= 21, st == 20));
+        if (st >= 21) {
+            obj.add(new ObjectiveLine("清理围堵盐车的灾厄斥候，并在熄灭篝火 (7, 65, 186) 整备对话", st >= 22, st == 21));
+        }
+        if (st >= 22) {
+            obj.add(new ObjectiveLine("决定动身前往圣阳裂谷 (-68, 65, 252)，或绕道东侧翠羽村 (92, 65, 192)", done, st == 22));
+        }
+        List<ChronicleEntry> ch = List.of(
+                new ChronicleEntry("壹 · 灰烬驿道与老熟人来信",
+                        s.hasAct2Flag(QuestSnapshot.ACT2_HELPED_HODE)
+                                ? "幸存马夫霍德不仅转交了塞勒涅的密信与巴洛的砥石，还因你出手相助而悄悄指出了断翼军营东侧的运粮小路 (54, 65, 306)。"
+                                : "幸存马夫霍德死守着翻倒的盐车，顺手转交了塞勒涅的蓝色蜡封密信与巴洛粗糙却可靠的淬火砥石。"),
+                new ChronicleEntry("贰 · 篝火初夜",
+                        st >= 22
+                                ? "夜幕下的篝火旁，守望者拦住了急着冲锋的你，点明必须先撬开第一试炼涅墨亚狮王的金皮，才能向灾厄之王讨债。"
+                                : "击退灾厄斥候后，回到熄灭篝火旁与守望者谈谈下一步打算。")
+        );
+        List<ItemStack> rewards = List.of(new ItemStack(Items.PAPER), new ItemStack(Items.FLINT));
+        return new QuestView("main_act2_1", QuestCategory.MAIN,
+                done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
+                "2.1 灰烬驿道：追猎与受挫", "驿站马夫 · 霍德", "灰烬驿道",
+                "初始铁剑 + 盾牌", done ? "已达成" : "步骤 " + Math.max(1, st - 19) + "/3",
+                new ItemStack(Items.CAMPFIRE), obj, ch, rewards,
+                false, 0, false, false);
+    }
+
+    private static QuestView buildMainAct2_2(QuestSnapshot s) {
+        int st = s.mainStoryStage();
+        boolean done = st >= 25 || s.birdStage() >= 6;
+        List<ObjectiveLine> obj = List.of(
+                new ObjectiveLine("走访翠羽村 (92, 65, 192) 四位村民，搜集怪鸟复仇线索", s.birdStage() >= 2 || done, st == 23),
+                new ObjectiveLine("击败疯狂大鸟并在案板前作出抉择（救鸟净化 / 袖手吞噬）", done, st == 24)
+        );
+        List<ChronicleEntry> ch = List.of(
+                new ChronicleEntry("镜像 · 荒诞中的刀锋",
+                        "守望者在村外低语：「为一只死去的鸟发疯，听着很可笑？可你看村民的眼神，也未必全是无辜。」这场荒诞的复仇闹剧，宛如你自己的倒影。")
+        );
+        return new QuestView("main_act2_2", QuestCategory.SIDE,
+                done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
+                "2.2 翠羽余音：复仇的镜像（可选）", "焦急的老农 · 福伯", "翠羽村",
+                "铁套 + 盾牌", done ? "已达成" : "可选支线",
+                new ItemStack(ModItems.BLOODIED_FEATHER.get()), obj, ch,
+                List.of(new ItemStack(ModItems.BIRD_BLESSING_CHARM.get())),
+                false, 0, false, false);
+    }
+
+    private static QuestView buildMainAct2_3(QuestSnapshot s) {
+        int st = s.mainStoryStage();
+        boolean done = st >= 28;
+        boolean inspectedSteles = s.hasAct2Flag(QuestSnapshot.ACT2_INSPECTED_STELES);
+        boolean devouredLion = s.hasDevoured(5);
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("抵达圣阳裂谷试炼碑林入口 (-68, 65, 252) 查探紫晶异状", st >= 26 || inspectedSteles, st == 25 && !inspectedSteles));
+        obj.add(new ObjectiveLine("向西南步入环形斗兽场 (-92, 65, 276)，直面涅墨亚狮王", st >= 26, st == 25 && inspectedSteles));
+        if (st >= 26) {
+            obj.add(new ObjectiveLine("击败第一试炼 Boss「涅墨亚狮王」", st >= 27, st == 26));
+        }
+        if (st >= 27) {
+            obj.add(new ObjectiveLine("处置狮王濒死的黄金魂核：【吞噬】vs【净化】", done, st == 27));
+        }
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 刀枪不入的金鬃古兽",
+                "本应是圣阳神祇留下的试金石，却被强行植入了外来紫晶。诱它撞碎裂隙石柱、盾反飞扑或咆哮打断后，空手右键即可发动「赫拉克勒斯锁喉」！"));
+        if (done) {
+            ch.add(new ChronicleEntry("贰 · 首次破戒与代价",
+                    devouredLion
+                            ? "你吞噬了涅墨亚狮王的黄金魂核。狂暴力量涌入四肢，但父母留下的温热干粮……似乎不再只有麦香。"
+                            : "你选择了净化古兽的执念，获赠「涅墨亚黄金狮皮」与 1 点神格点。守望者紧绷的眉眼终于微微松开。"));
+        }
+        return new QuestView("main_act2_3", QuestCategory.MAIN,
+                done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
+                "2.3 圣阳裂谷：金鬃试炼与首次破戒", "圣裔守望者", "涅墨亚圣阳裂谷",
+                "铁套 + 盾牌 + 弓箭", done ? "已达成" : "步骤 " + (st == 25 ? (inspectedSteles ? 2 : 1) : Math.min(4, st - 23)) + "/4",
+                new ItemStack(ModItems.NEMEAN_GOLDEN_PELT.get()), obj, ch,
+                List.of(new ItemStack(ModItems.NEMEAN_GOLDEN_PELT.get()), new ItemStack(ModItems.NEMEAN_BROKEN_CLAW.get())),
+                false, 0, false, false);
+    }
+
+    private static QuestView buildMainAct2_4(QuestSnapshot s) {
+        int st = s.mainStoryStage();
+        boolean done = st >= 31;
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("前往裂谷深处暗石祭坛 (-114, 65, 294) 比对晶石与刻纹", st >= 29, st == 28));
+        if (st >= 29) {
+            obj.add(new ObjectiveLine("携「碎裂的银龙旧徽记」返营 (-62, 65, 240) 与守望者对质", st >= 30, st == 29));
+        }
+        if (st >= 30) {
+            obj.add(new ObjectiveLine(
+                    s.hasAct2Flag(QuestSnapshot.ACT2_HELPED_HODE)
+                            ? "沿东侧运粮小路 (54, 65, 306) 或正门向断翼军营进发"
+                            : "向断翼军营正门 (28, 65, 286) 进发",
+                    done, st == 30));
+        }
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 银龙旧徽记与瓦伦残页",
+                st >= 29
+                        ? "祭坛上遗留着前代试炼者的自白——灾厄之王原名「铁誓者 · 瓦伦」，曾是守望者上一代亲手选中的弟子。"
+                        : "狮王体内脱落的紫晶残片与裂谷深处暗石祭坛产生了微弱共鸣。"));
+        if (st >= 30) {
+            ch.add(new ChronicleEntry("贰 · 守望者的恐惧",
+                    s.corruptionCount() == 0
+                            ? "守望者坦白了旧债，见你仍守住本心，主动赠予「龙鳞微光护符」，誓言这一次绝不退后半步。"
+                            : "守望者坦白了旧债，望见你掌心未散的紫烟后陷入长久沉默，默默拉开半个身位与你同行。"));
+        }
+        return new QuestView("main_act2_4", QuestCategory.MAIN,
+                done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
+                "2.4 旧债裂痕：苦味干粮与银龙往事", "圣裔守望者", "圣阳裂谷 · 暗石祭坛",
+                "任意（推荐备齐补给）", done ? "已达成" : "步骤 " + Math.max(1, st - 27) + "/3",
+                new ItemStack(Items.PRISMARINE_CRYSTALS), obj, ch,
+                List.of(new ItemStack(Items.PRISMARINE_SHARD), new ItemStack(Items.AMETHYST_SHARD)),
+                false, 0, false, false);
+    }
+
+    private static QuestView buildMainAct2_5(QuestSnapshot s) {
+        int st = s.mainStoryStage();
+        boolean done = st >= 35;
+        boolean devouredValen = s.hasDevoured(0);
+        List<ObjectiveLine> obj = new ArrayList<>();
+        obj.add(new ObjectiveLine("突入断翼军营外环 (28, 65, 298)，瓦解王旗护卫（≥3 名时王享 75% 减伤）", st >= 32, st == 31));
+        if (st >= 32) {
+            obj.add(new ObjectiveLine("在旧圣殿前阶 (28, 68, 334) 正面迎战「灾厄之王 · 铁誓者瓦伦」", st >= 33, st == 32));
+        }
+        if (st >= 33) {
+            obj.add(new ObjectiveLine("处置瓦伦残骸：【吞噬】vs【净化】", st >= 34, st == 33));
+        }
+        if (st >= 34) {
+            obj.add(new ObjectiveLine("开启圣殿后方遗物石匣 (28, 68, 338)，获取第三大幕双线索", done, st == 34));
+        }
+        List<ChronicleEntry> ch = new ArrayList<>();
+        ch.add(new ChronicleEntry("壹 · 旧圣殿前阶决战",
+                s.hasAct2Flag(QuestSnapshot.ACT2_CAMP_FLANK_USED)
+                        ? "你借霍德提供的东侧运粮小路奇袭外环，瓦解护卫后直面铁誓者 · 瓦伦。"
+                        : "你正面突入断翼军营，在黑曜绯红王旗之下迎战上一代试炼者瓦伦。"));
+        if (st >= 34) {
+            ch.add(new ChronicleEntry("贰 · 血仇落幕与更大阴谋",
+                    (devouredValen ? "你吞噬了瓦伦残骸，守望者沉默背过身去。" : "你净化了瓦伦失控的执念，获赠「希波吕忒的战神腰带」。")
+                            + " 临终前他警告：「那些紫晶……不是我造的……地下和海上还有两个醒了……」"));
+        }
+        return new QuestView("main_act2_5", QuestCategory.MAIN,
+                done ? QuestStatus.COMPLETED : QuestStatus.ACTIVE,
+                "2.5 断翼军营：血仇清算与真凶线索", "圣裔守望者", "断翼军营 · 旧圣殿前阶",
+                "铁套/钻石套 + 盾牌 + 砥石增益", done ? "已完结" : "步骤 " + Math.max(1, st - 30) + "/4",
+                new ItemStack(ModItems.WAR_GOD_BELT.get()), obj, ch,
+                List.of(new ItemStack(ModItems.WAR_GOD_BELT.get()), new ItemStack(Items.SOUL_LANTERN), new ItemStack(Items.MAP)),
+                false, 0, false, false);
+    }
+
+    private static QuestView buildAct3Horizon(QuestSnapshot s) {
+        List<ObjectiveLine> obj = List.of(
+                new ObjectiveLine("冥火裂隙魂灯：幽冥维度 · 幽冥骨皇", s.killedNetherSovereign(), !s.killedNetherSovereign()),
+                new ObjectiveLine("风暴海图残页：沿海风暴礁 · 雷鳞守卫者", s.killedThunderScale(), !s.killedThunderScale()),
+                new ObjectiveLine("深渊回声异动：第一阶段收官 · 深渊监守者", s.hasDevoured(4) || s.hasPurified(4), false),
+                new ObjectiveLine("河谷恶臭传闻：第五试炼插曲 · 牛粪山", false, false)
+        );
+        List<ChronicleEntry> ch = List.of(
+                new ChronicleEntry("第三大幕 · 自由探索航路已开放",
+                        "第二大幕落幕后，线性束缚解除。右键查阅「冥火裂隙魂灯」与「风暴海图残页」，按你自己的节奏挑战四大方向，所有抉择均将汇入双路线菱形收敛三结局。")
+        );
+        return new QuestView("main_act3_horizon", QuestCategory.CONTRACT,
+                QuestStatus.ACTIVE,
+                "第三大幕线索：冥火裂隙与风暴海图", "铁誓者 · 瓦伦遗物", "世界各地",
+                "钻石套 + 黄金狮皮 / 战神腰带", "自由探索",
+                new ItemStack(Items.SOUL_LANTERN), obj, ch,
+                List.of(new ItemStack(ModItems.NETHER_STAR_REMNANT.get()),
+                        new ItemStack(ModItems.THUNDER_SCALE_CORE.get()),
+                        new ItemStack(ModItems.ABYSSAL_ECHO_HEART.get())),
+                false, 0, false, false);
     }
 
     private static QuestView buildSideCrazyBird(QuestSnapshot s, int viewedEnding) {

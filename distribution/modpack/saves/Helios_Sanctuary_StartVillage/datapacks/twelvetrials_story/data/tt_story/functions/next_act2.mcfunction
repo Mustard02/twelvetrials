@@ -1,0 +1,15 @@
+execute if score #stage tt_stage matches 20 run function tt_story:enter_stage_21
+execute if score #stage tt_stage matches 21 run function tt_story:enter_stage_22
+execute if score #stage tt_stage matches 22 run function tt_story:enter_stage_25
+execute if score #stage tt_stage matches 23 run function tt_story:enter_stage_24
+execute if score #stage tt_stage matches 24 run function tt_story:enter_stage_25
+execute if score #stage tt_stage matches 25 run function tt_story:enter_stage_26
+execute if score #stage tt_stage matches 26 run function tt_story:enter_stage_27
+execute if score #stage tt_stage matches 27 run function tt_story:enter_stage_28
+execute if score #stage tt_stage matches 28 run function tt_story:enter_stage_29
+execute if score #stage tt_stage matches 29 run function tt_story:enter_stage_30
+execute if score #stage tt_stage matches 30 run function tt_story:enter_stage_31
+execute if score #stage tt_stage matches 31 run function tt_story:enter_stage_32
+execute if score #stage tt_stage matches 32 run function tt_story:enter_stage_33
+execute if score #stage tt_stage matches 33 run function tt_story:enter_stage_34
+execute if score #stage tt_stage matches 34 run function tt_story:finish_act2

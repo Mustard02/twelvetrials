@@ -1,5 +1,7 @@
 package com.twelvetrials.bosses.quest;
 
+import com.twelvetrials.bosses.fate.BossFate;
+
 /**
  * 由服务端同步至客户端的完整任务状态快照。
  * relicMask 位定义：
@@ -36,12 +38,23 @@ public record QuestSnapshot(
         int rawIronCount,
         int coalCount,
         int oakLogCount,
-        int wheatCount
+        int wheatCount,
+        int act2Flags
 ) {
     public static final int RELIC_WAR_GOD_BELT = 0;
     public static final int RELIC_NETHER_STAR = 1;
     public static final int RELIC_THUNDER_CORE = 2;
     public static final int RELIC_BIRD_FEATHER = 3;
+
+    public static final int ACT2_READ_SELENE_LETTER = 0;
+    public static final int ACT2_USED_WHETSTONE = 1;
+    public static final int ACT2_HELPED_HODE = 2;
+    public static final int ACT2_FOUND_BADGE = 3;
+    public static final int ACT2_CAMP_FLANK_USED = 4;
+    public static final int ACT2_OPENED_COFFER = 5;
+    public static final int ACT2_CHOSE_BIRD_DETOUR = 6;
+    public static final int ACT2_SENTINEL_CHARM_GIVEN = 7;
+    public static final int ACT2_INSPECTED_STELES = 8;
 
     public static final String DEFAULT_TRACKED_QUEST = "main_act1";
 
@@ -52,7 +65,8 @@ public record QuestSnapshot(
             0, 0,
             0, 0, 0, 0, -1, 0, false,
             0,
-            0, 0, 0, 0, 0, 0
+            0, 0, 0, 0, 0, 0,
+            0
     );
 
     public int relicCount() {
@@ -64,11 +78,11 @@ public record QuestSnapshot(
     }
 
     public int corruptionCount() {
-        return Integer.bitCount(devouredMask & 0x1F);
+        return Integer.bitCount(devouredMask & BossFate.ALL_FATES_MASK);
     }
 
     public int divinityCount() {
-        return Integer.bitCount(purifiedMask & 0x1F);
+        return Integer.bitCount(purifiedMask & BossFate.ALL_FATES_MASK);
     }
 
     public int availableDivinityPoints() {
@@ -99,6 +113,10 @@ public record QuestSnapshot(
         return (villageCompletedMask & (1 << bit)) != 0;
     }
 
+    public boolean hasAct2Flag(int bit) {
+        return (act2Flags & (1 << bit)) != 0;
+    }
+
     public int villageProgressForSlot(int slot) {
         return switch (slot) {
             case 0 -> rawIronCount;
@@ -118,7 +136,8 @@ public record QuestSnapshot(
                 devouredMask, purifiedMask, pendingFateMask, beastLoad, equippedBossBit, divinityTreeMask, fallenDuelMode,
                 mainStoryStage,
                 villageAcceptedMask, villageCompletedMask,
-                rawIronCount, coalCount, oakLogCount, wheatCount
+                rawIronCount, coalCount, oakLogCount, wheatCount,
+                act2Flags
         );
     }
 }

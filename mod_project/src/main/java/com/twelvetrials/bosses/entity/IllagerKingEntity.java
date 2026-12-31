@@ -249,9 +249,10 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
 
-        // 优先锁定存活的圣裔守望者；玩家仍可通过受击临时吸引仇恨，或在无守望者时作为主目标
+        // 优先锁定存活的圣裔守望者（不含剧情随行守望者）；玩家仍可通过受击临时吸引仇恨，或在无守望者时作为主目标
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this, AbstractIllager.class, Ravager.class, Witch.class, Vex.class, IllagerKingEntity.class));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, TrialSentinelEntity.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, TrialSentinelEntity.class, 10, true, false,
+                e -> !(e instanceof TrialSentinelEntity s && s.isStoryNpc())));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
@@ -322,7 +323,7 @@ public class IllagerKingEntity extends Monster implements GeoEntity {
 
     private TrialSentinelEntity findNearestAliveSentinel(double radius) {
         List<TrialSentinelEntity> sentinels = this.level().getEntitiesOfClass(
-                TrialSentinelEntity.class, this.getBoundingBox().inflate(radius), LivingEntity::isAlive);
+                TrialSentinelEntity.class, this.getBoundingBox().inflate(radius), s -> s.isAlive() && !s.isStoryNpc());
         if (sentinels.isEmpty()) {
             return null;
         }

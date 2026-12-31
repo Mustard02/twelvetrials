@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:golden_helmet"
+    },
+    "title": {
+      "text": "第一试炼 · 金鬃破皮"
+    },
+    "description": {
+      "text": "击败涅墨亚狮王，并在黄金魂核前作出首次命运抉择"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act2_ash_road"
+}

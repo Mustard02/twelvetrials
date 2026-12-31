@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 翠羽村（疯狂大鸟剧情村庄）程序化精细建造器（造境工艺思路 · 100% 原版 1.20.1 方块）：
@@ -62,9 +63,11 @@ public class CrazyBirdVillageBuilder {
         // 以玩家前方 22 格为中心，保证站在原地就能看见村口牌坊
         Direction forward = builder.getDirection();
         BlockPos center = origin.relative(forward, 22);
-        int baseY = origin.getY();
-        center = new BlockPos(center.getX(), baseY, center.getZ());
+        center = new BlockPos(center.getX(), origin.getY(), center.getZ());
+        buildStoryVillageAt(level, center, builder);
+    }
 
+    public static void buildStoryVillageAt(ServerLevel level, BlockPos center, @Nullable ServerPlayer builder) {
         RandomSource rng = RandomSource.create(center.asLong() ^ 20261222L);
 
         // 0. 平整地基与清空上方空间（含村后空地 z = -40..+22, x = -22..+22）
@@ -98,17 +101,19 @@ public class CrazyBirdVillageBuilder {
 
         level.playSound(null, center, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
 
-        builder.sendSystemMessage(Component.literal("[造境 · 翠羽村] ")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal("剧情村庄已落成！中心坐标 (" + center.getX() + ", " + center.getY() + ", " + center.getZ() + ")")
-                        .withStyle(ChatFormatting.GREEN)));
-        builder.sendSystemMessage(Component.literal("  · 村口牌坊: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() + 18) + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 案板广场 & 古石井: (" + center.getX() + ", " + center.getY() + ", " + center.getZ() + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 守望者圣龛凉亭: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 12) + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 老农福伯 & 炼药锅: (" + (center.getX() - 9) + ", " + center.getY() + ", " + (center.getZ() + 4) + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 遭殃麦田: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() + 6) + ")  |  破鸡圈: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() - 6) + ")").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  · 村后山林决战空地: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 28) + ")（染血石子处右键飞羽开战！）").withStyle(ChatFormatting.GRAY));
-        builder.sendSystemMessage(Component.literal("  ▶ 右键老农福伯即可开启剧情，随时按 [J] 键打开冒险日志！也可用 CustomNPCs 魔杖绑定对话 101 / 201。").withStyle(ChatFormatting.YELLOW));
+        if (builder != null) {
+            builder.sendSystemMessage(Component.literal("[造境 · 翠羽村] ")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                    .append(Component.literal("剧情村庄已落成！中心坐标 (" + center.getX() + ", " + center.getY() + ", " + center.getZ() + ")")
+                            .withStyle(ChatFormatting.GREEN)));
+            builder.sendSystemMessage(Component.literal("  · 村口牌坊: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() + 18) + ")").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  · 案板广场 & 古石井: (" + center.getX() + ", " + center.getY() + ", " + center.getZ() + ")").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  · 守望者圣龛凉亭: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 12) + ")").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  · 老农福伯 & 炼药锅: (" + (center.getX() - 9) + ", " + center.getY() + ", " + (center.getZ() + 4) + ")").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  · 遭殃麦田: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() + 6) + ")  |  破鸡圈: (" + (center.getX() + 11) + ", " + center.getY() + ", " + (center.getZ() - 6) + ")").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  · 村后山林决战空地: (" + center.getX() + ", " + center.getY() + ", " + (center.getZ() - 28) + ")（染血石子处右键飞羽开战！）").withStyle(ChatFormatting.GRAY));
+            builder.sendSystemMessage(Component.literal("  ▶ 右键老农福伯即可开启剧情，随时按 [J] 键打开冒险日志！也可用 CustomNPCs 魔杖绑定对话 101 / 201。").withStyle(ChatFormatting.YELLOW));
+        }
     }
 
     private static void set(ServerLevel level, BlockPos pos, BlockState state) {

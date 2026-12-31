@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:soul_lantern"
+    },
+    "title": {
+      "text": "焦土与金鬃 · 血仇落幕"
+    },
+    "description": {
+      "text": "清算铁誓者 · 瓦伦，取得冥火裂隙魂灯与风暴海图残页"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "story_flag": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "tt_story:act2_old_debt"
+}
